@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finalora — Create. Refine. Deliver.</title>
+<meta name="description" content="Finalora is a privacy-first creative workspace: inspect, refine, organize and prepare video, images, audio, captions and documents locally in your browser. 75 tools, six studios, Publishing Passport.">
+<link rel="canonical" href="https://tahdaikhhui.github.io/Finalora/">
+<meta property="og:title" content="Finalora — Create. Refine. Deliver.">
+<meta property="og:description" content="Every great creation deserves a perfect finish. Privacy-first local tools for video, image, audio, captions, documents and delivery.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tahdaikhhui.github.io/Finalora/">
+<meta property="og:image" content="https://tahdaikhhui.github.io/Finalora/assets/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6f3ec">
+<!-- CSP: self + pinned cdnjs library code (Document Lab only) + blob workers (pdf.js).
+     No tracking, no analytics, no file uploads. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="brand" href="#/" aria-label="Finalora home">
+    <span id="logo" aria-hidden="true"></span>
+    <span class="wordmark">FINALORA</span>
+    <span class="slogan">Create. Refine. Deliver.</span>
+  </a>
+  <nav class="top-nav" aria-label="Primary">
+    <a href="#/workspace">Workspace</a>
+    <a href="#/tools">All Tools</a>
+    <a href="#/passport">Passport</a>
+    <a href="#/projects">Projects</a>
+    <a href="#/help">Help</a>
+  </nav>
+  <div class="header-actions">
+    <button id="command-open" class="btn ghost" type="button" aria-haspopup="dialog">Search <kbd>Ctrl K</kbd></button>
+    <button id="theme-toggle" class="btn ghost" type="button" aria-label="Toggle light and dark theme">◐ Theme</button>
+  </div>
+</header>
+
+<nav id="dock" class="command-dock" aria-label="Creative Command Dock — studios"></nav>
+
+<main id="main" tabindex="-1"></main>
+
+<footer class="site-footer">
+  <div>
+    <strong>FINALORA</strong>
+    <p>Create. Refine. Deliver. Files are processed on your device.</p>
+  </div>
+  <nav aria-label="Footer">
+    <a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>
+    <a href="#/accessibility">Accessibility</a><a href="#/open-source">Open-source</a>
+    <a href="#/changelog">Changelog</a><a href="#/roadmap">Roadmap</a><a href="#/settings">Settings</a>
+  </nav>
+  <p class="hint">Community edition · No account · No tracking · Publishing guidance is preparation help, not a platform guarantee.</p>
+</footer>
+
+<dialog id="command-center" aria-label="Command center">
+  <label class="visually-hidden" for="command-input">Search tools, studios and pages</label>
+  <input id="command-input" type="search" placeholder="Search tools, studios, pages…" autocomplete="off">
+  <div id="command-results" role="listbox" aria-label="Results"></div>
+  <form method="dialog"><button class="btn ghost" type="submit">Close (Esc)</button></form>
+</dialog>
+
+<noscript><p style="padding:2rem">Finalora tools run locally in your browser and need JavaScript. No files are uploaded.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
