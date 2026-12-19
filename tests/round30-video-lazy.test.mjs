@@ -78,10 +78,15 @@ test('round30 video lazy: analysis groups out of the studio graph',()=>{
   // video catalogue keys took the extra to 36,591; target
   // 35,600 -> 37,000, slack preserved, 55,000 budget untouched.
   // (media-clean.js itself is lazy-loaded, off this graph.)
-  assert.ok(total<=37_200,
-    `video lazy extra gz ${total} > 37200 Round-30 target re-baselined Rounds 33/54/64/65 (65: V01 discoverability intro) (was 47651)`);
-  assert.ok(55_000-total>15_000,
-    `video lazy margin ${55_000-total} must exceed 15000`);
+  // Round 67 re-baseline: unified playground session file
+  // (lib/session-file.js 2,926 gz + wrapper/V11 banner wiring +10
+  // catalogue keys) took the extra to 42,431; target
+  // 37,200 -> 42,900 and margin floor 15,000 -> 12,000, slack
+  // preserved, 55,000 budget untouched.
+  assert.ok(total<=42_900,
+    `video lazy extra gz ${total} > 42900 Round-30 target re-baselined Rounds 33/54/64/65/67 (67: session-file playground) (was 47651)`);
+  assert.ok(55_000-total>12_000,
+    `video lazy margin ${55_000-total} must exceed 12000`);
   const video=read('js/tools/video.js');
   for(const mod of ['video-analysis-inspect','video-analysis-geometry',
       'video-analysis-frames','video-analysis-encode',
@@ -140,7 +145,7 @@ test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
      'thumbnailGenExports']);
 });
 
-test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (67: V04/V06 pass-62 + V06 honest-name export title; 66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -154,7 +159,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
      ['Vertical 9:16','Not applicable','not vertical']],
     {width:1920,height:1080,sizeBytes:12000000,durationSec:60},
     {fileName:'clip.mp4',generatedAt:at,guidance:'guidance-v1'})),
-    'ff4bc2c90c06e2141849809a912eefc32a79cea84479effd30290d55834a637e');
+    '6030434a80b8c3aa5faee5b702a8adc85d2d80ab2a4ab5eb2bdac2e2ac8c88ed');
   assert.equal(h(geometry.presetComparisonExports(
     [{preset:'1080p',width:1920,height:1080,scale:1,fitW:1920,
       fitH:1080,padX:0,padY:0,fillCropW:1920,fillCropH:1080,
@@ -203,5 +208,5 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
     {width:1920,height:1080,durationSec:120,timestampSec:5,
      title:'Hello world',position:'bottom',textScale:1,
      barOpacity:0.55},{fileName:'clip.mp4',generatedAt:at})),
-    '7ae2db1813dcb04a39cb0dadf391e0d72f8ba487b19a21d5f680d325964ed8df');
+    '99dc86e65d0cefbecf7f65d7a76471eb54149e18bfb508bac4d1c0af5fdbdc7d');
 });

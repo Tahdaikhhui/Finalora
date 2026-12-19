@@ -123,9 +123,9 @@ test('round24 i18n: English wording byte-identical spot-checks',()=>{
   assert.equal(t('longform.help.link.projectsBackups'),
     'Projects & backups');
   assert.equal('V06 '+t('longform.help.tools.v06'),
-    'V06 Thumbnail Generator');
+    'V06 Frame Thumbnail Exporter');
   assert.equal('E02 '+t('longform.help.tools.e02'),
-    'E02 SEO Filename Generator');
+    'E02 Readable Filename Generator');
   // One verbatim string per remaining page/section type.
   assert.equal(t('longform.help.troubleshooting.item1'),
     '“Could not decode” — your browser cannot decode that file. Try '+
@@ -152,7 +152,7 @@ test('round24 i18n: English wording byte-identical spot-checks',()=>{
     .startsWith('docs/COMPLIANCE.md — directive compliance map '+
     '(§§11–23) with honest partials; also CHANGELOG.md'));
   assert.equal(t('longform.changelog.v110Unreleased.heading'),
-    '1.1.x — live through Round 65; Round 66 pending deployment');
+    '1.1.x — live through Round 66; Round 67 pending deployment');
   assert.equal(t('longform.changelog.v100.heading'),
     '1.0.0 — 2026-12-18');
   assert.equal(t('longform.roadmap.phaseA.heading'),

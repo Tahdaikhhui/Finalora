@@ -286,9 +286,18 @@ test('page-section tray: material, geometry radii, plinth, padding',()=>{
   assert.ok(css.indexOf('.page-section{margin-block')
     <css.indexOf('.related-tools{padding:1rem 1.1rem'),
     'related-tools padding after page-section padding');
-  assert.ok(css.indexOf('caption,.command-group,.related-tools')
-    <css.indexOf('.breadcrumb,.card-grid,.page-section,.hero-copy{border:1px solid var(--bs)'),
-    'grouped tray after caption-group wash');
+  // Round 67 compaction moved the grouped tray before
+  // the caption-group wash; the member sets are disjoint
+  // (wash: caption/command-group/related-tools/progress-
+  // wrap/figcaption/passport/tool-mount), so their order
+  // cannot change a winner. The tray must still precede
+  // the final forced-colours/print resets.
+  assert.ok(css.indexOf('.breadcrumb,.card-grid,.page-section,.hero-copy{border:1px solid var(--bs)')
+    <css.lastIndexOf('@media(forced-colors)'),
+    'grouped tray before final forced-colours reset');
+  assert.ok(css.indexOf('.breadcrumb,.card-grid,.page-section,.hero-copy{border:1px solid var(--bs)')
+    <css.lastIndexOf('@media print'),
+    'grouped tray before final print reset');
   // No new tokens, motion, or physical inline geometry.
   for(const r of rules.filter(r=>splitTop(r.selector).includes('.page-section')
       &&r.context.length===0))

@@ -114,9 +114,11 @@ test('design pass 28: select chevron, guards',()=>{
   must('select','appearance','none');
   must('select','padding-inline-end','2rem');
   must('select','border-inline-end','3px solid var(--accent-text)');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must('select','background',
-    'linear-gradient(45deg,#0000 50%,var(--accent-text)50%) calc(100% - 1rem) 56%/.32rem .32rem no-repeat,linear-gradient(135deg,var(--el)50%,#0000 50%) calc(100% - .68rem) 56%/.32rem .32rem no-repeat,var(--s)');
-  must('[dir="rtl"] select','background-position','.68rem 56%,1rem 56%');
+    'linear-gradient(45deg,#0000 50%,var(--accent-text)50%) calc(50% - .16rem + var(--sx,1)*(50% - .84rem)) 56%/.32rem .32rem no-repeat,linear-gradient(135deg,var(--el)50%,#0000 50%) calc(50% + .16rem + var(--sx,1)*(50% - .84rem)) 56%/.32rem .32rem no-repeat,var(--s)');
+  must('[dir="rtl"]','--sx','-1');
   for(const ctx of ['forced-colors','print']){
     must('select','appearance','auto',ctx);
     must('select','background-image','none',ctx);}

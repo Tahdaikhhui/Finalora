@@ -36,6 +36,24 @@ SW v48 / Round 65 is live — it understates what is deployed
 stays Done this round with a coordinator re-sync action below;
 if that copy is not re-synced, downgrade the row to Partial
 at the next sweep, per the Round 38/57 precedent.
+Round 67 spot re-check (2026-12-19, **pending integration** of
+the rest of Round 67 — re-count again at integration before
+claiming a final Round 67 sweep): table rows re-counted
+programmatically, exactly 79 Done / 8 Partial / 0 Missing of
+87, **count unchanged, no row changed status**, and the 8
+Partials are the same eight listed above. Round 66 is now
+live (SW v49; parent live QA: toast, homepage, eyebrow
+plaque, dock–footer clearance and A07 modes PASS;
+short-viewport ~845×403 dock and A01/V01/A07 file operations
+still unverified — none of that moves a compliance row). The
+in-app Changelog copy was re-synced after the Round 66 note
+above and now reads "1.1.x — live through Round 65; Round 66
+pending deployment" (`js/lib/i18n-longform.js`); since Round
+66/v49 has since been pushed, that copy again understates
+what is deployed by one round (it does not overclaim), so the
+Changelog row stays Done with a coordinator re-sync owed at
+Round 67 integration; downgrade to Partial at the next sweep
+if it still lags then, per the Round 38/57 precedent.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
@@ -212,7 +230,7 @@ A01–A12, C01–C12, D01–D12, E01–E12 (75 total; also locked by
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Complete English | Partial *(Rounds 17–24 slices; extraction complete Round 24)* | Shell/registry catalogued in `js/lib/i18n.js`; Caption Studio lazy `js/lib/i18n-caption.js` (378 keys at Round 64; 322 at extraction), Audio Lab lazy `js/lib/i18n-audio.js` (367; 311 at Round 18; +40 Round 64 A01 metadata strip/A07 voice-noise), Delivery Studio lazy `js/lib/i18n-delivery.js` (407; 352 at Round 19; +28 Round 64 E09 provenance checker), Video Lab lazy `js/lib/i18n-video.js` (393; 365 at Round 20; +15 Round 64 V01 metadata strip), Image Studio lazy `js/lib/i18n-image.js` (377; 364 at Round 21), Document Lab lazy `js/lib/i18n-document.js` (353; 345 at Round 22), Publishing Passport + Projects/Workspace lazy `js/lib/i18n-passport.js` (518; 510 at Round 23) and long-form pages lazy `js/lib/i18n-longform.js` (242; 238 at Round 24; whole-sentence link-placeholder keys); shell catalogue 549 keys, 3,584 total (Round 65 count, pinned in `tests/round48-i18n.test.mjs` + `tests/round57-compliance.test.mjs`), all referenced==catalogue test-proven. Exports/report bodies, CSV headers, filenames, preset check labels and check-state values remain English, stated. English complete and extraction complete; **no second locale exists** — extraction is not translation |
+| Complete English | Partial *(Rounds 17–24 slices; extraction complete Round 24)* | Shell/registry catalogued in `js/lib/i18n.js`; Caption Studio lazy `js/lib/i18n-caption.js` (378 keys at Round 64; 322 at extraction), Audio Lab lazy `js/lib/i18n-audio.js` (377; 311 at Round 18; +40 Round 64 A01 metadata strip/A07 voice-noise), Delivery Studio lazy `js/lib/i18n-delivery.js` (407; 352 at Round 19; +28 Round 64 E09 provenance checker), Video Lab lazy `js/lib/i18n-video.js` (403; 365 at Round 20; +15 Round 64 V01 metadata strip), Image Studio lazy `js/lib/i18n-image.js` (377; 364 at Round 21), Document Lab lazy `js/lib/i18n-document.js` (353; 345 at Round 22), Publishing Passport + Projects/Workspace lazy `js/lib/i18n-passport.js` (518; 510 at Round 23) and long-form pages lazy `js/lib/i18n-longform.js` (242; 238 at Round 24; whole-sentence link-placeholder keys); shell catalogue 549 keys, 3,604 total (Round 67 count, pinned in `tests/round48-i18n.test.mjs` + `tests/round57-compliance.test.mjs`), all referenced==catalogue test-proven. Exports/report bodies, CSV headers, filenames, preset check labels and check-state values remain English, stated. English complete and extraction complete; **no second locale exists** — extraction is not translation |
 | Translation architecture | Done | Complete-locale gate (`complete:true` only, exact key-set test), fallback requested → English → key (never blank), plurals via `Intl.PluralRules`, `{placeholder}` interpolation with locale-formatted numbers. Round 25: bn readiness audited (`docs/I18N-BN-READINESS.md`; 3,369 keys after Round-26 labels, 3,498 by Round 57, 3,581 by Round 64 — that doc's inventory is a Round-25/26 snapshot, not current); plumbing proven end-to-end via TEST-ONLY fixture in a source-transformed copy (`tests/round25-i18n.test.mjs`) — bn itself is not translated, registered or selectable. Round 26: per-locale lazy catalogue architecture implemented (shell registration gate + dynamic-import loader off the homepage graph + boot/Settings/cross-tab locale gate, `tests/round26-i18n.test.mjs`); studio namespace ensuring is API-ready but unwired until a real locale exists; homepage then 71,092 gz ≤72,000 (Round 57 snapshot: homepage JS 49,947 gz after the Round-56 lazy split, margin 4,053 vs the 54,000 JS budget). `registerMessages` now also enforces placeholder parity and valid plural categories; Settings language change re-renders page/dock/command and sorting uses the selected locale's collator |
 | Locale numbers/dates | Done | `formatNumber`/`formatDate`/`formatDateTime`/`formatBytes` via `Intl` (`js/lib/i18n.js`) |
 | Unicode filenames | Partial *(Round 15 improved; Round 39 CSV BOM + PDF transliteration)* | Passport export base names now preserve non-Latin project names (Bengali/Arabic/CJK) instead of collapsing to `file-…` (`exportBaseName`); JSON/HTML/ZIP preserve exact text. Round 39: CSV downloads through `downloadText` (`js/ui.js`) now carry a UTF-8 BOM (`.csv` filename or `text/csv` type only, never doubled; txt/json/md/srt unchanged) so spreadsheet apps detect UTF-8 instead of mangling non-Latin names; PDF writer transliteration expanded (Greek/Cyrillic letter-by-letter, Bengali/Devanagari/Arabic-Indic/Thai digits → ASCII, combining/invisible marks dropped instead of `?`). Still Partial: slug tools (E02) strip non-Latin by design; PDF core font still cannot render Bengali/Arabic/Hebrew/CJK/emoji letters (visible `?`, stated in the PDF; exact text in JSON/HTML and PDF metadata; no embedded Unicode font — size/dependency decision); CSVs inside the Passport ZIP also carry the BOM (Round 39 integration) |

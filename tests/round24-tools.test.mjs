@@ -223,7 +223,7 @@ test('round24 wiring: builders and new labels reachable in handlers',()=>{
   assert.match(delivery,/zipPackageExports\(plan\)\.txt/);
   assert.match(delivery,/t\('delivery\.e08\.downloadPlanTxt'\)/);
   assert.match(delivery,/rep\.reasons\.map\(x=>\[t\('delivery\.common\.note'\),x\]\)/);
-  assert.match(delivery,/downloadText\(rep\.txt,'seo-filenames-report\.txt'/);
+  assert.match(delivery,/downloadText\(rep\.txt,'readable-filenames-report\.txt'/);
   assert.match(delivery,/downloadText\(ex\.txt,'delivery-checklist\.txt'/);
   assert.match(delivery,/downloadText\(ex\.markdown,'delivery-checklist\.md'/);
   assert.match(audio,/qualityExports\.txt/);

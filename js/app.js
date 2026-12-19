@@ -37,6 +37,22 @@ document.getElementById('theme-icon').innerHTML=themeIconSvg;
 document.getElementById('command-open-icon').innerHTML=searchIconSvg;
 if(isMac)document.getElementById('command-kbd').textContent='⌘K';
 
+// Dock scroll-state (Round 67): dim/shrink while actively scrolling so
+// mid-page text stays readable; CSS restores on hover/focus-within and
+// handles reduced-motion/forced-colours. Class removed ~180ms after
+// the last scroll event (scroll stop) and when tab hidden.
+let scrollIdleTimer=0;
+window.addEventListener('scroll',()=>{
+  document.documentElement.classList.add('is-scrolling');
+  clearTimeout(scrollIdleTimer);
+  scrollIdleTimer=setTimeout(()=>
+    document.documentElement.classList.remove('is-scrolling'),180);
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    clearTimeout(scrollIdleTimer);
+    document.documentElement.classList.remove('is-scrolling');}});
+
 // Theme: auto -> light -> dark, persisted, announced.
 const THEME_ORDER=['auto','light','dark'];
 const THEME_KEYS={auto:'theme.auto',light:'theme.light',dark:'theme.dark'};

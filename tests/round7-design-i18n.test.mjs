@@ -212,8 +212,13 @@ test('round7 design pass 6: guards present, no new colours introduced',()=>{
     'color-mix(in srgb,var(--accent)12%,var(--s))');
   must('.tool-id','color','var(--accent-text)');
   must('.tool-id','box-shadow','0 0 0 1px var(--accent-text)');
-  must('[dir="rtl"] :is(.status:not(:empty)::after,.top-nav a::after)',
-    'transform-origin','right');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
+  must('.status:not(:empty)::after','transform-origin',
+    'calc((1 - var(--sx,1))*50%)');
+  must('.top-nav a::after','transform-origin',
+    'calc((1 - var(--sx,1))*50%)');
+  must('[dir="rtl"]','--sx','-1');
   must('.tool-id','border','1px solid CanvasText','forced-colors');
   must('.tool-id','border','1px solid currentColor','print');
   must('html.reduce-motion','scroll-behavior','auto');

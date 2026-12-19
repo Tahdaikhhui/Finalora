@@ -166,10 +166,11 @@ test('design pass 14: result stage, progress, parity, guards',()=>{
     'color-mix(in srgb,var(--warn)14%,var(--s))');
   must('.fav-btn[aria-pressed=true]','box-shadow',
     'inset 0 0 0 1.5px color-mix(in srgb,var(--warn)75%,#0000)');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must('.command-item:active','box-shadow',
-    'inset 3px 0 0 var(--accent-text)');
-  must('[dir="rtl"] .command-item:active','box-shadow',
-    'inset -3px 0 0 var(--accent-text)');
+    'inset calc(var(--sx,1)*3px) 0 0 var(--accent-text)');
+  must('[dir="rtl"]','--sx','-1');
   must(':is(input,select,textarea):is(:focus-visible,:hover:not(:disabled))',
     'border-color','var(--accent-text)');
   must('.swatch:is(:hover,:focus-visible)','box-shadow','var(--sh)'); // Round 41: hover/focus factored, same specificity

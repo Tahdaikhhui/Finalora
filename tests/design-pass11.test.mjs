@@ -129,8 +129,10 @@ test('design pass 11: print reset, touch dock, state parity, guards',()=>{
     'color-mix(in srgb,var(--accent)8%,var(--s))');
   must(':is(.tool-card,.studio-card) h3 a:is(:hover,:focus-visible)',
     'text-decoration','underline');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must('.command-item:active','box-shadow',
-    'inset 3px 0 0 var(--accent-text)');
+    'inset calc(var(--sx,1)*3px) 0 0 var(--accent-text)');
   must('.command-foot','flex-wrap','wrap');
   must('.command-foot','gap','.4rem 1rem');
   must('code','overflow-wrap','anywhere');

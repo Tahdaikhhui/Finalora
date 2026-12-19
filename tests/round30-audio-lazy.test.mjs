@@ -72,8 +72,12 @@ test('round30 audio lazy: analysis groups out of the studio graph',()=>{
   // to 36,470; target 34,100 -> 37,000, slack preserved, the
   // 55,000 budget above is untouched. (media-clean.js itself is
   // lazy-loaded, off this static graph.)
-  assert.ok(total<=37_200,
-    `audio lazy extra gz ${total} > 37200 Round-30 target re-baselined Rounds 33/54/64/65 (65: A01/A07 discoverability intros) (was 45171)`);
+  // Round 67 re-baseline: unified playground session file
+  // (lib/session-file.js 2,926 gz + wrapper/banner wiring +10
+  // catalogue keys) took the extra to 41,720; target
+  // 37,200 -> 42,200, slack preserved, 55,000 budget untouched.
+  assert.ok(total<=42_200,
+    `audio lazy extra gz ${total} > 42200 Round-30 target re-baselined Rounds 33/54/64/65/67 (67: session-file playground) (was 45171)`);
   const audio=read('js/tools/audio.js');
   for(const mod of ['audio-analysis-inspect','audio-analysis-levels',
       'audio-analysis-edit','audio-analysis-report'])
@@ -109,7 +113,7 @@ test('round30 audio lazy: barrel exports unchanged, groups partition them',()=>{
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/40/41/42/43/44/45 deepening (64: A06 pass-59; 59: A08 pass-58; 58: A01/A10 pass-57; 57: A09 pass-56; 55: A12 pass-54; 54: A02 pass-53; 53: A07/A10 pass-52; 52: A09 pass-51; 51: A03 pass-50; 50: A01 pass-49; 48: A02/A10 pass-47; 46: pass-45 deepening; 45: A05/A08 pass-44))',()=>{
+test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/40/41/42/43/44/45 deepening (67: A09 pass-62; 64: A06 pass-59; 59: A08 pass-58; 58: A01/A10 pass-57; 57: A09 pass-56; 55: A12 pass-54; 54: A02 pass-53; 53: A07/A10 pass-52; 52: A09 pass-51; 51: A03 pass-50; 50: A01 pass-49; 48: A02/A10 pass-47; 46: pass-45 deepening; 45: A05/A08 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -157,7 +161,7 @@ test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated 
   assert.equal(h(edit.fadeExports(
     {durationSec:60,fadeInSec:1,fadeOutSec:2,curve:'equal-power',
      wavBytes:11520044},{fileName:'ep.wav',generatedAt:at})),
-    '7401077f79cefbea2cf5b9657df32ce08e20d993711cff03b585c8e878c37317');
+    '2cd5514604f3bd9c3a9dac89ee90a5c7f83cfa2ce25b220327c056dbee059aee');
   // Round 47: A10 pin refreshed to current output (stale pin found
   // while updating the A09 pass-46 pin above).
   assert.equal(h(edit.wavConvertExports(

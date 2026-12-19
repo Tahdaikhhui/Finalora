@@ -89,6 +89,40 @@ the first item of the next slice.
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
 
+## Status update 2026-12-19 (Round 67; Round 66 live QA, SW v49)
+
+Round 66 is live (service worker v49 pushed); parent live QA
+of that revision reported: SW update toast PASS, homepage
+PASS, eyebrow plaque PASS, dock–footer clearance PASS, A07
+modes PASS. Recorded as reported — no further results are
+claimed. In particular:
+
+- Item 7 (dock overlay at 845×403 short viewport) is **still
+  pending / NOT VERIFIED**: the Round 66 pass did not cover
+  that viewport, and dock–footer clearance PASS does not close
+  it. It remains step 0 (first) of the next slice below.
+- A01 / V01 / A07 **file operations and downloads remain
+  UNVERIFIED** live; the A07 modes PASS (and the Round 65
+  pre-file panel PASSes, SW v48) are discoverability/copy
+  evidence only. Session 4 synthetic journeys still owe these.
+- Observed in Round 66 QA: the fixed dock overlays mid-page
+  text while scrolling (inherent). Round 67 improvement: dock
+  auto-dim/shrink while actively scrolling, restore on scroll
+  stop / hover / focus-within, reduced-motion safe, focus
+  never hidden, touch targets preserved — **pending live
+  verification after push**. Add to the next live pass: scroll
+  a long page and confirm dim/shrink engages, restores on
+  stop/hover/focus-within, keyboard focus in the dock is never
+  hidden or shrunk below usable targets, and reduced-motion
+  gets no animated transition.
+- Compliance spot re-check Round 67 (pending integration of
+  the rest of Round 67): 79 Done / 8 Partial / 0 Missing,
+  unchanged. Ledger stays 20/100 — no check moves on
+  spot-check evidence.
+- Session 0 for the next pass must freeze the then-deployed
+  SHA + SW version (v49 is the Round 66 baseline; Round 67
+  will supersede it once pushed) before scoring anything.
+
 ## Status as of 2026-12-19 (Round 66; Round 65 live re-QA) + next slice
 
 Round 65 live re-QA (SW v48 live): A01/V01 metadata-removal

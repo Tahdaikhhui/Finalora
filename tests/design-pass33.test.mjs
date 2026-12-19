@@ -209,12 +209,15 @@ test('summary marker chip: material, geometry, plinth, motion', () => {
   must('summary::before', 'box-shadow',
     'inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 var(--el)');
   must('summary::before', 'transition', 'transform .25s var(--es)');
-  must('details[open]>summary::before', 'transform', 'rotate(90deg)');
+  // Round 67 compaction: chevron flip via --sx sign.
+  must('summary::before', 'transform', 'scaleX(var(--sx,1))');
+  must('details[open]>summary::before', 'transform', 'scaleX(var(--sx,1)) rotate(90deg)');
 });
 
 test('RTL, forced-colours, print and reduced-motion guards', () => {
-  must('[dir="rtl"] summary::before', 'transform', 'scaleX(-1)');
-  must('[dir="rtl"] details[open]>summary::before', 'transform', 'scaleX(-1) rotate(90deg)');
+  // Round 67: --sx:-1 under [dir="rtl"] flips the chevron.
+  must('[dir="rtl"]', '--sx', '-1');
+  must('summary::before', 'transform', 'scaleX(var(--sx,1))');
   must(':is(summary,caption)::before', 'background', 'Highlight', 'forced-colors');
   must(':is(summary,caption)::before', 'color', 'HighlightText', 'forced-colors');
   must('summary::before', 'background', 'none', 'print');

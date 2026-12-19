@@ -149,7 +149,7 @@ test('I01: fractional/implausible/bidi/caller lies downgrade',()=>{
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
   assert.ok(!ex.json.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'a .jpg');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 67 pass62: forged name dropped whole
 });
 
 test('I01: clean Ready + Passed:, derived copies',()=>{
@@ -195,7 +195,7 @@ test('A09: clean Ready + Passed:, derived copies, stamp',()=>{
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'a .wav');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 67 pass62: forged name dropped whole
   assert.equal(JSON.parse(fadeExports(
     {durationSec:60,fadeInSec:1,fadeOutSec:2},
     {fileName:42,generatedAt:9}).json).generatedAt,null);

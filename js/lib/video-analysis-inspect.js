@@ -205,12 +205,21 @@ export function videoMetadataExports(input,{generatedAt=null}={}){
 // supplied meta (one dimension only, 0-byte size with a duration)
 // downgrade an otherwise-passing verdict; pixels/aspect/evenness/
 // per-second facts are derived, never caller-trusted.
+// Round 67 pass 62 (V04): caller verdict/count/rate/meta copies,
+// bidi/forged/over-long check rows, a sub-16px frame and a zero
+// duration downgrade (previously Passed, SECRET/bidi exported);
+// forged rows dropped, check/reason lists bounded with counts.
 // Round 51 pass 50 (V04): non-string/control check rows, a forged
 // "Passed:" detail, an implausible derived bitrate (1,000 bytes
 // over 60 s previously Passed) and an extreme strip frame
 // downgrade; name/guidance/stamp string-only, control-free.
+const clean62=v=>{if(typeof v!=='string')return '';
+  const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim();
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+    .test(t)?'':t;};
 export function specCheckAnalysis(checks,{width=null,height=null,
-    sizeBytes=null,durationSec=null}={}){
+    sizeBytes=null,durationSec=null,...caller}={}){
   if(!Array.isArray(checks)||!checks.length)
     throw new Error('Checks must be a non-empty list.');
   if(checks.length>1000)
@@ -219,12 +228,18 @@ export function specCheckAnalysis(checks,{width=null,height=null,
   const rows=checks.map(c=>{
     const raw=[c?.[0]??c?.check,c?.[1]??c?.state,c?.[2]??c?.detail];
     if(raw.some(v=>v!==undefined&&v!==null
-      &&(typeof v!=='string'||/[\u0000-\u001f\u007f]/.test(v))))
+      &&(typeof v!=='string'
+        ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v))))
       malformedRows++;
-    const detail=clean50(raw[2]).slice(0,500);
-    if(/^Passed:/i.test(detail))forgedDetails++;
-    return {check:clean50(raw[0]).slice(0,200),
-      state:clean50(raw[1]).slice(0,40),detail};});
+    if((typeof raw[0]==='string'&&raw[0].length>200)
+      ||(typeof raw[2]==='string'&&raw[2].length>500))
+      malformedRows++;
+    const detail=clean62(raw[2]).slice(0,500);
+    if(typeof raw[2]==='string'
+      &&/^\s*-?\s*(passed|verdict)\s*:/i.test(raw[2]))
+      forgedDetails++;
+    return {check:clean62(raw[0]).slice(0,200),
+      state:clean62(raw[1]).slice(0,40),detail};});
   const count=s=>rows.filter(r=>r.state===s).length;
   const passed=count('Passed'),warnings=count('Warning'),
     failed=count('Failed'),notApplicable=count('Not applicable');
@@ -242,8 +257,43 @@ export function specCheckAnalysis(checks,{width=null,height=null,
   const implausibleBitrate=bitrateMbps!==null
     &&(bitrateMbps<0.01||bitrateMbps>2000);
   const extremeAspect=!!(w&&h&&(w/h>32||h/w>32));
+  const tinyFrame=!!(w&&h&&(w<16||h<16));
+  const pixels0=w&&h?w*h:null;
+  const dis62=(k,d,tol=0.011)=>caller[k]!==undefined
+    &&(d===null||typeof caller[k]!=='number'
+      ||!Number.isFinite(caller[k])||Math.abs(caller[k]-d)>tol);
+  const callerMismatch=['verdict','reasons','inconsistentFacts',
+      'callerMismatch'].some(k=>k in caller)
+    ||dis62('pixels',pixels0,0)
+    ||dis62('megapixels',pixels0?round(pixels0/1e6,2):null)
+    ||dis62('aspectDecimal',w&&h?round(w/h,4):null,0.0011)
+    ||dis62('sizeMiB',sizeB===null?null:round(sizeB/1048576,3),0.0011)
+    ||dis62('sizeGiB',sizeB===null?null:round(sizeB/1073741824,3),0.0011)
+    ||dis62('durationMinutes',durS===null?null:round(durS/60,3),0.0011)
+    ||dis62('durationHours',durS===null?null:round(durS/3600,3),0.0011)
+    ||dis62('averageBitrateMbps',
+      sizeB&&durS?round(sizeB*8/durS/1e6,3):null,0.0011)
+    ||dis62('bytesPerSecond',sizeB&&durS?Math.round(sizeB/durS):null,0)
+    ||dis62('total',rows.length,0)||dis62('applicable',applicable,0)
+    ||dis62('passed',passed,0)||dis62('warnings',warnings,0)
+    ||dis62('failed',failed,0)
+    ||dis62('notApplicable',notApplicable,0)
+    ||dis62('unknownStates',unknown,0)
+    ||dis62('passRatePct',
+      applicable?round(passed/applicable*100,1):null,0.11)
+    ||dis62('warningRatePct',
+      applicable?round(warnings/applicable*100,1):null,0.11)
+    ||dis62('failedRatePct',
+      applicable?round(failed/applicable*100,1):null,0.11)
+    ||(caller.evenDimensions!==undefined
+      &&caller.evenDimensions!==(w&&h?!(w%2||h%2):null))
+    ||(caller.orientation!==undefined&&caller.orientation!==
+      (w&&h?(w>h?'Landscape':w<h?'Portrait':'Square'):null));
   const metaInconsistent=!!((w===null)!==(h===null)
-    ||implausibleBitrate||extremeAspect
+    ||implausibleBitrate||extremeAspect||tinyFrame||callerMismatch
+    ||(durationSec!==null&&durationSec!==undefined
+      &&typeof durationSec==='number'&&durationSec<=0)
+    ||[width,height].some(x=>typeof x==='number'&&x<=0)
     ||(sizeB===0&&durS!==null)
     ||(w!==null&&(w>16384||h>16384||w*h>268435456))
     ||(sizeB!==null&&sizeB>8589934592)
@@ -254,8 +304,12 @@ export function specCheckAnalysis(checks,{width=null,height=null,
       .some(x=>x!==null&&x!==undefined&&typeof x!=='number'));
   const inconsistent=duplicateChecks+blankChecks+malformedRows
     +forgedDetails+(metaInconsistent?1:0);
-  const reasons=rows.filter(r=>!['Passed','Not applicable'].includes(r.state))
+  const reviewRows=rows.filter(
+    r=>!['Passed','Not applicable'].includes(r.state));
+  const reasons=reviewRows.slice(0,50)
     .map(r=>`${r.check}: ${r.detail}${['Failed','Warning'].includes(r.state)?'':` (${r.state})`}`);
+  if(reviewRows.length>50)
+    reasons.push(`${reviewRows.length-50} more check(s) to review are counted above but not listed individually.`);
   if(duplicateChecks)
     reasons.push(`${duplicateChecks} duplicate check name(s) — the same guidance check may be counted twice in the pass rate.`);
   if(blankChecks)
@@ -268,12 +322,17 @@ export function specCheckAnalysis(checks,{width=null,height=null,
     reasons.push(`The derived average bitrate (${round(bitrateMbps,4)} Mbps from size ÷ duration) is implausible for a video file, so size or duration cannot both be measured facts.`);
   if(extremeAspect)
     reasons.push(`The frame is an extreme strip (${w}x${h}), not a plausible publishing frame.`);
+  if(tinyFrame)
+    reasons.push(`The frame is only ${w}x${h} — under 16px on a side, not a plausible publishing frame.`);
+  if(callerMismatch)
+    reasons.push('Caller verdict/count/rate/meta copies disagreed with the derived check facts; derived values above replace them.');
   if((w===null)!==(h===null))
     reasons.push('Only one frame dimension was supplied, so aspect/orientation cannot be derived from the meta.');
   if(sizeB===0&&durS!==null)
     reasons.push('File size is 0 bytes but a duration was supplied — those facts cannot both describe the same file, so no bitrate is derived.');
   if(metaInconsistent&&!((w===null)!==(h===null))
-      &&!(sizeB===0&&durS!==null)&&!implausibleBitrate&&!extremeAspect)
+      &&!(sizeB===0&&durS!==null)&&!implausibleBitrate&&!extremeAspect
+      &&!tinyFrame&&!callerMismatch)
     reasons.push('Supplied meta is fractional, non-numeric, or beyond any plausible browser-decoded video (over 16K/256 MP, 8 GiB or 7 days), so the check verdict is downgraded instead of presenting it as measured.');
   if(!reasons.length&&applicable){
     reasons.push(`All ${applicable} applicable Finalora guidance check(s) passed${notApplicable?`; ${notApplicable} not applicable, excluded`:''}. Finalora guidance, not platform policy.`);
@@ -297,7 +356,9 @@ export function specCheckAnalysis(checks,{width=null,height=null,
     warningRatePct:applicable?round(warnings/applicable*100,1):null,
     failedRatePct:applicable?round(failed/applicable*100,1):null,
     bytesPerSecond:sizeB&&durS?Math.round(sizeB/durS):null,
-    checks:rows,total:rows.length,applicable,passed,warnings,failed,
+    checks:rows.slice(0,100),suppliedCheckCount:rows.length,
+    checksTruncated:rows.length>100,callerMismatch,tinyFrame,
+    total:rows.length,applicable,passed,warnings,failed,
     notApplicable,unknownStates:unknown,duplicateChecks,blankChecks,
     metaInconsistent,
     passRatePct:applicable?round(passed/applicable*100,1):null,
@@ -310,11 +371,12 @@ export function specCheckAnalysis(checks,{width=null,height=null,
 
 export function specCheckExports(checks,meta={},
     {fileName='',generatedAt=null,guidance=''}={}){
-  const a=specCheckAnalysis(checks,meta),g=clean50(guidance);
+  const a=specCheckAnalysis(checks,meta),
+    g=clean62(guidance).slice(0,200);
   return reportExports({title:'Finalora V04 — Publishing Specification Check',
     tool:'Finalora V04 Publishing Specification Checker',
-    fileName:clean50(fileName),
-    generatedAt:clean50(generatedAt)||null,
+    fileName:clean62(fileName).slice(0,255),
+    generatedAt:clean62(generatedAt).slice(0,80)||null,
     analysis:a,
     csv:toCsv(a.checks.map(c=>({...c,width:a.width??'',height:a.height??'',
       pixels:a.pixels??'',aspect_decimal:a.aspectDecimal??'',
@@ -332,6 +394,9 @@ export function specCheckExports(checks,meta={},
       not_applicable_checks:a.notApplicable,
       unknown_states:a.unknownStates,verdict:a.verdict,
       size_gib:a.sizeGiB??'',duration_hours:a.durationHours??'',
+      supplied_check_count:a.suppliedCheckCount,
+      checks_truncated:a.checksTruncated,
+      caller_mismatch:a.callerMismatch,tiny_frame:a.tinyFrame,
       inconsistent_facts:a.inconsistentFacts})),
       ['check','state','detail','width','height','pixels','aspect_decimal',
        'even_dimensions','size_bytes','duration_sec',
@@ -341,7 +406,8 @@ export function specCheckExports(checks,meta={},
        'extreme_aspect','total_checks','applicable_checks',
        'passed_checks','warning_checks','failed_checks',
        'not_applicable_checks','unknown_states','verdict','size_gib',
-       'duration_hours','inconsistent_facts']),
+       'duration_hours','supplied_check_count','checks_truncated',
+       'caller_mismatch','tiny_frame','inconsistent_facts']),
     lines:[`Guidance: ${g||'Finalora guidance'} — not platform policy`,
       `Measured: ${a.width??'—'}x${a.height??'—'} (${a.megapixels??'—'} MP, ${a.orientation||'—'}, aspect ${a.aspectDecimal??'—'}, even: ${a.evenDimensions??'unknown'}) · ${a.sizeBytes??'unknown'} bytes (${a.sizeMiB??'—'} MiB) · ${a.durationSec??'unknown'} s · ${a.averageBitrateMbps??'unknown'} Mbps avg (${a.bytesPerSecond??'unknown'} bytes/s)`,
       `Passed: ${a.passed}/${a.applicable} (${a.passRatePct??'—'}%, ${a.notApplicable} N/A, ${a.warnings} warning, ${a.failed} failed, ${a.unknownStates} unknown state, ${a.duplicateChecks} duplicate, ${a.blankChecks} unnamed)`],

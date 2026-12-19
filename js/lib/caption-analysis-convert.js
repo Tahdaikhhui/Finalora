@@ -177,13 +177,17 @@ export function lineLengthExports(input,{fileName='',generatedAt=null}={}){
 // Ready), a non-boolean sameFormat flag, and caller loss notes that
 // forge Passed:/Verdict: lines are inconsistent/neutralised; loss
 // shares derived. Counts only — cue text never exported.
+// Round 67 pass 62 (C03): caller verdict/percent/count copies
+// downgrade (previously Ready); forged/control/over-long loss
+// notes are dropped whole instead of neutralised with their
+// payload kept, forged name/stamp dropped. Counts only out.
 // Input mirrors convertCues' measured plan plus source structural
 // errors; cue text is deliberately not included in the report exports.
 export function conversionReportAnalysis({from,to,stripTags=false,
     cueCount=0,losses=[],taggedCues=0,settingsDropped=0,idsDropped=0,
     invalidRanges=0,sameFormat=null,structuralErrors=0,
     lossCount:callerLossCount=null,affectedPct:callerAffected=null,
-    droppedCategoryTotal:callerDropped=null}={}){
+    droppedCategoryTotal:callerDropped=null,...caller}={}){
   // Round 38 pass 37: formats are case-normalised ('SRT' previously
   // threw); fractional/absurd cue and error counts, a caller
   // same-format flag contradicting the formats, non-boolean
@@ -203,15 +207,23 @@ export function conversionReportAnalysis({from,to,stripTags=false,
   const lossBad=Array.isArray(losses)&&losses.some(v=>
     typeof v==='string'&&(v.length>240
       ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)));
+  const forgedLossNotes=Array.isArray(losses)?losses.filter(v=>
+    typeof v==='string'&&(/^\s*-?\s*(passed|verdict)\s*:/i.test(v)
+      ||v.length>240
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)))
+    .length:0;
+  const suppliedLossCount=Array.isArray(losses)?losses.length:0;
   const lossList=[...new Set((Array.isArray(losses)?losses.slice(0,200):[])
-    .map(v=>strictLine49(v).slice(0,240)
-      .replace(/^-+\s*/,'').replace(/^(passed|verdict)\s*:/i,'$1 -'))
+    .filter(v=>typeof v==='string'&&v.length<=240
+      &&!/^\s*-?\s*(passed|verdict)\s*:/i.test(v)
+      &&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v))
+    .map(v=>strictLine49(v).slice(0,240).replace(/^-+\s*/,''))
     .filter(Boolean))].slice(0,50);
   const errRaw=numOrNull(structuralErrors);
   const errors=Math.min(100000,
     Math.max(0,Math.floor(errRaw??0)));
   const same=from===to;
-  let inconsistent=badFormat||lossBad
+  let inconsistent=badFormat||lossBad||forgedLossNotes>0
     ||countRaw!==Math.floor(countRaw)||countRaw>100000
     ||[cueCount,taggedCues,settingsDropped,idsDropped,invalidRanges,
       structuralErrors].some(v=>v!==null&&v!==undefined
@@ -263,11 +275,33 @@ export function conversionReportAnalysis({from,to,stripTags=false,
   if(errors)reasons.push(`${errors} structural error(s) in the source — unreadable blocks are not converted.`);
   if(same)reasons.push(`Source is already ${from.toUpperCase()} — this re-serialises it (normalising numbering/timestamps) rather than converting.`);
   const affectedPre=Math.min(count,clamped.taggedCues+droppedTotal);
+  const pct62=(k,num)=>caller[k]!==undefined
+    &&(typeof caller[k]!=='number'||!count
+      ||Math.abs(caller[k]-round(num/count*100,1))>0.11);
+  const num62=(k,d,tol=0)=>caller[k]!==undefined
+    &&(d===null||typeof caller[k]!=='number'
+      ||Math.abs(caller[k]-d)>tol);
   const callerMismatch=(callerLossCount!==null
       &&callerLossCount!==lossList.length)
     ||(callerDropped!==null&&callerDropped!==droppedTotal)
     ||(callerAffected!==null&&count>0
-      &&Math.abs(callerAffected-affectedPre/count*100)>0.05);
+      &&Math.abs(callerAffected-affectedPre/count*100)>0.05)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch',
+      'countsInconsistent'].some(k=>k in caller)
+    ||pct62('taggedPct',clamped.taggedCues)
+    ||pct62('settingsDroppedPct',clamped.settingsDropped)
+    ||pct62('idsDroppedPct',clamped.idsDropped)
+    ||pct62('invalidPct',clamped.invalidRanges)
+    ||num62('lossNoteChars',
+      lossList.reduce((n,v)=>n+v.length,0))
+    ||num62('longestLossNoteChars',lossList.length
+      ?Math.max(...lossList.map(v=>v.length)):0)
+    ||num62('structuralErrorsPer100Cues',
+      count?round(errors/count*100,1):null,0.11)
+    ||num62('affectedCueUpperBound',affectedPre)
+    ||num62('unaffectedCueLowerBound',count-affectedPre)
+    ||num62('suppliedLossCount',suppliedLossCount)
+    ||num62('forgedLossNotes',forgedLossNotes);
   if(callerMismatch&&!inconsistent){inconsistent=true;
     reasons.push('Caller loss/affected/dropped copies disagreed with the derived counts; derived values win.');}
   else if(callerMismatch)inconsistent=true;
@@ -296,13 +330,17 @@ export function conversionReportAnalysis({from,to,stripTags=false,
     affectedCueUpperBound:affected,
     unaffectedCueLowerBound:count-affected,
     countsInconsistent:inconsistent,inconsistentFacts:inconsistent,
-    callerMismatch,
+    callerMismatch,suppliedLossCount,forgedLossNotes,
+    droppedLossNotes:Math.max(0,suppliedLossCount-lossList.length),
     sameFormat:same,structuralErrors:errors,verdict,reasons};
 }
 
 export function conversionReportExports(input,{fileName='',
     generatedAt=null}={}){
-  fileName=strictLine49(fileName);
+  const clean62=v=>{const t=strictLine49(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
+  fileName=clean62(fileName);
   const a=conversionReportAnalysis(input);
   const rows=[['file',fileName],['from',a.from],['to',a.to],
     ['cue_count',a.cueCount],['strip_tags',a.stripTags],
@@ -323,11 +361,14 @@ export function conversionReportExports(input,{fileName='',
       a.structuralErrorsPer100Cues],
     ['loss_categories_present',a.lossCategoriesPresent],
     ['caller_mismatch',a.callerMismatch],
+    ['supplied_loss_count',a.suppliedLossCount],
+    ['forged_loss_notes',a.forgedLossNotes],
+    ['dropped_loss_notes',a.droppedLossNotes],
     ['same_format',a.sameFormat],
     ['structural_errors',a.structuralErrors],['verdict',a.verdict]];
   return reportExports({title:'Finalora C03 — Subtitle Conversion Plan',
     tool:'Finalora C03 Subtitle Converter plan',fileName,
-    generatedAt:strictLine49(generatedAt)||null,
+    generatedAt:clean62(generatedAt).slice(0,80)||null,
     analysis:a,csv:metricCsv(rows),
     lines:[`${a.from.toUpperCase()} → ${a.to.toUpperCase()} · ${a.cueCount} cue(s)`,
       `Losses: ${a.lossCount} · Tagged cues: ${a.taggedCues} (${a.taggedPct??'—'}%) · Settings dropped: ${a.settingsDropped} · Ids dropped: ${a.idsDropped} · Invalid ranges: ${a.invalidRanges} · Structural errors: ${a.structuralErrors}`],

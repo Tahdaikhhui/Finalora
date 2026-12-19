@@ -100,7 +100,7 @@ test('round29 document lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (66: D09 pass-61; 64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
+test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (67: D12 pass-62; 66: D09 pass-61; 64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -125,7 +125,7 @@ test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updat
     {pages:12,sizeBytes:240000,title:'Report',author:'A',
      firstPagePoints:{width:595,height:842}},
     {fileName:'a.pdf',generatedAt:at})),
-    '09d7f876563c91933f0afead53cd499cfebfdf985b016a06b98806f6409ee428');
+    '4980182b7c8c87e784e03b9ded81110b8f98404b913fb09f13d6c38f1b10df0b');
   // Round 47 pass 46: D07 non-number/tiny/rotation guards + fuller exports changed bytes on purpose.
   assert.equal(h(render.pagePreviewExports(
     {page:2,total:12,pageWidthPt:595,pageHeightPt:842,

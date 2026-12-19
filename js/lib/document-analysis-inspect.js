@@ -19,8 +19,17 @@ import {round,numOrNull,strOrEmpty,PAGE_SIZES,mdSafe,metricCsv,reportExports} fr
 // and future created/modified dates downgrade. Name/stamp
 // string-only; metadata
 // values and document text are never exported, counts only.
+// Round 67 pass 62 (D12): caller verdict/derived copies, bidi/
+// forged/over-long metadata or dates, a sub-100-byte PDF,
+// pre-1970 dates and text words with no character count
+// downgrade (previously Passed, SECRET/bidi exported raw);
+// forged name/stamp/dates dropped whole.
 const clean51=v=>typeof v==='string'
-  ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+  ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim():'';
+const clean62=v=>{const t=clean51(v);
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+    .test(t)?'':t;};
 export function documentReportAnalysis(detail={}){
   if(!detail||typeof detail!=='object'||Array.isArray(detail))detail={};
   const oneLine=v=>clean51(v);
@@ -55,21 +64,31 @@ export function documentReportAnalysis(detail={}){
   const metaFields=['title','author','subject','keywords','creator','producer'];
   if(metaFields.some(f=>detail[f]!==undefined&&detail[f]!==null
     &&(typeof detail[f]!=='string'
-      ||/[\u0000-\u001f\u007f]/.test(detail[f]))))inconsistent=true;
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+        .test(detail[f])||detail[f].length>1000
+      ||/^\s*-?\s*(passed|verdict)\s*:/i.test(detail[f]))))
+    inconsistent=true;
   if([detail.created,detail.modified].some(v=>v!==undefined&&v!==null
-    &&(typeof v!=='string'||/[\u0000-\u001f\u007f]/.test(v))))
+    &&(typeof v!=='string'
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||v.length>64
+      ||/^\s*-?\s*(passed|verdict)\s*:/i.test(v))))
     inconsistent=true;
   const present=metaFields.filter(f=>clean51(detail[f]));
   const missing=metaFields.filter(f=>!clean51(detail[f]));
-  const created=oneLine(detail.created)||null,
-    modified=oneLine(detail.modified)||null;
+  const date62=v=>clean62(v).slice(0,64)||null;
+  const created=date62(detail.created),
+    modified=date62(detail.modified);
   const createdMs=created?Date.parse(created):null,
     modifiedMs=modified?Date.parse(modified):null;
   const futureMs=Date.now()+86400000;
-  if((created&&Number.isNaN(createdMs))
+  if((detail.created&&!created)||(detail.modified&&!modified)
+      ||(created&&Number.isNaN(createdMs))
       ||(modified&&Number.isNaN(modifiedMs))
       ||(createdMs!==null&&createdMs>futureMs)
       ||(modifiedMs!==null&&modifiedMs>futureMs)
+      ||(createdMs!==null&&createdMs<0)
+      ||(modifiedMs!==null&&modifiedMs<0)
       ||(createdMs!==null&&modifiedMs!==null
         &&!Number.isNaN(createdMs)&&!Number.isNaN(modifiedMs)
         &&modifiedMs<createdMs))inconsistent=true;
@@ -83,15 +102,45 @@ export function documentReportAnalysis(detail={}){
   const avgCharsPerWord=textWords>0&&textCharacters!==null
     ?round(textCharacters/textWords,2):null;
   if(ts&&(textWords===null
+      ||(textWords>0&&textCharacters===null)
+      ||textWords>10000000
+      ||(textCharacters!==null&&textCharacters>50000000)
       ||(textCharacters!==null&&textWords!==null
         &&textWords>textCharacters)
       ||(avgCharsPerWord!==null&&avgCharsPerWord>100)))
     inconsistent=true;
   if(pages!==null&&pages>1000000)inconsistent=true;
-  if(pages>0&&size!==null&&size<pages)inconsistent=true;
+  if(pages>0&&size!==null&&(size<pages||size<100))
+    inconsistent=true;
   const isPdf=pages!==null||pageSize!==null
     ||detail.pages!==undefined||detail.firstPagePoints!==undefined;
   const hasFacts=isPdf||ts!==null;
+  const num62=(k,d,tol=0.0011)=>detail[k]!==undefined
+    &&(d===null||typeof detail[k]!=='number'
+      ||Math.abs(detail[k]-d)>tol);
+  const callerMismatch=['verdict','reasons','inconsistentFacts',
+      'callerMismatch'].some(k=>k in detail)
+    ||num62('sizeMiB',size===null?null:round(size/1048576,3))
+    ||num62('sizeGiB',size===null?null:round(size/1073741824,3))
+    ||num62('bytesPerPage',
+      pages>0&&size!==null?Math.round(size/pages):null,0)
+    ||num62('metadataPresentCount',present.length,0)
+    ||num62('metadataMissingCount',missing.length,0)
+    ||num62('metadataCompletenessPct',
+      isPdf?round(present.length/metaFields.length*100):null,0.11)
+    ||num62('pageAspect',pageSize
+      ?round(pageSize.widthPt/pageSize.heightPt,4):null)
+    ||num62('textWords',textWords,0)
+    ||num62('textCharacters',textCharacters,0)
+    ||num62('avgCharsPerWord',avgCharsPerWord)
+    ||(detail.isPdf!==undefined&&detail.isPdf!==isPdf)
+    ||(detail.metadataPresent!==undefined
+      &&JSON.stringify(detail.metadataPresent)
+        !==JSON.stringify(present))
+    ||(detail.metadataMissing!==undefined
+      &&JSON.stringify(detail.metadataMissing)
+        !==JSON.stringify(missing));
+  if(callerMismatch)inconsistent=true;
   const reasons=[];
   if(isPdf&&pages!==null&&pages<=0)reasons.push('PDF reports zero pages.');
   if(isPdf&&pages===null)
@@ -121,14 +170,14 @@ export function documentReportAnalysis(detail={}){
     metadataMissingCount:missing.length,
     metadataCompletenessPct:isPdf?round(present.length/metaFields.length*100):null,
     bytesPerPage:pages>0&&size!==null?Math.round(size/pages):null,
-    textWords,textCharacters,avgCharsPerWord,
+    textWords,textCharacters,avgCharsPerWord,callerMismatch,
     inconsistentFacts:inconsistent,
     created,modified};
 }
 
 export function documentReportExports(detail,{fileName='',generatedAt=null}={}){
-  fileName=clean51(fileName);
-  generatedAt=clean51(generatedAt)||null;
+  fileName=clean62(fileName).slice(0,255);
+  generatedAt=clean62(generatedAt).slice(0,80)||null;
   const a=documentReportAnalysis(detail);
   const limitations='Encrypted/signed PDFs and advanced redaction are not supported. Metadata is as declared by the file; page size is the first page only.';
   // Round 24 pass 23: txt export + fuller measured facts in CSV/
@@ -154,6 +203,7 @@ export function documentReportExports(detail,{fileName='',generatedAt=null}={}){
     {metric:'sizeGiB',value:a.sizeGiB??''},
     {metric:'pageAspect',value:a.pageAspect??''},
     {metric:'metadataMissingCount',value:a.metadataMissingCount},
+    {metric:'callerMismatch',value:a.callerMismatch},
     {metric:'inconsistentFacts',value:a.inconsistentFacts}];
   const factLines=[`Kind: ${a.isPdf?'PDF':'text'} · Pages: ${a.pages??'—'} · Size: ${a.sizeBytes??'—'} bytes (${a.sizeMiB??'—'} MiB) · Bytes per page: ${a.bytesPerPage??'—'}`,
     `Text: ${a.textWords??'—'} word(s), ${a.textCharacters??'—'} character(s), ${a.avgCharsPerWord??'—'} chars/word (counts only)`,

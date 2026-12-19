@@ -23,6 +23,10 @@ const cleanLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const clean51=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().slice(0,300):'';
+// Round 67 pass 62 (V06): caller verdict/words/megapixel/aspect/
+// remaining copies and a case/space position variant downgrade
+// (previously Ready); forged name/stamp dropped whole. Title
+// text itself is still never exported, only its length.
 // Round 54 pass 53 (V06): caller scale/crop/title/bar copies,
 // bidi or absurd-length titles downgrade; title never exported.
 export function thumbnailGenAnalysis({width,height,durationSec=null,
@@ -33,13 +37,25 @@ export function thumbnailGenAnalysis({width,height,durationSec=null,
     barY:callerBarY=null,outputWidth:callerOutW=null,
     outputHeight:callerOutH=null,sourcePixels:callerSrcPx=null,
     pctThrough:callerPct=null,upscale:callerUpscale=null,
-    badgeOverlap:callerBadge=null}={}){
+    badgeOverlap:callerBadge=null,titleWords:callerWords=null,
+    barAreaPct:callerBarArea=null,baseFontPx:callerFont=null,
+    sourceMegapixels:callerMp=null,outputPixels:callerOutPx=null,
+    remainingSec:callerRemaining=null,
+    sourceAspect:callerAspect=null,rgbaMiB:callerRgba=null,
+    clearHeightPx:callerClear=null,barBottomPx:callerBarBottom=null,
+    ...caller}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height');
   const w=Math.round(wRaw),h=Math.round(hRaw),
     t=finite(timestampSec,'timestampSec'),ts=finite(textScale,'textScale'),
     bo=finite(barOpacity,'barOpacity');
   if(w<=0||h<=0)throw new Error('width and height must be positive.');
   if(t<0)throw new Error('timestampSec must be 0 or more.');
+  const positionBad=typeof position!=='string'
+    ||position!==position.trim().toLowerCase()
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+      .test(String(position??''));
+  position=typeof position==='string'
+    ?position.trim().toLowerCase():'bottom';
   if(!['bottom','top','center'].includes(position))
     throw new Error('position must be bottom, top or center.');
   if(ts<0.6||ts>1.6)throw new Error('textScale must be between 0.6 and 1.6.');
@@ -77,10 +93,23 @@ export function thumbnailGenAnalysis({width,height,durationSec=null,
     ||dis(callerBarY,barY,0)||dis(callerOutW,1280,0)
     ||dis(callerOutH,720,0)||dis(callerSrcPx,w*h,0)
     ||dis(callerPct,dur===null?null:round(t/dur*100,1))
-    ||disB(callerUpscale,upscale)||disB(callerBadge,badgeOverlap);
+    ||disB(callerUpscale,upscale)||disB(callerBadge,badgeOverlap)
+    ||dis(callerWords,text?text.split(/\s+/).length:0,0)
+    ||dis(callerBarArea,round(barH/720*100,1))
+    ||dis(callerFont,Math.round(64*ts),0)
+    ||dis(callerMp,round(w*h/1e6,2))
+    ||dis(callerOutPx,1280*720,0)
+    ||dis(callerRemaining,
+      dur===null?null:round(Math.max(0,dur-t),2))
+    ||dis(callerAspect,round(w/h,4),0.0011)
+    ||dis(callerRgba,round(w*h*4/1048576,2))
+    ||dis(callerClear,720-barH,0)
+    ||dis(callerBarBottom,barY+barH,0)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller);
   const absurdTitle=titleLength>1000;
   const inconsistentFacts=wRaw!==w||hRaw!==h||absurdFrame||absurdTime
-    ||titleBad||callerMismatch||absurdTitle
+    ||titleBad||callerMismatch||absurdTitle||positionBad
     ||[width,height,timestampSec,textScale,barOpacity]
       .some(v=>typeof v!=='number')
     ||(durationSec!==null&&durationSec!==undefined
@@ -118,6 +147,10 @@ export function thumbnailGenAnalysis({width,height,durationSec=null,
     absurdFrame,absurdTime,inconsistentFacts,callerMismatch,absurdTitle,
     atDuration,extremeUpscale,extremeAspect,
     sourceAspect:round(w/h,4),rgbaMiB:round(w*h*4/1048576,2),
+    durationMinutes:dur===null?null:round(dur/60,3),
+    timestampMs:Math.round(t*1000),
+    outputMegapixels:round(1280*720/1e6,2),
+    barOpacityPct:round(bo*100,1),positionBad,
     titleControlChars:titleBad,
     verdict:beyond?'Failed — timestamp is beyond the duration'
       :inconsistentFacts?'Warning — inconsistent thumbnail facts'
@@ -133,11 +166,14 @@ export function thumbnailGenAnalysis({width,height,durationSec=null,
       :'Ready — thumbnail plan fits 1280x720',reasons};
 }
 export function thumbnailGenExports(input,{fileName='',generatedAt=null}={}){
-  fileName=clean51(fileName);
+  const clean62=v=>{const t=clean51(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
+  fileName=clean62(fileName);
   const a=thumbnailGenAnalysis(input);
-  return reportExports({title:'Finalora V06 — Thumbnail Generator',
-    tool:'Finalora V06 Thumbnail Generator',fileName,
-    generatedAt:clean51(generatedAt)||null,analysis:a,
+  return reportExports({title:'Finalora V06 — Frame Thumbnail Exporter',
+    tool:'Finalora V06 Frame Thumbnail Exporter',fileName,
+    generatedAt:clean62(generatedAt).slice(0,80)||null,analysis:a,
     csv:metricCsv([['source_width',a.width],['source_height',a.height],
       ['duration_sec',a.durationSec],['timestamp_sec',a.timestampSec],
       ['pct_through',a.pctThrough],['output_width',a.outputWidth],
@@ -159,6 +195,11 @@ export function thumbnailGenExports(input,{fileName='',generatedAt=null}={}){
       ['extreme_aspect',a.extremeAspect],
       ['title_control_chars',a.titleControlChars],
       ['caller_mismatch',a.callerMismatch],
+      ['duration_minutes',a.durationMinutes],
+      ['timestamp_ms',a.timestampMs],
+      ['output_megapixels',a.outputMegapixels],
+      ['bar_opacity_pct',a.barOpacityPct],
+      ['position_bad',a.positionBad],
       ['absurd_title',a.absurdTitle],
       ['inconsistent_facts',a.inconsistentFacts],['verdict',a.verdict]]),
     lines:[`Frame: ${a.width}x${a.height} at ${a.timestampSec}s, scaled ${a.scalePct}% (${a.croppedPct}% cropped)`,

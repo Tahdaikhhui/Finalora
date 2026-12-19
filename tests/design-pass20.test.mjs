@@ -159,6 +159,8 @@ test('budgets: css gz <= 13,200 and homepage gz <= 72,000',()=>{
     'var(--ir)');
 });
 
+// Round 67: 'is-scrolling' added -- dock scroll-state
+// hook class toggled on <html> (design pass 62).
 test('class inventory unchanged; no new colour tokens',()=>{
   const classes=[...new Set([...css.matchAll(/\.([a-z][\w-]*)/g)]
     .map(m=>m[1]))].sort();
@@ -173,7 +175,7 @@ test('class inventory unchanged; no new colour tokens',()=>{
     'hero','hero-actions','hero-art','hero-check','hero-copy',
     'hero-floor','hero-layer','hero-layer-icon','hero-layer-name',
     'hero-layer-sub','hero-layer-text','hero-passport','hero-scene',
-    'hint','info','large','layer-audio','layer-caption',
+    'hint','info','is-scrolling','large','layer-audio','layer-caption',
     'layer-delivery','layer-document','layer-image','layer-video',
     'lede','media-preview','ok','page','page-organizer','page-section',
     'palette','passport','passport-card','passport-head','passport-seal',

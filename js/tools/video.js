@@ -5,6 +5,9 @@ import {t} from '../lib/i18n.js';
 // Lazy catalogue: only this studio imports it (off homepage graph).
 import '../lib/i18n-video.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {formatLimitMB} from '../lib/format.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 // V10-only modules (export-engine ladder + capability probes) load only
 // when a video is opened in V10, not with the whole Video studio.
 // createLazyLoader retries with backoff and never caches a rejection,
@@ -262,19 +265,94 @@ export function requiredBitrateMbps({targetBytes,durationSec,audioKbps=0}={}){
 // disabled. Hidden on the first successful load (the live panel from
 // build() replaces it, so no duplicates) and restored on Reset. A
 // failed load leaves the intro (or the previous build) in place.
+// Session banner copy, resolved here so every catalogue key is a
+// literal t() call in this file (orphan/placeholder scans).
+const videoSessionCopy={
+  loaded:(name,size)=>t('video.session.loaded',{name,size:formatBytes(size)}),
+  available:(name,size)=>t('video.session.available',{name,size:formatBytes(size)}),
+  blocked:(name,size,limit)=>t('video.session.blockedTooLarge',
+    {name,size:formatBytes(size),limit}),
+  otherStudio:(name,size)=>t('video.session.otherStudio',
+    {name,size:formatBytes(size)}),
+  get privacy(){return t('video.session.privacy');},
+  get use(){return t('video.session.use');},
+  get switch(){return t('video.session.switch');},
+  get remove(){return t('video.session.remove');},
+};
 function videoTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
-  const introBox=el('div',{});
+  const introBox=el('div',{}),bannerBox=el('div',{});
   const showIntro=()=>introBox.replaceChildren(...(intro?[intro()]:[]));
   const hideIntro=()=>introBox.replaceChildren();
   showIntro();
   let cleanup=null,generation=0;
+  // Round 67 unified playground: `currentFile` is the file built in
+  // THIS tool; the session entry is shared across Video Studio. Reset
+  // unloads this tool only (banner then offers "Use this file");
+  // removing from the session clears both. A failed pick/load never
+  // replaces the session file.
+  let currentFile=null,loading=false,blocked=false;
   const dispose=()=>{if(cleanup){cleanup();cleanup=null;}};
-  const picker=filePicker({label:t('video.common.chooseVideo'),accept:'video/*',limitMB:tool.limitMB,onFiles:async files=>{
-    const gen=++generation;
-    try{const [file]=validateFiles(files,{limitMB:tool.limitMB});st.info(t('video.common.readingVideo'));
+  const picker=filePicker({label:t('video.common.chooseVideo'),
+    accept:'video/*',limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
+  function renderBanner(){
+    const entry=sessionFiles.get('video');
+    const state=blocked&&entry?'blocked'
+      :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
+        ?'current':'available';
+    const banner=sessionBanner({el,copy:videoSessionCopy,entry,
+      otherEntry:sessionFiles.get('audio'),state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('video');
+        if(e)void loadFile(e.file,true);},
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    // Stop any in-flight recording/playback (V10 listens for this, as
+    // on route change) before releasing the video element.
+    window.dispatchEvent(new CustomEvent('finalora:cleanup'));
+    generation++;loading=false;currentFile=null;blocked=false;
+    dispose();out.replaceChildren();showIntro();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('video');
+    if(!removed)return;
+    // Cancel any in-flight load so it cannot re-store the removed
+    // file; unload this tool only if it shows the removed file.
+    generation++;loading=false;blocked=false;
+    if(currentFile&&isSameSessionFile(removed.file,currentFile))
+      unloadTool();
+    renderBanner();
+    st.info(t('video.session.removed',{name:removed.name}));
+  }
+  async function loadFile(file,fromSession){
+    const gen=++generation;loading=true;blocked=false;renderBanner();
+    try{
+      // Per-tool cap, exactly as a manual pick: a session file over
+      // THIS tool's limit is refused honestly and stays in the
+      // session for other tools (blocked banner), never evicted.
+      const check=checkSessionFile(file,{limitMB:tool.limitMB});
+      if(!check.ok){
+        if(check.reason==='too-large'&&fromSession){
+          blocked=true;
+          throw new Error(t('video.session.blockedTooLarge',
+            {name:file.name,size:formatBytes(file.size),
+             limit:formatLimitMB(tool.limitMB)}));
+        }
+        validateFiles([file],{limitMB:tool.limitMB});
+      }
+      st.info(fromSession
+        ?t('video.session.loading',{name:file.name})
+        :t('video.common.readingVideo'));
       const {video,url}=await loadVideo(file);
-      if(gen!==generation){video.pause();URL.revokeObjectURL(url);return;}
+      if(gen!==generation){video.pause();video.removeAttribute('src');
+        video.load();URL.revokeObjectURL(url);return;}
+      // Only a file that validated AND loaded becomes the session file.
+      sessionFiles.set('video',file);
+      currentFile=file;loading=false;
       hideIntro();
       // Stop the previous build's recorder/interval (V10 listens for
       // this) before disposing its video; a failed load above leaves
@@ -284,16 +362,37 @@ function videoTool(root,tool,build,intro){
       cleanup=()=>{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);};
       const container=el('div',{});
       container.append(video);
-      out.replaceChildren(container);st.ok(t('video.common.loadedStatus',{name:file.name}));
+      out.replaceChildren(container);renderBanner();
+      st.ok(t('video.common.loadedStatus',{name:file.name}));
       await build({file,video,out:container,st});
-    }catch(e){if(gen===generation)st.error(e.message);}
-  }});
-  root.append(picker,st.box,introBox,out,
-    el('button',{class:'btn ghost',onclick:()=>{
-      // Stop any in-flight recording/playback (V10 listens for this, as on
-      // route change) before releasing the video element.
-      window.dispatchEvent(new CustomEvent('finalora:cleanup'));
-      generation++;dispose();out.replaceChildren();showIntro();st.clear();}},t('video.common.reset')));
+    }catch(e){
+      if(gen===generation){loading=false;renderBanner();st.error(e.message);}
+    }
+  }
+  function loadPicked(files){
+    let file;
+    try{[file]=validateFiles(files,{limitMB:tool.limitMB});}
+    catch(e){generation++;loading=false;renderBanner();
+      st.error(e.message);return;}
+    return loadFile(file,false);
+  }
+  root.append(bannerBox,picker,st.box,introBox,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('video.common.reset')));
+  renderBanner();
+  // Auto-load the session file once the mount is in the document
+  // (router renders detached, then swaps). On teardown dispose this
+  // tool's video/object URL; the session File itself stays for the
+  // next Video Studio tool.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('video');
+      if(entry&&!currentFile)void loadFile(entry.file,true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;dispose();},
+  });
 }
 // V10 engine panel: WebCodecs is probed only — MP4 export is NOT enabled
 // (engine not vendored, Roadmap Phase B); MediaRecorder is the only
@@ -1239,20 +1338,74 @@ V11:(r,tool)=>{void (async()=>{
     out.replaceChildren(resultTable(rows));
   };
   [dur,v,a,targetMB].forEach(i=>i.addEventListener('input',calc));calc();
-  let pickGen=0;
+  // Round 67: V11 is the one Video Studio tool not on videoTool()
+  // (the file only fills the duration), so it wires the same session
+  // banner/auto-load itself: a session video fills the duration on
+  // open; picking here stores the session file for the other tools.
+  let pickGen=0,currentFile=null,loading=false,blocked=false;
+  const bannerBox=el('div',{});
   const picker=filePicker({label:t('video.v11.fillDurationLabel'),accept:'video/*',limitMB:tool.limitMB,
-    onFiles:async files=>{
-      const gen=++pickGen;
-      try{const [file]=validateFiles(files,{limitMB:tool.limitMB});
-        const {video,url}=await loadVideo(file);
-        if(gen!==pickGen){video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);return;}
-        if(Number.isFinite(video.duration)){dur.value=Math.round(video.duration);calc();
-          st.ok(t('video.v11.durationFilled',{name:file.name}));}
-        else st.warn(t('video.v11.noDurationWarn'));
-        video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
-      }catch(e){st.error(e.message);}
+    onFiles:files=>{
+      let file;
+      try{[file]=validateFiles(files,{limitMB:tool.limitMB});}
+      catch(e){pickGen++;loading=false;renderBanner();
+        st.error(e.message);return;}
+      return loadFile(file,false);
     }});
-  r.append(el('div',{class:'controls'},field(t('video.v11.durationField'),dur),field(t('video.v11.videoBitrateField'),v),
+  function renderBanner(){
+    const entry=sessionFiles.get('video');
+    const state=blocked&&entry?'blocked'
+      :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
+        ?'current':'available';
+    const banner=sessionBanner({el,copy:videoSessionCopy,entry,
+      otherEntry:sessionFiles.get('audio'),state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('video');
+        if(e)void loadFile(e.file,true);},
+      onSwitch:()=>picker.click(),
+      onRemove:()=>{
+        const removed=sessionFiles.clear('video');
+        if(!removed)return;
+        pickGen++;loading=false;blocked=false;
+        if(currentFile&&isSameSessionFile(removed.file,currentFile)){
+          currentFile=null;dur.value=600;calc();}
+        renderBanner();
+        st.info(t('video.session.removed',{name:removed.name}));
+      }});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  async function loadFile(file,fromSession){
+    const gen=++pickGen;loading=true;blocked=false;renderBanner();
+    try{
+      const check=checkSessionFile(file,{limitMB:tool.limitMB});
+      if(!check.ok){
+        if(check.reason==='too-large'&&fromSession){
+          blocked=true;
+          throw new Error(t('video.session.blockedTooLarge',
+            {name:file.name,size:formatBytes(file.size),
+             limit:formatLimitMB(tool.limitMB)}));
+        }
+        validateFiles([file],{limitMB:tool.limitMB});
+      }
+      if(fromSession)st.info(t('video.session.loading',{name:file.name}));
+      const {video,url}=await loadVideo(file);
+      // The probe video/URL are always released here; the session
+      // keeps only the File, never an object URL.
+      const release=()=>{video.pause();video.removeAttribute('src');
+        video.load();URL.revokeObjectURL(url);};
+      if(gen!==pickGen){release();return;}
+      sessionFiles.set('video',file);
+      loading=false;
+      if(Number.isFinite(video.duration)){
+        currentFile=file;dur.value=Math.round(video.duration);calc();
+        st.ok(t('video.v11.durationFilled',{name:file.name}));}
+      else{currentFile=null;st.warn(t('video.v11.noDurationWarn'));}
+      release();renderBanner();
+    }catch(e){
+      if(gen===pickGen){loading=false;renderBanner();st.error(e.message);}
+    }
+  }
+  r.append(bannerBox,el('div',{class:'controls'},field(t('video.v11.durationField'),dur),field(t('video.v11.videoBitrateField'),v),
     field(t('video.v11.audioBitrateField'),a),
     field(t('video.v11.targetSizeField'),targetMB,t('video.v11.targetSizeHint'))),
     el('div',{class:'controls'},
@@ -1270,8 +1423,18 @@ V11:(r,tool)=>{void (async()=>{
           t('video.v11.downloadEstimate',{format:ext.toUpperCase()}))),
       el('button',{class:'btn ghost',onclick:()=>{
         dur.value=600;v.value=16;a.value=192;targetMB.value=500;calc();
+        currentFile=null;blocked=false;renderBanner();
         st.info(t('video.v11.resetDefaults'));}},t('video.common.reset'))),
     picker,st.box,out);
+  renderBanner();
+  watchToolMount(r,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('video');
+      if(entry&&!currentFile)void loadFile(entry.file,true);
+      else renderBanner();
+    },
+    onTeardown:()=>{pickGen++;loading=false;},
+  });
   }catch(e){if(r.isConnected){const st=statusBox();r.append(st.box);
     st.error(e?.message||t('tool.loadFailed'));}}
 })();},

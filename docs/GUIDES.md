@@ -69,7 +69,8 @@ stills so you can make the real edit in your editor.
   frame-stepping at a frame rate *you declare* (browsers seek
   approximately, so stepping is not claimed frame-accurate) and output
   scaling.
-- **V06 Thumbnail Generator** — pick a frame, add optional title text, and
+- **V06 Video Frame Thumbnail Exporter** — extract a frame from your
+  video (no artwork is generated), add optional title text, and
   export a fixed **1280×720 JPEG**. Text-safe guides and the approximate
   duration-badge zone show in preview only and are never drawn into the
   export. A source narrower than 1280 px is upscaled and the tool says so.
@@ -179,12 +180,14 @@ uncompressed, so exports are large; tools state the expected size.
 
 **Fixes (all export WAV)**
 
-- **A07 Normalization** — *peak* normalization to a target dBFS. It does not
-  measure or match loudness (LUFS); measure in A11 first, then decide.
+- **A07 Normalization** — *peak* normalization to a target dBFS, plus
+  classical-DSP voice-enhance / noise-reduction modes (not AI source
+  separation). It does not measure or match loudness (LUFS); measure in
+  A11 first, then decide.
 - **A08 Trimmer** — export a selected segment as WAV, with edge fades.
 - **A09 Fade Studio** — fade-in/out, linear, equal-power or S-curve,
   16/24-bit WAV.
-- **A10 Format Converter** — decode and export WAV at 16/24-bit, keep or
+- **A10 Audio to WAV Converter** — decode and export WAV only at 16/24-bit, keep or
   mix down to mono, keep or resample the rate (browser resampler, or a
   labelled linear-interpolation fallback). No MP3/AAC output.
 
@@ -222,7 +225,7 @@ fixes are shown before they are applied, and text edits are yours.
 - **C09 Editor** — edit cue timing/text in a table (first 500 cues editable;
   the rest export unchanged), nudge/split cues, typography preview,
   export SRT or WebVTT.
-- **C10 Repair Assistant** — fixes safely correctable structure and shows
+- **C10 Subtitle Repair** — fixes safely correctable structure and shows
   every change first; the repair downloads as a new file.
 - **C11 Merger** — combine files in your order with per-file offsets; the
   result is checked for overlaps.
@@ -292,7 +295,7 @@ authenticity — keep your original licence documents too.
    previewed before download; renamed files arrive as a ZIP (store-only
    archive, 200 MB total guard) because browsers cannot rename files in
    place on your disk. A rename-plan text file is also available.
-2. **E02 SEO Filename Generator** — readable lowercase hyphenated names from
+2. **E02 Readable Filename Generator** — readable lowercase hyphenated names from
    typed titles or chosen files (accents folded to ASCII; names without an
    ASCII form become "file" — check those rows). No ranking promises.
 3. **E03 Duplicate Detector** — exact duplicates by SHA-256 content hash.
@@ -308,7 +311,8 @@ authenticity — keep your original licence documents too.
    by filename + hash (added/removed/changed; a rename looks like a removal
    plus an addition; missing hashes are "unknown", never assumed same).
 6. **E09 Copyright Source Register** — your own records of asset origin,
-   licence and attribution, stored only in this browser; download JSON/CSV
+   licence and attribution (not proof of ownership), plus an
+   embedded-provenance inventory, stored only in this browser; download JSON/CSV
    copies, import merges without overwriting. Clearing site data deletes
    the stored register.
 7. **E11 Delivery Checklist** — customisable completion checklist (TXT/

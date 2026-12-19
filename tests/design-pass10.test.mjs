@@ -111,9 +111,11 @@ test('design pass 10: edge light, active identity, guards',()=>{
   must('.dock-item.active .dock-label','color','var(--accent-text)');
   must('.dock-icon','outline','color-mix(in srgb,var(--me)60%,#0000)');
   must('.hero-art::before','box-shadow','16px -16px');
-  must('.command-item:hover','box-shadow','inset 3px 0 0 var(--accent-text)');
-  must('[dir="rtl"] .command-item:hover','box-shadow',
-    'inset -3px 0 0 var(--accent-text)');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
+  must('.command-item:hover','box-shadow',
+    'inset calc(var(--sx,1)*3px) 0 0 var(--accent-text)');
+  must('[dir="rtl"]','--sx','-1');
   must('.dock-item','box-shadow','inset 0 -2px 0 var(--sp)',
     'max-width:380px');
   must('.tool-card','outline','2px solid Highlight','forced-colors');

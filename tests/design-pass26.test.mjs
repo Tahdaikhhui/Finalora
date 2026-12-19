@@ -214,9 +214,12 @@ test('design pass 26: verdict edge, guards',()=>{
     'linear-gradient(90deg,currentColor,var(--accent-text),currentColor)');
   must(edge,'box-shadow',
     '0 2px 8px color-mix(in srgb,var(--accent-text)35%,#0000)');
-  must(edge,'transform-origin','left');
-  must('[dir="rtl"] :is(.status:not(:empty)::after,.top-nav a::after)',
-    'transform-origin','right');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
+  must(edge,'transform-origin','calc((1 - var(--sx,1))*50%)');
+  must('.top-nav a::after','transform-origin',
+    'calc((1 - var(--sx,1))*50%)');
+  must('[dir="rtl"]','--sx','-1');
   must('html:not(.reduce-motion) .status:not(:empty)::after',
     'animation','vde .6s var(--eo) both',
     'prefers-reduced-motion:no-preference');

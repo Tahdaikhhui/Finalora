@@ -190,9 +190,12 @@ test('round51: document/video scaffolds dispatch cleanup on replace',()=>{
   const vid=read('js/tools/video.js');
   const videoTool=vid.slice(vid.indexOf('function videoTool'),
     vid.indexOf('function exportEnginePanel'));
-  const loadAt=videoTool.indexOf('await loadVideo(file)');
-  const cleanAt=videoTool.indexOf("dispatchEvent(new CustomEvent('finalora:cleanup'))");
-  const disposeAt=videoTool.indexOf('dispose();',cleanAt);
+  // Round 67: unloadTool() (defined earlier) also dispatches; the
+  // replace-path dispatch is the one inside loadFile, after load.
+  const loadFn=videoTool.slice(videoTool.indexOf('async function loadFile'));
+  const loadAt=loadFn.indexOf('await loadVideo(file)');
+  const cleanAt=loadFn.indexOf("dispatchEvent(new CustomEvent('finalora:cleanup'))");
+  const disposeAt=loadFn.indexOf('dispose();',cleanAt);
   assert.ok(cleanAt>loadAt&&disposeAt>cleanAt,
     'cleanup after successful load, before dispose');
 });

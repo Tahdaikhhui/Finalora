@@ -14,33 +14,69 @@ const DIFF_CHANGES=['Added','Removed','Changed','Unchanged',
 // and before/after counts and totals derived from the rows, whole
 // non-negative sizes, single-line names, duplicate names flagged,
 // passed-reason on Ready.
+// Round 67 pass 62 (E10): caller verdict/summary/difference
+// copies, string/absurd sizes, non-hex/over-long hashes,
+// bidi/forged/traversal/over-long names and an empty-file
+// digest at a non-zero size downgrade (previously Ready,
+// SECRET/bidi exported raw); forged names/stamp dropped,
+// exported row list bounded at 1,000 with true counts.
+const EMPTY_SHA256='e3b0c44298fc1c149afbf4c8996fb924'
+  +'27ae41e4649b934ca495991b7852b855';
 export function manifestDiffAnalysis(rows,{beforeCount=null,
     afterCount=null,skipped=0,duplicates=0,oldTotalBytes=null,
-    newTotalBytes=null}={}){
+    newTotalBytes=null,...caller}={}){
   if(!Array.isArray(rows))throw new Error('Rows must be a list.');
   if(rows.length>100000)
     throw new Error('Rows list is implausibly large.');
   const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
-  let inconsistent=false;
-  const sizeOf=v=>{const n=numOrNull(v);
+  let inconsistent=false,invalidNameCount=0,invalidHashCount=0;
+  const sizeOf=v=>{if(v!==undefined&&v!==null
+      &&typeof v!=='number')inconsistent=true;
+    const n=numOrNull(v);
     if(n===null)return null;
-    if(n<0||n!==Math.floor(n)){inconsistent=true;
+    if(n<0||n!==Math.floor(n)||n>1e15){inconsistent=true;
       return n<0?null:Math.floor(n);}
     return n;};
-  const hashOf=v=>{const h=oneLine(v).toLowerCase();
-    if(h&&!/^[^\s`|]+$/.test(h)){inconsistent=true;return '';}
+  const hashOf=v=>{if(v!==undefined&&v!==null&&v!==''
+      &&typeof v!=='string'){inconsistent=true;
+      invalidHashCount++;return '';}
+    const h=oneLine(v).toLowerCase();
+    if(h&&(!/^[0-9a-f]+$/.test(h)||h.length>64)){
+      inconsistent=true;invalidHashCount++;return '';}
     return h;};
   const seen=new Set();
   const clean=rows.map(r=>{
-    const name=oneLine(r?.name);
+    const rawName=r?.name;
+    if(rawName!==undefined&&rawName!==null
+      &&(typeof rawName!=='string'
+        ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+          .test(rawName)||rawName.length>255
+        ||/^\s*-?\s*(passed|verdict)\s*:/i.test(rawName)
+        ||rawName.split(/[\\/]/).includes('..')
+        ||/^([a-z]:)?[\\/]/i.test(rawName.trim()))){
+      inconsistent=true;invalidNameCount++;}
+    let name=typeof rawName==='string'?rawName
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim().slice(0,255):'';
+    if(/(passed|verdict)\s*:/i.test(name)
+      ||/^(warning|failed|ready)\s*[:\u2014-]/i.test(name))
+      name='';
     if(!name)inconsistent=true;
-    const key=name.toLowerCase();
+    const key=name.normalize('NFC').toLowerCase();
     if(name&&seen.has(key))inconsistent=true;
     seen.add(key);
     const oldSize=sizeOf(r?.oldSize),newSize=sizeOf(r?.newSize),
       oldHash=hashOf(r?.oldHash),newHash=hashOf(r?.newHash);
+    if(r?.change!==undefined&&!DIFF_CHANGES.includes(r.change))
+      inconsistent=true;
     let change=DIFF_CHANGES.includes(r?.change)?r.change
       :'Unknown (no hash)';
+    if((oldHash===EMPTY_SHA256&&oldSize!==null&&oldSize!==0)
+      ||(newHash===EMPTY_SHA256&&newSize!==null&&newSize!==0)
+      ||(oldSize===0&&oldHash&&oldHash!==EMPTY_SHA256
+        &&oldHash.length===64)
+      ||(newSize===0&&newHash&&newHash!==EMPTY_SHA256
+        &&newHash.length===64))inconsistent=true;
     if(oldHash&&newHash){
       const derived=oldHash===newHash?'Unchanged':'Changed';
       if(change!==derived)inconsistent=true;
@@ -53,6 +89,10 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
       inconsistent=true;
     if(change==='Removed'&&(newHash||newSize!==null))
       inconsistent=true;
+    if(change==='Added'&&!newHash&&newSize===null)
+      inconsistent=true;
+    if(change==='Removed'&&!oldHash&&oldSize===null)
+      inconsistent=true;
     const sizeDelta=oldSize!==null&&newSize!==null
       ?newSize-oldSize:null;
     const givenDelta=numOrNull(r?.sizeDelta);
@@ -63,7 +103,9 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
   const summary={added:count('Added'),removed:count('Removed'),
     changed:count('Changed'),unchanged:count('Unchanged'),
     unknown:count('Unknown (no hash)')};
-  const wholeCount=v=>{const n=numOrNull(v);
+  const wholeCount=v=>{if(v!==undefined&&v!==null
+      &&typeof v!=='number')inconsistent=true;
+    const n=numOrNull(v);
     if(n!==null&&(n<0||n!==Math.floor(n)))inconsistent=true;
     return Math.max(0,Math.floor(n??0));};
   const skip=wholeCount(skipped),dup=wholeCount(duplicates);
@@ -71,6 +113,8 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
     derivedAfter=clean.length-summary.removed;
   for(const [given,derived] of [[beforeCount,derivedBefore],
       [afterCount,derivedAfter]]){
+    if(given!==undefined&&given!==null
+      &&typeof given!=='number')inconsistent=true;
     const n=numOrNull(given);
     if(n!==null&&n!==derived)inconsistent=true;}
   const totalFor=(side,change)=>{
@@ -80,6 +124,8 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
   const derivedOld=totalFor('oldSize','Added'),
     derivedNew=totalFor('newSize','Removed');
   const totalOf=(given,derived)=>{
+    if(given!==undefined&&given!==null
+      &&typeof given!=='number')inconsistent=true;
     const n=numOrNull(given);
     if(n!==null&&(n<0||n!==Math.floor(n)))inconsistent=true;
     if(n!==null&&derived!==null&&n!==derived)inconsistent=true;
@@ -89,6 +135,23 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
     newTotal=totalOf(newTotalBytes,derivedNew);
   const delta=oldTotal!==null&&newTotal!==null
     &&derivedOld!==null&&derivedNew!==null?newTotal-oldTotal:null;
+  const differences0=summary.added+summary.removed+summary.changed;
+  const num62=(k,d,tol=0)=>caller[k]!==undefined
+    &&(d===null||typeof caller[k]!=='number'
+      ||Math.abs(caller[k]-d)>tol);
+  const callerMismatch=['verdict','reasons','inconsistentFacts',
+      'callerMismatch'].some(k=>k in caller)
+    ||num62('differences',differences0)
+    ||num62('comparedCount',clean.length)
+    ||num62('totalDeltaBytes',delta)
+    ||num62('totalDeltaPct',
+      delta!==null&&oldTotal>0?round(delta/oldTotal*100,1):null,0.11)
+    ||(caller.summary!==undefined&&(typeof caller.summary!=='object'
+      ||caller.summary===null||Array.isArray(caller.summary)
+      ||['added','removed','changed','unchanged','unknown']
+        .some(k=>caller.summary[k]!==undefined
+          &&caller.summary[k]!==summary[k])));
+  if(callerMismatch)inconsistent=true;
   const reasons=[];
   if(summary.unknown)
     reasons.push(`${summary.unknown} file(s) have no hash on one or both sides, so changed-vs-unchanged cannot be told from these manifests.`);
@@ -111,7 +174,10 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
     reasons.push(differences
       ?`Passed: ${differences} difference(s) measured across ${clean.length} compared file(s) with hashes on both sides where needed.`
       :`Passed: all ${clean.length} compared file(s) have identical hashes on both sides.`);
-  return {rows:clean,summary,beforeCount:derivedBefore,
+  return {rows:clean.slice(0,1000),suppliedRowCount:clean.length,
+    rowsTruncated:clean.length>1000,callerMismatch,
+    invalidNameCount,invalidHashCount,
+    summary,beforeCount:derivedBefore,
     afterCount:derivedAfter,skipped:skip,duplicates:dup,
     oldTotalBytes:oldTotal,newTotalBytes:newTotal,
     totalDeltaBytes:delta,
@@ -124,7 +190,13 @@ export function manifestDiffAnalysis(rows,{beforeCount=null,
 export function manifestDiffExports(rows,opts={}){
   const {generatedAt=null,...rest}=opts;
   const a=manifestDiffAnalysis(rows,rest);
+  const stamp=typeof generatedAt==='string'?generatedAt
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim():'';
+  const cleanStamp=/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+    .test(stamp)?null:stamp.slice(0,80)||null;
   const shown=a.rows.filter(r=>r.change!=='Unchanged').slice(0,500);
+  const nonUnchanged=a.comparedCount-a.summary.unchanged;
   const limitations='Comparison is only as complete as the two manifests: files absent from both, and entries without hashes, cannot be judged. Hash equality means identical bytes were recorded, not that either copy is authentic.';
   return {analysis:a,
     csv:toCsv(a.rows.map(x=>({change:x.change,name:x.name,
@@ -132,29 +204,39 @@ export function manifestDiffExports(rows,opts={}){
       size_delta:x.sizeDelta??'',sha256_before:x.oldHash,
       sha256_after:x.newHash,compared_count:a.comparedCount,
       differences:a.differences,
+      supplied_row_count:a.suppliedRowCount,
+      rows_truncated:a.rowsTruncated,
+      caller_mismatch:a.callerMismatch,
+      invalid_name_count:a.invalidNameCount,
+      invalid_hash_count:a.invalidHashCount,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['change','name','size_before','size_after','size_delta',
        'sha256_before','sha256_after','compared_count','differences',
+       'supplied_row_count','rows_truncated','caller_mismatch',
+       'invalid_name_count','invalid_hash_count',
        'inconsistent_facts','verdict']),
     json:JSON.stringify({tool:'Finalora E10 Manifest Comparison',
-      generatedAt:generatedAt===null?null
-        :String(generatedAt).replace(/[\r\n]+/g,' ').trim()||null,
+      generatedAt:cleanStamp,
       summary:a.summary,beforeCount:a.beforeCount,
       afterCount:a.afterCount,skipped:a.skipped,duplicates:a.duplicates,
       oldTotalBytes:a.oldTotalBytes,newTotalBytes:a.newTotalBytes,
       totalDeltaBytes:a.totalDeltaBytes,totalDeltaPct:a.totalDeltaPct,
       comparedCount:a.comparedCount,differences:a.differences,
+      suppliedRowCount:a.suppliedRowCount,
+      rowsTruncated:a.rowsTruncated,callerMismatch:a.callerMismatch,
+      invalidNameCount:a.invalidNameCount,
+      invalidHashCount:a.invalidHashCount,
       inconsistentFacts:a.inconsistentFacts,verdict:a.verdict,
       reasons:a.reasons,changes:a.rows,limitations},null,2),
     txt:['Finalora E10 — Manifest Comparison',
       `Added: ${a.summary.added} · Removed: ${a.summary.removed} · Changed: ${a.summary.changed} · Unchanged: ${a.summary.unchanged} · Unknown: ${a.summary.unknown}`,
       `Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
       ...shown.map(r=>`${r.change}: ${r.name}`),
-      ...(a.rows.filter(r=>r.change!=='Unchanged').length>shown.length
-        ?[`…and ${a.rows.filter(r=>r.change!=='Unchanged').length-shown.length} more difference(s) in the JSON/CSV.`]:[]),
+      ...(nonUnchanged>shown.length
+        ?[`…and ${nonUnchanged-shown.length} more difference(s) in the JSON/CSV.`]:[]),
       '',limitations,''].join('\n'),
     markdown:['# Finalora E10 — Manifest Comparison','',
-      `- Generated: ${generatedAt===null?'—':String(generatedAt).replace(/[\r\n]+/g,' ').trim()||'—'}`,
+      `- Generated: ${cleanStamp||'—'}`,
       `- Added: ${a.summary.added} · Removed: ${a.summary.removed} · Changed: ${a.summary.changed} · Unchanged: ${a.summary.unchanged} · Unknown: ${a.summary.unknown}`,
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
       '| Change | File | Size before | Size after |','|---|---|---:|---:|',

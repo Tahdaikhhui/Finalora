@@ -381,6 +381,9 @@ export function trimExports(input,{fileName='',generatedAt=null}={}){
 // 1% of the clip and caller WAV-rate copies that disagree with
 // wavBytes/duration downgrade (previously Ready); name/stamp
 // bidi-stripped in exports.
+// Round 67 pass 62 (A09): caller verdict/reasons/ms/end/start
+// copies and an impossible clamped claim downgrade (previously
+// Ready); bidi curve flagged, forged name/stamp dropped whole.
 // Round 57 pass 56 (A09): caller full-level/fade-share percent,
 // total-fade, duration-minute and WAV MiB/byte-rate copies that
 // disagree with the derived geometry downgrade (previously
@@ -393,11 +396,18 @@ export function fadeAnalysis({durationSec,fadeInSec=0,fadeOutSec=0,
     fadeOutPct:callerOutPct=null,fadeSharePct:callerShare=null,
     totalFadeSec:callerTotalFade=null,
     durationMinutes:callerMinutes=null,
-    wavBytesPerSec:callerWavBps=null}={}){
+    wavBytesPerSec:callerWavBps=null,fadeInMs:callerInMs=null,
+    fadeOutMs:callerOutMs=null,fullLevelMs:callerFullMs=null,
+    fadeInEndSec:callerInEnd=null,
+    fadeOutStartSec:callerOutStart=null,
+    durationMs:callerDurMs=null,...caller}={}){
   const dur=finite(durationSec,'durationSec');
   if(dur<=0)throw new Error('durationSec must be more than 0.');
-  const curveBad=typeof curve!=='string';
-  curve=oneLine(curve).toLowerCase();
+  const curveBad=typeof curve!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(curve);
+  curve=oneLine(curve).replace(
+    /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim().toLowerCase();
   if(!['linear','equal-power','s-curve'].includes(curve))
     throw new Error('curve must be linear, equal-power or s-curve.');
   const reqIn=finite(fadeInSec,'fadeInSec'),
@@ -446,7 +456,16 @@ export function fadeAnalysis({durationSec,fadeInSec=0,fadeOutSec=0,
     ||dis(callerShare,round(Math.min(dur,fi+fo)/dur*100,1))
     ||dis(callerTotalFade,round(fi+fo,3),0.0011)
     ||dis(callerMinutes,round(dur/60,3),0.0011)
-    ||dis(callerWavBps,wavRate===null?null:Math.round(wavRate),0);
+    ||dis(callerWavBps,wavRate===null?null:Math.round(wavRate),0)
+    ||dis(callerInMs,Math.round(fi*1000),0)
+    ||dis(callerOutMs,Math.round(fo*1000),0)
+    ||dis(callerFullMs,Math.round(full*1000),0)
+    ||dis(callerInEnd,round(fi,3),0.0011)
+    ||dis(callerOutStart,round(dur-fo,3),0.0011)
+    ||dis(callerDurMs,Math.round(dur*1000),0)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller)
+    ||(clamped===true&&fi<dur&&fo<dur);
   const inconsistent=dur>604800||reqIn>604800||reqOut>604800||nonNum
     ||subMs||tinyFullLevel||wavKbpsMismatch||callerMismatch
     ||dur<0.001||(fi>0&&fi<0.001)||(fo>0&&fo<0.001)
@@ -481,6 +500,8 @@ export function fadeAnalysis({durationSec,fadeInSec=0,fadeOutSec=0,
     wavKbps:wavRate===null?null:round(wavRate*8/1000,1),
     wavMiB:wav===null?null:round(wav/1048576,3),
     durationMinutes:round(dur/60,3),
+    durationMs:Math.round(dur*1000),
+    overlapPct:round(overlap/dur*100,1),
     fadeInEndSec:round(fi,3),fadeOutStartSec:round(dur-fo,3),
     verdict:overlap>0?'Warning — fades overlap, never full level'
       :wasClamped?'Warning — fade clamped to the clip duration'
@@ -490,10 +511,11 @@ export function fadeAnalysis({durationSec,fadeInSec=0,fadeOutSec=0,
       :'Ready — fades set',reasons};
 }
 export function fadeExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?oneLine(v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-      .slice(0,255):'';
+  const clean=v=>{if(typeof v!=='string')return '';
+    const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=clean(fileName);
   const a=fadeAnalysis(input);
   return reportExports({title:'Finalora A09 — Fade Plan',
@@ -511,6 +533,7 @@ export function fadeExports(input,{fileName='',generatedAt=null}={}){
       ['requested_fade_out_sec',a.requestedFadeOutSec],
       ['fade_out_start_sec',a.fadeOutStartSec],
       ['duration_minutes',a.durationMinutes],['wav_mib',a.wavMiB],
+      ['duration_ms',a.durationMs],['overlap_pct',a.overlapPct],
       ['total_fade_sec',a.totalFadeSec],['fade_in_ms',a.fadeInMs],
       ['fade_out_ms',a.fadeOutMs],['full_level_ms',a.fullLevelMs],
       ['wav_bytes_per_sec',a.wavBytesPerSec],['wav_kbps',a.wavKbps],

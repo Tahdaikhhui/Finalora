@@ -121,7 +121,7 @@ test('round19 i18n: no leftover hard-coded UI strings in delivery.js',()=>{
     'Project name is empty.',
     '# Delivery Report',
     'Hashes verify file integrity; they do not prove ownership or authenticity.',
-    'Finalora E12 Client Delivery Report','# SEO filenames',
+    'Finalora E12 Client Delivery Report','# Readable filenames',
     'Readable names only; this does not promise search-engine ranking improvements.',
     'Finalora E10 Manifest Comparison']);
   const leftovers=[];

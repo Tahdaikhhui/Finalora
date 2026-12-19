@@ -103,7 +103,7 @@ test('round28 image lazy: barrel exports unchanged, groups partition them',()=>{
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/40/41/43/44/45/47 deepening (64: I03 pass-59; 59: I08/I15 pass-58; 58: I07 pass-57; 57: I01 pass-56; 54: I03/I07 pass-53; 50: I03/I07 pass-49; 48: I05 pass-47; 52: I01 pass-51; 47: I01 pass-46))',()=>{
+test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/40/41/43/44/45/47 deepening (67: I01 pass-62; 64: I03 pass-59; 59: I08/I15 pass-58; 58: I07 pass-57; 57: I01 pass-56; 54: I03/I07 pass-53; 50: I03/I07 pass-49; 48: I05 pass-47; 52: I01 pass-51; 47: I01 pass-46))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -113,7 +113,7 @@ test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated 
   assert.equal(h(encode.compressTargetExports(
     {width:1920,height:1080,sizeBytes:800000,targetBytes:500000,
      format:'image/jpeg'},{fileName:'a.jpg',generatedAt:at})),
-    'd19b8174b1b81b7a68956a20fef236e78d59c9c9d83bcaee6112484fc1f3419e');
+    'ea4459943fe2fdc053017c6b1de858410944e2100b18eb6ff2863cc4b98a55cf');
   assert.equal(h(encode.trialEncodeExports(
     [{label:'JPEG q85',format:'image/jpeg',quality:85,bytes:400000},
      {label:'PNG',format:'image/png',quality:null,bytes:900000}],

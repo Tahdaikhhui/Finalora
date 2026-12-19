@@ -138,12 +138,13 @@ test('design pass 15: dimensional interaction, emboss, guards',()=>{
     'width>520px');
   must('.result-table tbody tr:is(:hover,:focus-within)','background',
     'color-mix(in srgb,var(--s2) 55%,var(--s))');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must('.result-table tbody tr:is(:hover,:focus-within)>:first-child',
-    'box-shadow','inset 3px 0 0 var(--el)');
+    'box-shadow','inset calc(var(--sx,1)*3px) 0 0 var(--el)');
   must('details[open]>summary','box-shadow',
-    'inset 3px 0 0 var(--el)');
-  must('[dir="rtl"] :is(.result-table tbody tr:is(:hover,:focus-within)>:first-child,details[open]>summary)',
-    'box-shadow','inset -3px 0 0 var(--el)');
+    'inset calc(var(--sx,1)*3px) 0 0 var(--el)');
+  must('[dir="rtl"]','--sx','-1');
   // Forced colours: Canvas grounds + legend edge remain; the
   // box-shadow:none copies were UA-forced dead (see header).
   for(const sel of ['.passport-seal','.skeleton-bar','.skeleton-block',

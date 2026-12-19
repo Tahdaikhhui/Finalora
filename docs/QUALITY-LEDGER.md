@@ -5,6 +5,50 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 66 live QA, SW v49; score unchanged)
+
+Round 66 is live (service worker v49 pushed). Parent live QA of
+that deployed revision (2026-12-19) reported:
+
+- **PASS:** SW update toast.
+- **PASS:** homepage.
+- **PASS:** eyebrow plaque.
+- **PASS:** dock–footer clearance (end-of-page content clear of
+  the fixed dock).
+- **PASS:** A07 modes (pre-file mode selector; discoverability/
+  copy evidence only — see unverified file operations below).
+- **Observed, not a PASS/FAIL defect closure:** the fixed dock
+  overlays mid-page text while scrolling. That is inherent to a
+  fixed dock; Round 67 improves it with dock auto-dim/shrink
+  while actively scrolling, restoring on scroll stop / hover /
+  focus-within, reduced-motion safe, focus never hidden, touch
+  targets preserved. That improvement is **pending live
+  verification after push** — no live claim is made for it here.
+- **NOT VERIFIED:** short-viewport dock compactness at
+  ~845×403. The Round 64 dock-overlay FAIL at that size is
+  neither confirmed fixed nor re-observed in the Round 66 pass;
+  it stays pending and first in the next Phase A slice.
+  Dock–footer clearance PASS above does not close it.
+- **NOT VERIFIED:** A01 / V01 / A07 file operations and
+  downloads live (metadata removal, normalization/enhancement).
+  The Round 65 pre-file panel PASSes (SW v48) and the Round 66
+  A07 modes PASS are discoverability/copy evidence only.
+
+**Score stays 20/100.** No check moves and none is inflated:
+these are targeted spot-checks, not the Session 2
+viewport×theme screenshot matrix, Session 3 keyboard
+walkthrough, Session 4–5 synthetic journeys, Session 6
+console/network proof or Session 8 contrast/timing
+measurements the remaining criteria require, and the
+short-viewport dock and A01/V01/A07 file operations are still
+unverified. Compliance spot re-check Round 67 (pending
+integration of the rest of Round 67): 79 Done / 8 Partial /
+0 Missing, count unchanged (see `docs/COMPLIANCE.md`).
+Next slice: `docs/PHASE-A-QA-PLAN.md` — short-viewport dock
+verification first, then 320×568 dark/light, then keyboard
+journeys; plus live verification of the Round 67 dock
+auto-dim/shrink once pushed.
+
 ## Evidence added 2026-12-19 (Round 65 live re-QA, SW v48; score unchanged)
 
 Round 65 live re-QA against the deployed revision with service

@@ -56,7 +56,7 @@ separately extracted — the Settings copy and §23 must keep saying so:
   command-center synonyms are English; a Bengali user searching in
   Bengali finds only translated names/descriptions, no synonyms.
 - **Download filenames** and slug tools: E02 slugification strips
-  non-Latin by design (SEO filenames); Passport export base names
+  non-Latin by design (readable filenames); Passport export base names
   already preserve Bengali project names (`exportBaseName`).
 - **Analysis verdict/reason strings** from `js/lib/analysis-*.js`
   displayed as-is in several studios (see catalogue scope notes).

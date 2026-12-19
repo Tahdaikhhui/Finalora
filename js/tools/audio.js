@@ -2,6 +2,9 @@ import {el,filePicker,statusBox,progressBar,validateFiles,resultTable,dataTable,
 import {formatDuration,num,fileStem} from '../lib/text.js';
 import {analyzeChannels,normalizeGain,applyGain,fadeChannels,trimChannels,encodeWav,waveformPeaks,dbfs,mixdownMono,resampleLinear,channelStats,stereoStats} from '../lib/audio-math.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {formatLimitMB} from '../lib/format.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 import {t} from '../lib/i18n.js';
 // Lazy Audio Lab catalogue: registers audio.* messages on import.
 // Only this studio module imports it, so it stays off the homepage graph.
@@ -76,36 +79,101 @@ async function decode(file){
 // controls disabled. Hidden on the first successful decode (the live
 // panel from build() replaces it, so no duplicates) and restored on
 // Reset. A failed decode leaves the intro in place.
+// Session banner copy, resolved here so every catalogue key is a
+// literal t() call in this file (orphan/placeholder scans).
+const audioSessionCopy={
+  loaded:(name,size)=>t('audio.session.loaded',{name,size:formatBytes(size)}),
+  available:(name,size)=>t('audio.session.available',{name,size:formatBytes(size)}),
+  blocked:(name,size,limit)=>t('audio.session.blockedTooLarge',
+    {name,size:formatBytes(size),limit}),
+  otherStudio:(name,size)=>t('audio.session.otherStudio',
+    {name,size:formatBytes(size)}),
+  get privacy(){return t('audio.session.privacy');},
+  get use(){return t('audio.session.use');},
+  get switch(){return t('audio.session.switch');},
+  get remove(){return t('audio.session.remove');},
+};
 function audioTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
-  const introBox=el('div',{});
+  const introBox=el('div',{}),bannerBox=el('div',{});
   const showIntro=()=>introBox.replaceChildren(...(intro?[intro()]:[]));
   const hideIntro=()=>introBox.replaceChildren();
   showIntro();
   let generation=0,playerUrl=null,disposers=[];
+  // Round 67 unified playground: `currentFile` is the file built in
+  // THIS tool; the session entry is the file shared across Audio Lab.
+  // They match after any successful load here. Reset unloads this
+  // tool only (banner then offers "Use this file" again); removing
+  // from the session clears both. A failed pick/decode never replaces
+  // the session file, so a bad switch cannot poison other tools.
+  let currentFile=null,loading=false,blocked=false;
   const disposePlayer=()=>{if(playerUrl){URL.revokeObjectURL(playerUrl);playerUrl=null;}};
   // Processed-audio previews (previewPlayer) register their object-URL
   // release here so replace/reset/teardown revokes them too, not just
   // the main preview player above.
   const disposePreviews=()=>{disposers.forEach(d=>{try{d();}catch{}});disposers=[];};
   const registerDisposer=fn=>{if(typeof fn==='function')disposers.push(fn);};
-  // Route teardown: navigating away removes this tool's mount with no
-  // callback from the router, which would strand preview object URLs
-  // until page unload. Watch for the mount leaving the document and
-  // dispose then; a same-batch move (still connected when the callback
-  // runs) is not a teardown.
-  if(typeof MutationObserver!=='undefined'&&document.body){
-    const watcher=new MutationObserver(()=>{
-      if(!root.isConnected){watcher.disconnect();generation++;
-        disposePlayer();disposePreviews();}});
-    watcher.observe(document.body,{childList:true,subtree:true});
+  const picker=filePicker({label:t('audio.common.chooseFile'),
+    accept:'audio/*',limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
+  function renderBanner(){
+    const entry=sessionFiles.get('audio');
+    const state=blocked&&entry?'blocked'
+      :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
+        ?'current':'available';
+    const banner=sessionBanner({el,copy:audioSessionCopy,entry,
+      otherEntry:sessionFiles.get('video'),state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('audio');
+        if(e)void loadFile(e.file,true);},
+      // Switch = open the same picker (choose or drop a replacement);
+      // the session file is replaced only after the new file decodes.
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
   }
-  root.append(filePicker({label:t('audio.common.chooseFile'),accept:'audio/*',limitMB:tool.limitMB,onFiles:async files=>{
-    const gen=++generation;
-    try{const [file]=validateFiles(files,{limitMB:tool.limitMB});
-      st.info(t('audio.common.decoding'));
+  function unloadTool(){
+    generation++;loading=false;currentFile=null;blocked=false;
+    disposePlayer();disposePreviews();out.replaceChildren();showIntro();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('audio');
+    if(!removed)return;
+    // Cancel any in-flight load: it must not re-store the file the
+    // user just removed (or become the new session file unseen).
+    generation++;loading=false;
+    // Removing the file this tool is showing unloads the tool too;
+    // a different file built here (not the session one) stays.
+    if(currentFile&&isSameSessionFile(removed.file,currentFile))
+      unloadTool();
+    blocked=false;renderBanner();
+    st.info(t('audio.session.removed',{name:removed.name}));
+  }
+  async function loadFile(file,fromSession){
+    const gen=++generation;loading=true;blocked=false;renderBanner();
+    try{
+      // Per-tool cap/validation, exactly as a manual pick: a session
+      // file over THIS tool's limit is refused honestly and stays in
+      // the session for other tools (blocked banner), never evicted.
+      const check=checkSessionFile(file,{limitMB:tool.limitMB});
+      if(!check.ok){
+        if(check.reason==='too-large'&&fromSession){
+          blocked=true;
+          throw new Error(t('audio.session.blockedTooLarge',
+            {name:file.name,size:formatBytes(file.size),
+             limit:formatLimitMB(tool.limitMB)}));
+        }
+        validateFiles([file],{limitMB:tool.limitMB}); // throws its message
+      }
+      st.info(fromSession
+        ?t('audio.session.loading',{name:file.name})
+        :t('audio.common.decoding'));
       const audio=await decode(file);
       if(gen!==generation)return;
+      // Only a file that validated AND decoded becomes the session
+      // file (choose/drop and auto-load alike).
+      sessionFiles.set('audio',file);
+      currentFile=file;loading=false;
       hideIntro();
       const container=el('div',{});
       out.replaceChildren(container);disposePlayer();disposePreviews();
@@ -113,6 +181,7 @@ function audioTool(root,tool,build,intro){
       const player=el('audio',{controls:true,src:playerUrl,class:'media-preview',
         'aria-label':t('audio.common.previewPlayerAria')});
       container.append(player);
+      renderBanner();
       st.ok(t('audio.common.decodedStatus',{name:file.name,duration:formatDuration(audio.duration)}));
       // Analysis is lazy: tools that run the batch analysis job
       // (A03/A04/A05/A11/A12) never trigger this main-thread scan;
@@ -122,9 +191,39 @@ function audioTool(root,tool,build,intro){
       await build({file,audio,out:container,st,registerDisposer,
         get analysis(){return cachedAnalysis??=
           analyzeChannels(audio.channels,audio.sampleRate);}});
-    }catch(e){if(gen===generation)st.error(e.message);}
-  }}),st.box,introBox,out,el('button',{class:'btn ghost',
-    onclick:()=>{generation++;disposePlayer();disposePreviews();out.replaceChildren();showIntro();st.clear();}},t('audio.common.reset')));
+    }catch(e){
+      if(gen===generation){loading=false;renderBanner();st.error(e.message);}
+    }
+  }
+  function loadPicked(files){
+    // validateFiles throws the established messages for empty/
+    // oversize picks; loadFile re-checks the single chosen file.
+    let file;
+    try{[file]=validateFiles(files,{limitMB:tool.limitMB});}
+    catch(e){generation++;loading=false;renderBanner();
+      st.error(e.message);return;}
+    return loadFile(file,false);
+  }
+  root.append(bannerBox,picker,st.box,introBox,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('audio.common.reset')));
+  renderBanner();
+  // Auto-load the session file once the mount is actually in the
+  // document (the router renders detached, then swaps). Teardown:
+  // navigating away removes this mount with no router callback, which
+  // would strand preview object URLs until page unload; dispose then.
+  // The session File itself is not disposed — it is the shared copy
+  // the next Audio Lab tool auto-loads.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('audio');
+      if(entry&&!currentFile)void loadFile(entry.file,true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;
+      disposePlayer();disposePreviews();},
+  });
 }
 // Shared panel for the batch audio-analysis job: real stage progress,
 // cooperative cancel, and an engine label that always states which

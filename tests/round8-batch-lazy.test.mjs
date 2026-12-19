@@ -183,7 +183,10 @@ test('audio.js: every createObjectURL has a revoke path (replace/reset/teardown)
   assert.match(code,/if\(enhanceUrl\)URL\.revokeObjectURL\(enhanceUrl\);\s*\n\s*enhanceUrl=URL\.createObjectURL\(blob\);/);
   // Main player: revoked on replace, Reset and route teardown.
   assert.match(code,/disposePlayer\(\);disposePreviews\(\);/);
-  assert.match(code,/generation\+\+;disposePlayer\(\);disposePreviews\(\);out\.replaceChildren\(\)/);
+  // Round 67: reset/remove share unloadTool(); teardown delegates
+  // to watchToolMount (session-file.js) with the same disposers.
+  assert.match(code,/generation\+\+;loading=false;currentFile=null;blocked=false;\s+disposePlayer\(\);disposePreviews\(\);out\.replaceChildren\(\)/);
+  assert.match(code,/onTeardown:\(\)=>\{generation\+\+;loading=false;\s+disposePlayer\(\);disposePreviews\(\);\}/);
   // Processed preview registers its dispose and encodes before revoking,
   // so a failed encode cannot strand a revoked URL in the player.
   assert.match(code,/registerDisposer\?\.\(dispose\)/);
@@ -222,12 +225,22 @@ test('image.js I13: logo swapped only after successful decode, disposed via regi
 });
 
 test('image/audio: route-teardown observer disposes bitmaps and URLs',()=>{
-  for(const rel of [TOOLS.image,TOOLS.audio]){
-    const code=src(rel);
-    assert.match(code,/new MutationObserver/);
-    assert.match(code,/!root\.isConnected/);
-    assert.match(code,/watcher\.disconnect\(\)/);
-  }
+  const image=src(TOOLS.image);
+  assert.match(image,/new MutationObserver/);
+  assert.match(image,/!root\.isConnected/);
+  assert.match(image,/watcher\.disconnect\(\)/);
+  // Round 67: audio (and video) delegate mount/teardown watching to
+  // watchToolMount in lib/session-file.js — same observer contract,
+  // plus a was-connected guard so detached-render mounts are not
+  // torn down before the router swaps them in.
+  const audio=src(TOOLS.audio);
+  assert.match(audio,/watchToolMount\(root,\{/);
+  assert.match(audio,/onTeardown:/);
+  const session=readFileSync(new URL('../js/lib/session-file.js',
+    import.meta.url),'utf8');
+  assert.match(session,/new MutationObserver/);
+  assert.match(session,/connected&&!root\.isConnected/);
+  assert.match(session,/observer\?\.disconnect\(\)/);
 });
 
 test('caption/delivery: no object URLs minted (downloads via ui.js helpers)',()=>{

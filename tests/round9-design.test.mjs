@@ -101,12 +101,13 @@ test('round9 design pass 8: facet geometry, dock, focus, guards',()=>{
   must('html :focus-visible','box-shadow',
     '0 0 0 2px var(--s),0 0 0 5px var(--accent-text)');
   must('.hero-layer','box-shadow','inset 0 -14px 22px rgba(0,0,0,.22)');
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must(':is([data-studio=caption],[data-studio=document]).studio-hero','box-shadow',
-    'inset 6px 0 0 var(--me)');
-  must(':is([data-studio=caption],[data-studio=document]).studio-hero','box-shadow',
-    'inset 6px 0 0 var(--me)');
-  must('[dir="rtl"] :is(.studio-hero,.tool-head)','box-shadow',
-    'inset -6px 0 0 var(--ma)');
+    'inset calc(var(--sx,1)*6px) 0 0 var(--me)');
+  must('.studio-hero','box-shadow',
+    'inset calc(var(--sx,1)*6px) 0 0 var(--ma)');
+  must('[dir="rtl"]','--sx','-1');
   must('.tool-id','min-height','26px','max-width:380px');
   must(':focus-visible','outline','3px solid Highlight','forced-colors');
   must('.btn','display','none!important','print');

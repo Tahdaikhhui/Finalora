@@ -116,14 +116,17 @@ test('round25 bn: catalogue inventory (exact, measured Round 25)',()=>{
   // Round 64: +40 audio (A01 metadata strip + A07 voice/noise),
   // +15 video (V01 metadata strip), +28 delivery (E09 provenance
   // checker); bn inventory 3,498 -> 3,581.
-  assert.deepEqual(counts,{shell:549,caption:378,audio:367,delivery:407,
-    video:393,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
+  // Round 67: +10 audio +10 video session-playground keys
+  // (audio 367->377, video 393->403; total 3,584->3,604;
+  // +12 placeholder keys, 844->856).
+  assert.deepEqual(counts,{shell:549,caption:378,audio:377,delivery:407,
+    video:403,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
   const all=Object.values(cats).flatMap(c=>Object.entries(c));
-  assert.equal(all.length,3584,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
+  assert.equal(all.length,3604,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
   assert.equal(all.filter(([,v])=>typeof v==='object').length,8,
     'plural objects today (all in the shell)');
   assert.equal(all.filter(([,v])=>JSON.stringify(v).includes('{')).length,
-    844,'keys carrying placeholders'); // Round 64: +19 placeholder keys among the +83 feature keys
+    856,'keys carrying placeholders'); // Round 64: +19 placeholder keys among the +83 feature keys
   assert.equal(all.filter(([,v])=>typeof v==='string'&&v.includes('(s)'))
     .length,152,'legacy "(s)" strings needing plural objects in bn'); // Round 64: +1 "(s)" key among the feature keys
   // Fixture shell is exactly as complete as English, placeholder-exact.
@@ -323,22 +326,33 @@ test('round25 RTL: no physical box/text properties outside allowlist',()=>{
 
 test('round25 RTL: dir=rtl guards present for mirrored affordances',()=>{
   const rtl=rules.filter(r=>r.sel.includes('[dir="rtl"]'));
-  assert.ok(rtl.length>=10,`rtl guard rules: ${rtl.length}`);
+  // Round 67 compaction merged the RTL/LTR twin rules via
+  // --sx ([dir="rtl"]{--sx:-1}); mirrored affordances now
+  // assert the sign-flip form on the base rule plus the
+  // --sx definition, instead of a separate RTL twin.
+  assert.ok(rtl.length>=4,`rtl guard rules: ${rtl.length}`);
   const has=(selPart,declPart)=>rtl.some(r=>r.sel.includes(selPart)
     &&r.decls.some(d=>d.includes(declPart)));
-  assert.ok(has('[type=range]','direction:ltr'),
+  const base=(selPart,declPart)=>rules.some(r=>r.sel.includes(selPart)
+    &&r.decls.some(d=>d.includes(declPart)));
+  assert.ok(has('[dir="rtl"]','--sx:-1'),'--sx sign token defined');
+  assert.ok(base('[type=range]','direction:ltr'),
     'range inputs stay LTR (value direction)');
   assert.ok(has('.skeleton','animation-direction:reverse'),
     'skeleton sweep reverses');
-  assert.ok(has('.top-nav a::after','transform-origin:right'),
+  assert.ok(base('.top-nav a::after',
+    'transform-origin:calc((1 - var(--sx,1))*50%)'),
     'nav underline origin mirrors');
-  assert.ok(has('.studio-hero','inset -6px'),'studio hero edge mirrors');
-  assert.ok(has('.command-item:hover','inset -3px'),
+  assert.ok(base('.studio-hero','inset calc(var(--sx,1)*6px)'),
+    'studio hero edge mirrors');
+  assert.ok(base('.command-item:hover','inset calc(var(--sx,1)*3px)'),
     'command item edge mirrors');
   assert.ok(has('.progress','linear-gradient(-90deg'),
     'progress fill mirrors');
-  assert.ok(has('.result-table','inset -3px'),'table row edge mirrors');
-  assert.ok(has('.eyebrow::before','order:2'),'eyebrow rule mirrors');
+  assert.ok(base('.result-table','inset calc(var(--sx,1)*3px)'),
+    'table row edge mirrors');
+  assert.ok(base('.eyebrow::before','order:calc(1 - var(--sx,1))'),
+    'eyebrow rule mirrors');
   // Plumbing: applyLocale writes lang+dir; static HTML is en, no dir
   // hardcoded (dir is set from the registry, never assumed).
   const i18n=read('js/lib/i18n.js');

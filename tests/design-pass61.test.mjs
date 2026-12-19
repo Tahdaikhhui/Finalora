@@ -260,7 +260,10 @@ test('consolidation: shared tray triple grouped exactly once, thirteen members',
 });
 
 test('RTL, forced-colours, print, reduced-motion and 320px guards',()=>{
-  must('[dir="rtl"] .eyebrow::before','order','2');
+  // Round 67 compaction: order calc(1 - --sx) is 0 in
+  // LTR, 2 under [dir="rtl"]{--sx:-1}.
+  must('.eyebrow::before','order','calc(1 - var(--sx,1))');
+  must('[dir="rtl"]','--sx','-1');
   must('.eyebrow','background','Canvas','forced-colors');
   must('.eyebrow','border','1px solid CanvasText','forced-colors');
   must(':is(.page-section>h2,.eyebrow)::before','outline',

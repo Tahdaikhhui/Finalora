@@ -125,7 +125,9 @@ test('design pass 32: range rail + thumb material, guards',()=>{
   // Existing contract retained.
   must('[type=range]','accent-color','var(--accent)');
   must('input','min-height','44px') // Round 48: range min-height decl was dead duplicate of input shell;
-  must('[dir="rtl"] [type=range]','direction','ltr');
+  // Round 67 compaction: direction:ltr on the base range
+  // rule (was the [dir="rtl"] twin; LTR inherits ltr).
+  must('[type=range]','direction','ltr');
   // Base: native chrome removed, full-width hit area.
   must('[type=range]','appearance','none');
   must('[type=range]','background','none');

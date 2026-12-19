@@ -218,6 +218,9 @@ export function imageConversionExports(input,{fileName='',generatedAt=null}={}){
 // extreme-aspect strip, size/target too small for the claimed
 // pixels and caller pixel/megapixel copies that disagree with
 // width x height downgrade (previously Ready); facts derived.
+// Round 67 pass 62 (I01): caller verdict/orientation/size-copy
+// lies and a sub-16px frame (1x1 previously Ready) downgrade;
+// forged format/name/stamp labels dropped whole.
 // Round 57 pass 56 (I01): fractional dimensions/bytes, an
 // implausible bytes-per-pixel (1x1 at 1e6 B/px), bidi in the
 // format and caller saving/share copies that disagree with the
@@ -227,7 +230,8 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
     format='',pixels:callerPixels=null,megapixels:callerMp=null,
     savingBytes:callerSaving=null,savingPct:callerSavingPct=null,
     targetPctOfOriginal:callerTargetPct=null,
-    bytesPerPixel:callerBpp=null,aspectRatio:callerAspect=null}={}){
+    bytesPerPixel:callerBpp=null,aspectRatio:callerAspect=null,
+    ...caller}={}){
   const w=Math.floor(finite(width,'width')),
     h=Math.floor(finite(height,'height')),
     size=Math.floor(finite(sizeBytes,'sizeBytes')),
@@ -244,7 +248,9 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
   const fmtRaw=(typeof format==='string'?format:'')
     .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().toLowerCase();
-  const fmt=fmtRaw.split(/\s+/)[0].slice(0,80);
+  const fmtToken=fmtRaw.split(/\s+/)[0].slice(0,80);
+  const fmt=/^(passed|verdict|warning|failed|ready)[:\u2014-]/
+    .test(fmtToken)?'':fmtToken;
   const pixels=w*h,targetPct=round(target/size*100,1);
   // Round 47 pass 46 (I01): a sub-64-byte original or target at
   // >=0.1 MP and control chars in the format downgrade (fractional
@@ -265,8 +271,34 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
   const fractionalFacts=[width,height,sizeBytes,targetBytes]
     .some(v=>typeof v==='number'&&v!==Math.floor(v));
   const implausibleBpp=size/pixels>4096||target/pixels>4096;
+  const tinyFrame=w<16||h<16;
+  const num62=(k,d,tol=0.011)=>caller[k]!==undefined
+    &&(typeof caller[k]!=='number'||!Number.isFinite(caller[k])
+      ||Math.abs(caller[k]-d)>tol);
   const callerMismatch=(callerPixels!==null
       &&callerPixels!==pixels)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller)
+    ||num62('bitsPerPixel',round(size*8/pixels,3),0.0011)
+    ||num62('targetBytesPerPixel',round(target/pixels,3),0.0011)
+    ||num62('targetBitsPerPixel',round(target*8/pixels,3),0.0011)
+    ||num62('sizeKiB',round(size/1024,1),0.11)
+    ||num62('targetKiB',round(target/1024,1),0.11)
+    ||num62('sizeMiB',round(size/1048576,2))
+    ||num62('targetMiB',round(target/1048576,2))
+    ||num62('sizeGiB',round(size/1073741824,3),0.0011)
+    ||num62('targetGiB',round(target/1073741824,3),0.0011)
+    ||num62('rgbaMiB',round(pixels*4/1048576,1),0.11)
+    ||num62('rgbaGiB',round(pixels*4/1073741824,3),0.0011)
+    ||num62('savingMiB',
+      round(Math.max(0,size-target)/1048576,3),0.0011)
+    ||(caller.orientation!==undefined&&caller.orientation!==
+      (w>h?'landscape':w<h?'portrait':'square'))
+    ||(caller.losslessSource!==undefined
+      &&caller.losslessSource!==['png','bmp','gif','tiff']
+        .includes(fmt.replace(/^image\//,'').replace(/^x-/,'')))
+    ||(caller.veryLargeCanvas!==undefined
+      &&caller.veryLargeCanvas!==(pixels>100_000_000))
     ||dis(callerSaving,Math.max(0,size-target))
     ||dis(callerSavingPct,
       round(Math.max(0,(1-target/size)*100),1),0.11)
@@ -276,7 +308,8 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
     ||(callerMp!==null&&(typeof callerMp!=='number'
       ||Math.abs(callerMp-pixels/1e6)>0.01));
   const inconsistent=size>10_000_000_000||target>10_000_000_000
-    ||tinyForPixels||extremeAspect||callerMismatch
+    ||tinyForPixels||extremeAspect||callerMismatch||tinyFrame
+    ||fmt!==fmtToken
     ||fractionalFacts||implausibleBpp
     ||(typeof format==='string'
       &&/[\u202a-\u202e\u2066-\u2069]/.test(format))
@@ -325,7 +358,7 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
     orientation:w>h?'landscape':w<h?'portrait':'square',
     savingMiB:round(Math.max(0,size-target)/1048576,3),
     rgbaGiB:round(pixels*4/1073741824,3),
-    tinyForPixels,extremeAspect,callerMismatch,
+    tinyForPixels,extremeAspect,callerMismatch,tinyFrame,
     fractionalFacts,implausibleBytesPerPixel:implausibleBpp,
     inconsistentFacts:inconsistent,
     targetPctOfOriginal:targetPct,
@@ -334,10 +367,11 @@ export function compressTargetAnalysis({width,height,sizeBytes,targetBytes,
     verdict,reasons};
 }
 export function compressTargetExports(input,{fileName='',generatedAt=null}={}){
-  const oneLine=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-      .slice(0,255):'';
+  const oneLine=v=>{if(typeof v!=='string')return '';
+    const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=oneLine(fileName);
   const a=compressTargetAnalysis(input);
   return reportExports({title:'Finalora I01 — Compress to Target',
@@ -360,6 +394,7 @@ export function compressTargetExports(input,{fileName='',generatedAt=null}={}){
       ['orientation',a.orientation],['saving_mib',a.savingMiB],
       ['rgba_gib',a.rgbaGiB],
       ['tiny_for_pixels',a.tinyForPixels],
+      ['tiny_frame',a.tinyFrame],
       ['extreme_aspect',a.extremeAspect],
       ['fractional_facts',a.fractionalFacts],
       ['implausible_bytes_per_pixel',a.implausibleBytesPerPixel],

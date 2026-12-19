@@ -46,6 +46,32 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 67 pre-push audit (2026-12-19, supersedes Round 66 numbers)
+
+Round 67, all local and pending push: unified playground
+(audio+video session file, in-memory only, auto-load across
+24 tools), honest tool names (4 renames incl. V06 Video
+Frame Thumbnail Exporter), dock scroll-state dim/shrink,
+CSS compaction + design pass 62 (margin 349), tool pass 62
+(A09/V04/V06/C03/I01/E10/D12), Round 66 live QA evidence
+(toast/homepage/eyebrow/dock-footer/A07 PASS; short-viewport
+dock + file operations unverified; ledger 20/100),
+compliance 79/8/0 re-counted. No push was made in Round 67
+— the parent agent pushes live, then QAs playground
+hand-off, renamed tools, and dock scroll-state first.
+
+| Measure | Value |
+|---|---|
+| Push set | **333 files, 7,618,355 B** at audit; tree 339; references 961, 0 missing; secret scan 0 failures (3 listed mentions) |
+| Registry vs handlers | 75 tool ids, 75 handlers |
+| Tests | **1732/1732** (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,851 gzip-9 (guard ≤13,200, margin 349); audio lazy target 42,200, video 42,900; 55,000 studio budgets untouched |
+| Service worker | `SW_VERSION` v50 (shell CSS/JS changed Round 67) |
+
+Suggested commit message: "Finalora Round 67: unified
+playground, honest tool names, dock scroll-state, CSS
+compaction/design/tool pass 62".
+
 ## Round 66 pre-push audit (2026-12-19, supersedes Round 65 numbers)
 
 Round 66, all local and pending push: design pass 61

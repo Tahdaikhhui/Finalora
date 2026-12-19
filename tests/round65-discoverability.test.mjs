@@ -49,8 +49,12 @@ test('round65 scaffold: intro renders pre-file, hides on load, Reset restores',(
     assert.equal(body.split('hideIntro();').length-1,1,
       'exactly one hide site');
     // Reset restores a fresh intro (fresh nodes: no stale state/ids).
-    assert.match(body,/out\.replaceChildren\(\);showIntro\(\);st\.clear\(\)/,
-      'Reset restores the intro');
+    // Round 67: the reset sequence lives in unloadTool() (shared by
+    // Reset and session-remove); Reset still calls it + st.clear().
+    assert.match(body,/out\.replaceChildren\(\);showIntro\(\);/,
+      'unload restores the intro');
+    assert.match(body,/onclick:\(\)=>\{unloadTool\(\);renderBanner\(\);st\.clear\(\);\}/,
+      'Reset unloads, re-renders the session banner, clears status');
   }
 });
 

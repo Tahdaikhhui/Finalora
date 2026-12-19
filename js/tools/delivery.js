@@ -530,7 +530,7 @@ export function slugReport(names,opts={}){
   const csv=toCsv(rows.map(r=>({original:r.original,slug:r.slug,
     changed:r.changed?'yes':'no',fallback:r.fallback?'yes':'no'})),
     ['original','slug','changed','fallback']);
-  const markdown=['# SEO filenames','',
+  const markdown=['# Readable filenames','',
     `- Verdict: ${verdict}`,...reasons.map(r=>`- ${r}`),'',
     '| Original | Filename |','|---|---|',
     ...rows.map(r=>`| ${r.original.replace(/\|/g,'\\|')} | \`${r.slug}\` |`),'',
@@ -719,15 +719,15 @@ E02:(r,tool)=>{
       list.length?dataTable([t('delivery.e02.original'),t('delivery.e02.seoFilename')],list.map((n,i)=>[n,slugs[i]]))
         :el('p',{class:'hint'},t('delivery.e02.emptyHint')),
       list.length?el('div',{class:'controls'},
-        el('button',{class:'btn',onclick:()=>downloadText(slugs.join('\n')+'\n','seo-filenames.txt')},
+        el('button',{class:'btn',onclick:()=>downloadText(slugs.join('\n')+'\n','readable-filenames.txt')},
           t('delivery.e02.downloadListTxt')),
         el('button',{class:'btn',onclick:()=>copyText(slugs.join('\n'),st,t('delivery.e02.copied'))},
           t('delivery.e02.copyList')),
-        el('button',{class:'btn',onclick:()=>downloadText(rep.csv,'seo-filenames.csv','text/csv')},
+        el('button',{class:'btn',onclick:()=>downloadText(rep.csv,'readable-filenames.csv','text/csv')},
           t('delivery.common.downloadCsv')),
-        el('button',{class:'btn',onclick:()=>downloadText(rep.markdown,'seo-filenames.md','text/markdown')},
+        el('button',{class:'btn',onclick:()=>downloadText(rep.markdown,'readable-filenames.md','text/markdown')},
           t('delivery.common.downloadMarkdown')),
-        el('button',{class:'btn',onclick:()=>downloadText(rep.txt,'seo-filenames-report.txt','text/plain;charset=utf-8')},
+        el('button',{class:'btn',onclick:()=>downloadText(rep.txt,'readable-filenames-report.txt','text/plain;charset=utf-8')},
           t('delivery.common.downloadReportTxt')),
         el('button',{class:'btn',onclick:()=>downloadText(
           JSON.stringify({tool:'E02',generatedAt:new Date().toISOString(),
@@ -735,7 +735,7 @@ E02:(r,tool)=>{
             changed:rep.changed,unchanged:rep.unchanged,
             collisions:rep.collisions,fallbacks:rep.fallbacks,
             overLength:rep.overLength,rows:rep.rows,
-            note:rep.note},null,2),'seo-filenames.json','application/json')},
+            note:rep.note},null,2),'readable-filenames.json','application/json')},
           t('delivery.common.downloadJson'))):null);
   };
   const rerender=()=>render(current);

@@ -126,12 +126,13 @@ test('design pass 27: hint rail, guards',()=>{
   // Pin updated in design pass 57 (Round 58 compaction):
   // space after ) before the background position removed
   // (tokenisation unchanged; rendering identical).
+  // Round 67 compaction: RTL/LTR twins merged via --sx
+  // ([dir="rtl"]{--sx:-1}; calc(var(--sx,1)*N) flips sign).
   must('p.hint','background',
-    'linear-gradient(180deg,var(--me),var(--accent-text)54%,var(--mb))0 0/3px 100% no-repeat,linear-gradient(90deg,color-mix(in srgb,var(--me)13%,#0000),color-mix(in srgb,var(--accent)5%,#0000) 48%,#0000 80%)');
+    'linear-gradient(180deg,var(--me),var(--accent-text)54%,var(--mb))calc((1 - var(--sx,1))*50%) 0/3px 100% no-repeat,linear-gradient(calc(var(--sx,1)*90deg),color-mix(in srgb,var(--me)13%,#0000),color-mix(in srgb,var(--accent)5%,#0000) 48%,#0000 80%)');
   must('p.hint','box-shadow',
     'inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 color-mix(in srgb,var(--mb)20%,#0000)');
-  must('[dir="rtl"] p.hint','background',
-    'linear-gradient(180deg,var(--me),var(--accent-text)54%,var(--mb))100% 0/3px 100% no-repeat,linear-gradient(-90deg,color-mix(in srgb,var(--me)13%,#0000),color-mix(in srgb,var(--accent)5%,#0000) 48%,#0000 80%)');
+  must('[dir="rtl"]','--sx','-1');
   for(const ctx of ['forced-colors','print']){
     must('p.hint','background','none',ctx);
     must('p.hint','box-shadow','none',ctx);

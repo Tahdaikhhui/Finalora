@@ -25,6 +25,9 @@ video, images, audio, captions and documents — locally in your browser.
 
 - **75 tools** across six studios: Video Lab (12), Image Studio (15),
   Audio Lab (12), Caption Studio (12), Document Lab (12), Delivery Studio (12).
+  Tool names describe the operation actually performed — for example V06
+  *extracts* a video frame and exports it as a 1280×720 JPEG thumbnail;
+  it does not generate thumbnail artwork.
 - **Publishing Passport** — project-level QC with real checks (Passed /
   Warning / Failed / Not tested / Unsupported / Not applicable). Results are
   cleared whenever the project changes, imported records cannot pass until

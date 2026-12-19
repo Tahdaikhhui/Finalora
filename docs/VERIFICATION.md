@@ -2,6 +2,44 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 66 live QA, SW v49)
+
+Round 66 is live (service worker v49 pushed). Parent live QA of
+that deployed revision reported the following — recorded as
+reported, nothing added. Ledger stays 20/100 (see
+`docs/QUALITY-LEDGER.md`); compliance spot re-check Round 67
+(pending integration): 79 Done / 8 Partial / 0 Missing,
+unchanged (`docs/COMPLIANCE.md`).
+
+- **PASS** — SW update toast.
+- **PASS** — homepage.
+- **PASS** — eyebrow plaque.
+- **PASS** — dock–footer clearance.
+- **PASS** — A07 modes (pre-file selector; discoverability/copy
+  evidence only).
+- **Observed** — the fixed dock overlays mid-page text while
+  scrolling (inherent to a fixed dock). Round 67 improvement:
+  dock auto-dim/shrink while actively scrolling, restore on
+  scroll stop / hover / focus-within, reduced-motion safe,
+  focus never hidden, touch targets preserved. **Pending live
+  verification after push**; not claimed live here.
+- **NOT VERIFIED** — short-viewport dock compactness at
+  ~845×403: not covered by this pass, so the Round 64
+  dock-overlay FAIL at that size stays pending (the
+  dock–footer clearance PASS does not close it). First item of
+  the next Phase A slice (`docs/PHASE-A-QA-PLAN.md`), followed
+  by 320×568 dark/light and keyboard journeys.
+- **NOT VERIFIED** — A01 / V01 / A07 file operations and
+  downloads live. Pre-file panel/mode PASSes (Round 65, SW v48;
+  A07 again Round 66) do not verify metadata removal or
+  normalization/enhancement on real files.
+
+Not covered by this pass (remain UNVERIFIED): console errors,
+320×568 and the wider viewport×theme matrix, full keyboard
+journeys, screen-reader behaviour, synthetic-file
+operations/downloads per studio, offline/SW lifecycle beyond
+the toast above, reduced-motion/forced-colours.
+
 ## Evidence recorded 2026-12-19 (Round 65 live re-QA, SW v48)
 
 Live browser (functional) re-QA against the deployed revision
@@ -189,7 +227,7 @@ Unit-tested: corrupt/hostile project normalisation; check-state invalidation on 
 | V03 | Aspect Ratio Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V04 | Publishing Specification Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V05 | Video Frame Extractor | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V06 | Video Thumbnail Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V06 | Video Frame Thumbnail Exporter | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V07 | Video Contact Sheet Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V08 | Video Safe Zone Visualizer | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V09 | Video Bitrate Estimator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
