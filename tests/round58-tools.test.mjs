@@ -180,8 +180,8 @@ test('I07: caller lies downgrade, clean Passed + Passed:',()=>{
     {fileName:`Passed: fake${BIDI}.jpg`,
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .jpg');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 71 pass 66: forged dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 71 pass 66
   assert.match(ex.csv,/bytes_over_limit,height_at_1280_wide/);
 });
 

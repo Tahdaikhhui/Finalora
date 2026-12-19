@@ -50,6 +50,11 @@ export function loudnessTargetPlan({integratedLufs,peakDb}={},
 // carries a Passed: reason; stamp single-line, exports use derived facts.
 // Input mirrors A12's measured report fields; null levels = silence/below
 // gate, exactly as A12 already records them.
+// Round 71 pass 66 (A12): caller verdict/reasons/flag and
+// spread/quietest/window-delta/target copies that disagree, and
+// a sub-millisecond duration claiming measured loudness,
+// downgrade (previously Passed); forged/bidi name/stamp drop
+// whole in exports (their text previously exported).
 // Round 55 pass 54 (A12): momentary/short-term above 0 or below
 // -70 LUFS, short-term above momentary, integrated far above the
 // peak, more RMS rows than channels (or any RMS below -120),
@@ -63,7 +68,14 @@ export function audioQualityVerdict({peakDbfs=null,clippingSamples=null,
     headroomDb:callerHeadroom,crestFactorDb:callerCrest,
     loudnessRangeDb:callerRange,plainGainTargets:callerPlain,
     targetCount:callerTargets,loudestRmsDbfs:callerLoudest,
-    rmsChannelCount:callerRmsCount,durationMinutes:callerDurMin}={}){
+    rmsChannelCount:callerRmsCount,durationMinutes:callerDurMin,
+    verdict:callerVerdict,reasons:callerReasons,
+    inconsistentFacts:callerInconsistent,
+    callerMismatch:callerMismatchCopy,
+    rmsSpreadDb:callerSpread,quietestRmsDbfs:callerQuietest,
+    momentaryMinusIntegratedDb:callerMomDelta,
+    shortTermMinusMomentaryDb:callerShortDelta,
+    targets:callerTargetRows}={}){
   const peak=numOrNull(peakDbfs),clip=countOrNull(clippingSamples),
     integrated=numOrNull(integratedLufs);
   const rmsList=(Array.isArray(rmsDbfs)?rmsDbfs:[rmsDbfs])
@@ -100,7 +112,8 @@ export function audioQualityVerdict({peakDbfs=null,clippingSamples=null,
     ||(peak!==null&&integrated!==null&&integrated>peak+6)
     ||(quietestRms!==null&&quietestRms<-120)
     ||rmsList.length>32||(ch!==null&&rmsList.length>ch)
-    ||(clip!==null&&dur!==null&&clip>dur*768000*(ch||32));
+    ||(clip!==null&&dur!==null&&clip>dur*768000*(ch||32))
+    ||(durRaw!==null&&durRaw>0&&dur===0);
   const targets=loudnessTargetPlan({integratedLufs:integrated,peakDb:peak});
   const plainGain=integrated===null?null:targets.filter(x=>
     x.gainDb!==null&&x.resultingPeakDb!==null&&x.resultingPeakDb<=-1).length;
@@ -111,6 +124,18 @@ export function audioQualityVerdict({peakDbfs=null,clippingSamples=null,
   const disagree=(v,d,tol=0.011)=>v!==undefined&&v!==null
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
+  const rmsSpreadDb=rmsList.length>1
+    ?round(loudestRms-quietestRms,2):null;
+  const momDelta=momentary!==null&&integrated!==null
+    ?round(momentary-integrated,2):null;
+  const shortDelta=shortTerm!==null&&momentary!==null
+    ?round(shortTerm-momentary,2):null;
+  const targetRowsOk=callerTargetRows===undefined
+    ||(Array.isArray(callerTargetRows)
+      &&callerTargetRows.length===targets.length
+      &&callerTargetRows.every((t,i)=>t&&t.id===targets[i].id
+        &&t.gainDb===targets[i].gainDb
+        &&t.resultingPeakDb===targets[i].resultingPeakDb));
   const callerMismatch=disagree(callerHeadroom,headroomDb)
     ||disagree(callerCrest,crestFactorDb)
     ||disagree(callerRange,loudnessRangeDb)
@@ -118,7 +143,16 @@ export function audioQualityVerdict({peakDbfs=null,clippingSamples=null,
     ||disagree(callerTargets,targets.length,0)
     ||disagree(callerLoudest,loudestRms)
     ||disagree(callerRmsCount,rmsList.length,0)
-    ||disagree(callerDurMin,durationMinutes,0.0011);
+    ||disagree(callerDurMin,durationMinutes,0.0011)
+    ||disagree(callerSpread,rmsSpreadDb)
+    ||disagree(callerQuietest,quietestRms)
+    ||disagree(callerMomDelta,momDelta)
+    ||disagree(callerShortDelta,shortDelta)
+    ||!targetRowsOk
+    ||(callerMismatchCopy!==undefined&&callerMismatchCopy!==false
+      &&callerMismatchCopy!==true)
+    ||(callerInconsistent!==undefined
+      &&typeof callerInconsistent!=='boolean');
   const inconsistent=baseInconsistent||callerMismatch;
   const reasons=[];
   if(clip!==null&&clip>0)
@@ -141,27 +175,47 @@ export function audioQualityVerdict({peakDbfs=null,clippingSamples=null,
     reasons.push('Caller quality totals (headroom, crest, loudness range, plain-gain targets or RMS count) disagree with the derived facts; the derived values above replace them.');
   if(inconsistent)
     reasons.push('Some quality facts are fractional, non-numeric, or beyond plausible decoded audio (over 32 channels, 7 days, loudness above 0/below −70 LUFS, momentary/short-term ordering impossible, more RMS rows than channels, or RMS outside −120…0 dBFS), so the verdict is downgraded instead of presenting them as measured.');
-  const verdict=(clip>0||(peak!==null&&peak>=0))?'Failed — clipping/full-scale peak'
+  let verdict=(clip>0||(peak!==null&&peak>=0))?'Failed — clipping/full-scale peak'
     :reasons.length?'Warning':'Passed (peak, clipping and loudness sanity checks)';
   if(!reasons.length)
     reasons.push(`Passed: peak ${round(peak,2)} dBFS (${round(-peak,2)} dB headroom), no clipping samples, integrated ${round(integrated,1)} LUFS — peak, clipping and loudness sanity checks passed; ${plainGain} of ${targets.length} common target(s) are reachable by plain gain without pushing the peak above −1 dBFS.`);
+  // Caller verdict/reasons/flag copies are derived, not trusted:
+  // a copy that disagrees downgrades and drops any Passed: reason.
+  const copyMismatch=(callerVerdict!==undefined
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==undefined&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInconsistent!==undefined
+      &&callerInconsistent!==inconsistent)
+    ||callerMismatchCopy===true&&!callerMismatch;
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagree with the derived quality facts; the derived verdict above replaces them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — inconsistent quality facts';}
   return {verdict,reasons,headroomDb,crestFactorDb,loudnessRangeDb,
-    momentaryMaxLufs:momentary,inconsistentFacts:inconsistent,
-    callerMismatch,rmsChannelCount:rmsList.length,durationMinutes,
-    rmsSpreadDb:rmsList.length>1?round(loudestRms-quietestRms,2):null,
-    momentaryMinusIntegratedDb:momentary!==null&&integrated!==null
-      ?round(momentary-integrated,2):null,
-    shortTermMinusMomentaryDb:shortTerm!==null&&momentary!==null
-      ?round(shortTerm-momentary,2):null,
+    momentaryMaxLufs:momentary,inconsistentFacts:finalInconsistent,
+    callerMismatch:finalMismatch,rmsChannelCount:rmsList.length,
+    durationMinutes,quietestRmsDbfs:quietestRms,
+    rmsSpreadDb,momentaryMinusIntegratedDb:momDelta,
+    shortTermMinusMomentaryDb:shortDelta,
     shortTermMaxLufs:shortTerm,peakDbfs:peak,clippingSamples:clip,
     integratedLufs:integrated,loudestRmsDbfs:loudestRms,
     plainGainTargets:plainGain,targetCount:targets.length,
     channels:ch,durationSec:dur,targets};
 }
 
+const forged66=v=>typeof v!=='string'
+  ||/[\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+    .test(v);
 export function audioQualityExports(input,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName).slice(0,300);
-  generatedAt=strictLine49(generatedAt).slice(0,300)||null;
+  fileName=forged66(fileName)?'':strictLine49(fileName).slice(0,300);
+  generatedAt=forged66(generatedAt)?null
+    :strictLine49(generatedAt).slice(0,300)||null;
   const v=audioQualityVerdict(input);
   // Round 24 pass 23: txt export + measured-fact lines in Markdown/txt
   // and the full metric set in CSV (was JSON/Markdown/CSV only, with a
@@ -184,7 +238,8 @@ export function audioQualityExports(input,{fileName='',generatedAt=null}={}){
     ['callerMismatch',v.callerMismatch],
     ['rmsSpreadDb',v.rmsSpreadDb],
     ['momentaryMinusIntegratedDb',v.momentaryMinusIntegratedDb],
-    ['shortTermMinusMomentaryDb',v.shortTermMinusMomentaryDb]];
+    ['shortTermMinusMomentaryDb',v.shortTermMinusMomentaryDb],
+    ['quietestRmsDbfs',v.quietestRmsDbfs]];
   const rows=[{metric:'verdict',value:v.verdict},
     ...facts.map(([metric,value])=>({metric,value:value??''}))];
   const limitations='BS.1770 measurement of the browser-decoded signal, not a certified broadcast meter. Sample peak is not true-peak. Crest factor uses the loudest channel RMS. Short-term max minus integrated is not EBU loudness range. Null levels mean silence or below the measurement gate.';

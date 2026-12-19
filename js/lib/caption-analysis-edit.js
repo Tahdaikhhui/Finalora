@@ -199,6 +199,11 @@ export function cueEditorExports(cues,opts={}){
       `Invalid: ${a.invalidCount} · Empty: ${a.emptyCount} · Overlaps: ${a.overlapsAfter} · Over 20 cps: ${a.tooFastCues} · Long lines: ${a.longLineCues} · Beyond edit cap: ${a.beyondCap}`],
     limitations:'Timing and length checks only (20 chars/sec and 42-char lines are guidance, not player rules); wording and sync against the video are not judged. This report contains counts and cue numbers only, not cue text.'});
 }
+// Round 71 pass 66 (C10): caller verdict/reasons/flag and
+// per-cue/pairs/char-per-cue/change-count copies that disagree,
+// and recovered cues with no known format, downgrade
+// (previously Ready); forged/bidi name/stamp drop whole
+// (SECRET previously exported). Cue/change text never exported.
 // Round 52 pass 51 (C10): non-string/forged change-list entries,
 // an unbounded changes list, remaining errors beyond 10x the
 // recovered cues and char counts implying >100k chars per cue
@@ -216,7 +221,22 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
     originalChars=null,repairedChars=null,
     sizeRatioPct:callerRatio=null,nonEmptyPct:callerNonEmptyPct=null,
     emptyCuePct:callerEmptyPct=null,changesPerCue:callerPerCue=null,
-    charDelta:callerCharDelta=null,nonEmptyCues:callerNonEmpty=null}={}){
+    charDelta:callerCharDelta=null,nonEmptyCues:callerNonEmpty=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    remainingPerCue:callerRemainingPerCue=null,
+    overlapPairsPossible:callerPairs=null,
+    repairedCharsPerCue:callerRepairedPerCue=null,
+    originalCharsPerCue:callerOriginalPerCue=null,
+    charDeltaPct:callerCharDeltaPct=null,
+    badChangeEntries:callerBadChanges=null,
+    duplicateChangeCount:callerDupChanges=null,
+    uniqueChangeCount:callerUniqueChanges=null,
+    changesListed:callerChangesListed=null,
+    changesTruncated:callerChangesTruncated=null,
+    duplicateChangeFlood:callerDupFlood=null,
+    issueCount:callerIssues=null}={}){
   // Round 30 deepening (C10, with C08 the oldest-deepened caption
   // tools): format is case-normalised, counts are clamped to what
   // the recovered cues can contain, char counts are whole and
@@ -269,6 +289,7 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
     ||bad(emptyCues,recovered)||bad(originalChars,100_000_000)
     ||bad(repairedChars,100_000_000)
     ||(fmt0!==''&&!['srt','vtt'].includes(fmt0))
+    ||(recovered>0&&!['srt','vtt'].includes(fmt0))
     ||(recovered>0&&(orig===0||repaired===0))
     ||(!recovered&&changes>0)
     ||(recovered>0&&changes>recovered*1000)
@@ -291,6 +312,8 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
   const dis=(v,d,tol=0.11)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
+  const duplicateFlood=duplicateChangeCount
+    >Math.max(100,recovered*10);
   const callerMismatch=dis(callerRatio,sizeRatioPct)
     ||dis(callerNonEmptyPct,recovered
       ?round((recovered-empty)/recovered*100,1):null)
@@ -299,9 +322,28 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
     ||dis(callerPerCue,recovered?round(changes/recovered,2):null,0.011)
     ||dis(callerCharDelta,orig!==null&&repaired!==null
       ?repaired-orig:null,0)
-    ||dis(callerNonEmpty,recovered-empty,0);
-  const duplicateFlood=duplicateChangeCount
-    >Math.max(100,recovered*10);
+    ||dis(callerNonEmpty,recovered-empty,0)
+    ||dis(callerRemainingPerCue,recovered
+      ?round(remaining/recovered,2):null,0.011)
+    ||dis(callerPairs,pairs,0)
+    ||dis(callerRepairedPerCue,recovered&&repaired!==null
+      ?round(repaired/recovered,1):null)
+    ||dis(callerOriginalPerCue,recovered&&orig!==null
+      ?round(orig/recovered,1):null)
+    ||dis(callerCharDeltaPct,sizeRatioPct===null?null
+      :round(sizeRatioPct-100,1))
+    ||dis(callerBadChanges,badChangeEntries,0)
+    ||dis(callerDupChanges,duplicateChangeCount,0)
+    ||dis(callerUniqueChanges,seenChanges.size,0)
+    ||dis(callerChangesListed,changesListed,0)
+    ||dis(callerIssues,remaining+overlaps+empty,0)
+    ||(callerChangesTruncated!==null
+      &&callerChangesTruncated!==(changesListed!==null
+        &&changesListed>100000))
+    ||(callerDupFlood!==null&&callerDupFlood!==duplicateFlood)
+    ||(callerInc!==null&&typeof callerInc!=='boolean')
+    ||(callerMismatchCopy!==null
+      &&typeof callerMismatchCopy!=='boolean');
   const inconsistent57=callerMismatch||duplicateFlood
     ||((orig===null)!==(repaired===null)
       &&(originalChars!==null||repairedChars!==null));
@@ -319,6 +361,26 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
   if(inconsistent)reasons.push('Some repair facts are inconsistent (fractional, absurd, a lying change count, or char counts too small for the recovered cues); counts above are capped/derived, not caller copies.');
   if(recovered&&!remaining&&!overlaps&&!empty&&!inconsistent)
     reasons.push(`Passed: ${recovered} cue(s) recovered with no remaining structural errors, overlaps or empty cues; ${changes} change(s)${sizeRatioPct===null?'':`, repaired size ${sizeRatioPct}% of the original`}.`);
+  let verdict=!recovered?'Failed — no cues recovered'
+      :(remaining||overlaps||empty)?'Warning — recovered with issues left'
+      :inconsistent?'Warning — inconsistent repair facts'
+      :changes?'Ready — repaired, review the changes'
+      :'Ready — no repairs were needed';
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy===true&&!callerMismatch)
+    ||(callerMismatchCopy===false&&callerMismatch);
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagree with the derived repair counts; derived counts replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent repair facts';}
   return {format:['srt','vtt'].includes(fmt0)?fmt0:'unknown',
     cuesRecovered:recovered,changeCount:changes,changesListed,
     nonEmptyPct:recovered?round((recovered-empty)/recovered*100,1):null,
@@ -335,23 +397,23 @@ export function subtitleRepairAnalysis({format='',cuesRecovered=0,
       ?round(orig/recovered,1):null,
     charDeltaPct:sizeRatioPct===null?null
       :round(sizeRatioPct-100,1),
-    inconsistentFacts:inconsistent,badChangeEntries,callerMismatch,
+    inconsistentFacts:finalInconsistent,badChangeEntries,
+    callerMismatch:finalMismatch,issueCount:remaining+overlaps+empty,
     duplicateChangeCount,uniqueChangeCount:seenChanges.size,
     duplicateChangeFlood:duplicateFlood,
     changesTruncated:changesListed!==null&&changesListed>100000,
     charDelta:orig!==null&&repaired!==null?repaired-orig:null,
-    verdict:!recovered?'Failed — no cues recovered'
-      :(remaining||overlaps||empty)?'Warning — recovered with issues left'
-      :inconsistent?'Warning — inconsistent repair facts'
-      :changes?'Ready — repaired, review the changes'
-      :'Ready — no repairs were needed',reasons};
+    verdict,reasons};
 }
 export function subtitleRepairExports(input,{fileName='',
     generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?oneLine(v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-      .slice(0,255):'';
+  const forged66=v=>typeof v!=='string'
+    ||/[\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v);
+  const clean=v=>forged66(v)?''
+    :oneLine(v).replace(/[\u0000-\u001f\u007f]+/g,' ')
+      .trim().slice(0,255);
   fileName=clean(fileName);
   const a=subtitleRepairAnalysis(input);
   return reportExports({title:'Finalora C10 — Subtitle Repair Report',
@@ -378,6 +440,7 @@ export function subtitleRepairExports(input,{fileName='',
       ['unique_change_count',a.uniqueChangeCount],
       ['duplicate_change_flood',a.duplicateChangeFlood],
       ['changes_truncated',a.changesTruncated],
+      ['issue_count',a.issueCount],
       ['inconsistent_facts',a.inconsistentFacts],
       ['verdict',a.verdict]]),
     lines:[`Format: ${a.format.toUpperCase()} · Recovered: ${a.cuesRecovered} cue(s) · Changes: ${a.changeCount} (${a.changesPerCue??'—'} per cue)`,

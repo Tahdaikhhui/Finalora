@@ -96,6 +96,16 @@ one round and does not overclaim unshipped work, so the
 Changelog row stays Done this round with a coordinator
 re-sync owed; downgrade to Partial at the next sweep if it
 still lags then, per the Round 38/57 precedent.
+Round 71 re-check (2026-12-19): table rows re-counted
+programmatically, exactly 79 Done / 8 Partial / 0 Missing of
+87, **count unchanged, no row changed status**, same 8
+Partials. Round 70 is live (SW v53, tests 1762/1762, per
+parent; live QA all PASS: toast, homepage, footer links
+material colour, dock clear footer; short-viewport dock,
+playground auto-load and A01/V01/A07 operations still
+unverified; ledger 20/100). In-app Changelog copy re-synced
+this round to "live through Round 70; Round 71 pending
+deployment" (same keys), so no lag outstanding.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
@@ -183,7 +193,7 @@ placeholder/lorem/“coming soon” pages exist.
 | Terms | Done | As-is, acceptable use, guidance ≠ platform policy |
 | Accessibility | Partial | WCAG 2.2 AA target and known gaps stated; canvas previews have text equivalents, but screen-reader passes across every tool are unverified and the page says so |
 | Open-source | Done *(Round 57 re-synced)* | Repository document list names all 23 documents on disk (9 root + 14 docs/, drafts labelled as drafts in their filenames); honest licence status (none chosen yet; vendored libs keep theirs) |
-| Changelog | Done *(Round 57 re-synced; Round 69 re-synced; Round 70 lag flagged — see summary)* | Page summarises 1.0.0 + 1.1.x live (in-app copy currently "1.1.x — live through Round 68; Round 69 pending deployment", "Rounds 2–68, now live", Phase H + gigabyte + lazy-split + playground headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. Round 69/v52 has since gone live, so that copy again understates the deployed round by one (no overclaim); row stays Done this round with a coordinator re-sync owed, downgrade to Partial at the next sweep if it still lags, per the Round 38/57 precedent |
+| Changelog | Done *(Round 57/69/71 re-synced — see summary)* | Page summarises 1.0.0 + 1.1.x live (in-app copy currently "1.1.x — live through Round 70; Round 71 pending deployment", "Rounds 2–70, now live", Phase H + gigabyte + lazy-split + playground headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. Round 71 re-sync matches deployed Round 70/v53 with Round 71 labelled pending, so no lag outstanding |
 | Roadmap | Done *(Round 38 re-synced; Round 57 re-verified)* | Page mirrors `ROADMAP.md` Phases A–H (still the current phase set) incl. Phase H caption translation/Web Install/JPEG XL with honest per-phase status/limits/done-when + explicitly-not-planned; Phase G states extraction complete, no second locale yet |
 | Navigation | Done | Header nav, Creative Command Dock (studios + Passport, roving tabindex), footer, breadcrumbs on tool pages, command center |
 | Metadata | Done *(Round 15)* | Per-route title/description/og/twitter in `js/app.js`; canonical honestly stays on the base URL (hash routes are not indexable). Long-form/workspace/passport/projects/favorites/recent/settings previously got a generic description — each now has its own `desc.*` catalogue entry |

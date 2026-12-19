@@ -45,7 +45,7 @@ test('toast at 320px: message own row',()=>{
 
 test('SW bumped for shell change; CSS within 13,200 guard',()=>{
   // Round 66: v49 -> v50 (Round 67 dock scroll-state/playground/honest names).
-  assert.ok(sw.includes("const SW_VERSION='v53';"));
+  assert.ok(sw.includes("const SW_VERSION='v54';"));
   const gz=gzipSync(Buffer.from(css),{level:9}).length;
   assert.ok(gz<=13200,`CSS ${gz} gz exceeds guard`);
 });

@@ -46,6 +46,26 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 71 pre-push audit (2026-12-19, supersedes Round 70 numbers)
+
+Round 71, all local and pending push: Round 70 live QA v53 PASS
+recorded (toast, homepage, footer links material colour, dock
+clear footer; short-dock/auto-load/file-ops NOT VERIFIED, ledger
+20/100), design pass 66 (in-content link material, margin 273),
+tool pass 66 (A12/V12/I07/C10/D05/E04), compliance 79/8/0
+re-counted. No push was made in Round 71 — parent pushes live,
+then QAs in-content links + playground hand-off per studio first.
+Suggested commit: "Finalora Round 71: in-content link material,
+design/tool pass 66, Round 70 QA evidence (1774/1774)".
+
+| Measure | Value |
+|---|---|
+| Push set | **342 files**, 7,862,312 B at audit; references 986, 0 missing; secret scan 0 failures (3 listed mentions) |
+| Registry vs handlers | 75 tool ids, 75 handlers |
+| Tests | **1774/1774** (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,927 gzip-9 (guard ≤13,200, margin 273); 55,000 studio budgets untouched |
+| Service worker | `SW_VERSION` v54 (shell CSS/JS changed Round 71) |
+
 ## Round 70 pre-push audit (2026-12-19, supersedes Round 69 numbers)
 
 Round 70, all local and pending push: Round 69 live QA v52 PASS

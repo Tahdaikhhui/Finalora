@@ -21,6 +21,10 @@ const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 // Round 50 pass 49 (I07): a file too small for its claimed pixels
 // (100 bytes at 1280x720 previously Passed) is inconsistent;
 // name/stamp string-only, control-free in exports.
+// Round 71 pass 66 (I07): caller verdict/reasons/flag, GiB,
+// tiny/extreme, check-row and dimension-delta copies that
+// disagree downgrade (previously Passed); forged/bidi
+// name/stamp drop whole (SECRET previously exported).
 // Round 58 pass 57 (I07): caller aspect/limit/check-count/
 // orientation/scale/crop-retained/size copies that disagree
 // downgrade (previously Passed); forged name/stamp labels
@@ -40,7 +44,13 @@ export function thumbnailCheckAnalysis({width,height,sizeBytes,
     heightAt1280Wide:callerH1280=null,
     cropRetainedPctTo16x9:callerRetained=null,
     sizeMiB:callerMiB=null,rgbaMiB:callerRgba=null,
-    bytesOverLimit:callerOver=null}={}){
+    bytesOverLimit:callerOver=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,sizeGiB:callerGiB=null,
+    tinyForPixels:callerTiny=null,extremeAspect:callerExtreme=null,
+    checks:callerChecks=null,checkCount:callerCheckCount=null,
+    widthDeltaPx:callerWidthDelta=null,
+    heightDeltaPx:callerHeightDelta=null}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height'),
     sizeRaw=finite(sizeBytes,'sizeBytes');
   const w=Math.floor(wRaw),h=Math.floor(hRaw),size=Math.floor(sizeRaw);
@@ -79,7 +89,16 @@ export function thumbnailCheckAnalysis({width,height,sizeBytes,
     ||dis(callerRetained,retainedPct,0.11)
     ||dis(callerMiB,round(size/1048576,3),0.0011)
     ||dis(callerRgba,round(w*h*4/1048576,2))
-    ||dis(callerOver,size>=limit?size-limit+1:0,0);
+    ||dis(callerOver,size>=limit?size-limit+1:0,0)
+    ||dis(callerGiB,round(size/1024**3,4),0.00011)
+    ||disB(callerTiny,tinyForPixels)
+    ||disB(callerExtreme,extremeAspect)
+    ||dis(callerCheckCount,3,0)
+    ||dis(callerWidthDelta,w-1280,0)
+    ||dis(callerHeightDelta,h-720,0)
+    ||(callerInc!==null&&typeof callerInc!=='boolean')
+    ||(callerMismatchCopy!==null
+      &&typeof callerMismatchCopy!=='boolean');
   const inconsistent=wRaw!==w||hRaw!==h||sizeRaw!==size
     ||[width,height,sizeBytes].some(v=>typeof v!=='number')
     ||w*h>268435456||size>10*1024**3||(size>0&&size<64)
@@ -104,41 +123,68 @@ export function thumbnailCheckAnalysis({width,height,sizeBytes,
   if(w*h>268435456)extraReasons.push(`Source is ${round(w*h/1e6,1)} MP — beyond the 256 MP decode guard; downscale before thumbnail use.`);
   if(extremeAspect)extraReasons.push(`Source is an extreme strip (${w}x${h}); centre-cropping to 16:9 discards most of its length.`);
   if(inconsistent)extraReasons.push('Some supplied thumbnail facts were fractional, non-numeric, implausible or contradicted the derived geometry; whole-pixel/whole-byte values above replace the caller copies.');
+  const reasons=[...(warnings.length
+      ?warnings.map(c=>`${c.check}: ${c.detail}. Fix: ${c.fix}.`)
+      :size&&!inconsistent
+        ?[`Passed: All 3 guidance checks passed: exact 1280×720, ${size} bytes (under the 2 MiB guidance limit), ${w} px wide. Guidance only — not a platform policy or click-appeal judgement.`]
+        :[]),...extraReasons];
+  let verdict=!size?'Warning — zero-byte thumbnail file'
+      :warnings.length?`Warning — ${warnings.length} guidance check(s) to fix`
+      :inconsistent?'Warning — inconsistent thumbnail facts'
+      :'Passed (technical guidance checks)';
+  const checksOk=callerChecks===null||(Array.isArray(callerChecks)
+    &&callerChecks.length===checks.length
+    &&callerChecks.every((c,i)=>c&&c.check===checks[i].check
+      &&c.state===checks[i].state&&c.detail===checks[i].detail
+      &&c.fix===checks[i].fix));
+  const copyMismatch=!checksOk
+    ||(callerVerdict!==null&&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy===true&&!callerMismatch)
+    ||(callerMismatchCopy===false&&callerMismatch);
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/check-row copies disagree with the derived thumbnail checks; derived checks replace them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — inconsistent thumbnail facts';}
   return {width:w,height:h,sizeBytes:size,megapixels:round(w*h/1e6,2),
     aspectDecimal:round(w/h,4),limitBytes:limit,
     sizePctOfLimit:round(size/limit*100,1),
     headroomBytes:Math.max(0,limit-1-size),
     passedCheckCount:checks.length-warnings.length,
     warningCheckCount:warnings.length,tinyForPixels,extremeAspect,
-    callerMismatch,orientation:orient,
-    inconsistentFacts:inconsistent,
+    callerMismatch:finalMismatch,orientation:orient,
+    checkCount:checks.length,widthDeltaPx:w-1280,
+    heightDeltaPx:h-720,
+    inconsistentFacts:finalInconsistent,
     bytesPerPixel:round(size/(w*h),2),is1280x720:exact,is16x9,
     sizeMiB:round(size/1048576,3),sizeGiB:round(size/1024**3,4),
     sourcePixels:w*h,rgbaMiB:round(w*h*4/1048576,2),
     under2MB:size<limit,bytesOverLimit:Math.max(0,size-limit+1)*(size>=limit?1:0),
     minWidth640:w>=640,scaleTo1280Wide:round(1280/w,2),
     heightAt1280Wide:Math.round(1280*h/w),
-    cropRetainedPctTo16x9:retainedPct,checks,
-    verdict:!size?'Warning — zero-byte thumbnail file'
-      :warnings.length?`Warning — ${warnings.length} guidance check(s) to fix`
-      :inconsistent?'Warning — inconsistent thumbnail facts'
-      :'Passed (technical guidance checks)',
-    reasons:[...(warnings.length
-      ?warnings.map(c=>`${c.check}: ${c.detail}. Fix: ${c.fix}.`)
-      :size&&!inconsistent
-        ?[`Passed: All 3 guidance checks passed: exact 1280×720, ${size} bytes (under the 2 MiB guidance limit), ${w} px wide. Guidance only — not a platform policy or click-appeal judgement.`]
-        :[]),...extraReasons]};
+    cropRetainedPctTo16x9:retainedPct,checks,verdict,reasons};
 }
 
 export function thumbnailCheckExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>clean50(v).replace(/^(Passed|Verdict):\s*/i,'');
+  const forged66=v=>typeof v!=='string'
+    ||/[\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v);
+  const clean=v=>forged66(v)?'':clean50(v);
   fileName=clean(fileName);
   generatedAt=clean(generatedAt)||null;
   const a=thumbnailCheckAnalysis(input);
   const limitations='Technical guidance checks only; not a platform policy, click-appeal or policy-compliance judgement. Crop retained share is centre-crop geometry — check faces/text survive it.';
   const facts=[`Size: ${a.width}×${a.height} (${a.megapixels} MP) · ${a.sizeBytes} bytes · ${a.bytesPerPixel} bytes/pixel`,
     `Scale to 1280 wide: ${a.scaleTo1280Wide}× (height would be ${a.heightAt1280Wide} px)`,
-    `Centre-crop to 16:9 retains ${a.cropRetainedPctTo16x9}% of the frame`];
+    `Centre-crop to 16:9 retains ${a.cropRetainedPctTo16x9}% of the frame`,
+    `Orientation: ${a.orientation} · Guidance checks passed: ${a.passedCheckCount}/${a.checkCount} · Size headroom: ${a.headroomBytes} bytes (${a.sizePctOfLimit}% of limit)`];
   return {analysis:a,
     // Round 25 pass 24: CSV rows carry the measured facts + verdict
     // beside each check (they were checks only), txt carries facts and
@@ -161,7 +207,9 @@ export function thumbnailCheckExports(input,{fileName='',generatedAt=null}={}){
       inconsistent_facts:a.inconsistentFacts,
       caller_mismatch:a.callerMismatch,extreme_aspect:a.extremeAspect,
       orientation:a.orientation,bytes_over_limit:a.bytesOverLimit,
-      height_at_1280_wide:a.heightAt1280Wide})),
+      height_at_1280_wide:a.heightAt1280Wide,
+      check_count:a.checkCount,width_delta_px:a.widthDeltaPx,
+      height_delta_px:a.heightDeltaPx})),
       ['check','state','detail','fix','width','height','size_bytes',
        'bytes_per_pixel','scale_to_1280_wide','crop_retained_pct_to_16x9',
        'verdict','aspect_decimal','limit_bytes','size_pct_of_limit',
@@ -169,7 +217,8 @@ export function thumbnailCheckExports(input,{fileName='',generatedAt=null}={}){
        'source_pixels','rgba_mib','tiny_for_pixels','warning_checks',
        'is_16x9','under_2mb','min_width_640','inconsistent_facts',
        'caller_mismatch','extreme_aspect','orientation',
-       'bytes_over_limit','height_at_1280_wide']),
+       'bytes_over_limit','height_at_1280_wide','check_count',
+       'width_delta_px','height_delta_px']),
     txt:[`Finalora I07 — Thumbnail Check`,
       `File: ${String(fileName).replace(/[\r\n]+/g,' ')}`,...facts,
       `Verdict: ${a.verdict}`,

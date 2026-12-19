@@ -5,6 +5,36 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 71 docs/QA; Round 70 live QA, SW v53; score unchanged)
+
+Round 70 is live (service worker v53, per parent; tests
+1762/1762 per parent). Parent live QA of that deployed
+revision (2026-12-19) reported all PASS:
+
+- **PASS:** SW update toast (appeared after reload, accepted
+  via Reload now, did not return).
+- **PASS:** homepage clean, no overlay/error/stray banner.
+- **PASS:** footer links in material colour, not default
+  browser blue (About/Privacy/Terms/Accessibility/
+  Open-source/Changelog/Roadmap/Settings).
+- **PASS:** dock clear of footer, no footer content obscured.
+- **NOT VERIFIED:** short-viewport dock compactness at
+  ~845×403; Round 64 FAIL neither confirmed fixed nor
+  re-observed, stays pending.
+- **NOT VERIFIED:** playground file auto-load / hand-off per
+  studio live (all six studios).
+- **NOT VERIFIED:** A01 / V01 / A07 file operations and
+  downloads live.
+
+**Score stays 20/100.** No check moves and none is inflated:
+targeted spot-checks, not the viewport×theme matrix,
+keyboard walkthrough, synthetic journeys, console/network
+proof or contrast/timing measurements remaining criteria
+require. Compliance re-check Round 71: 79 Done / 8 Partial /
+0 Missing of 87, unchanged, same 8 partials. Next slice:
+playground auto-load per studio, short-viewport dock, and
+A01/V01/A07 file operations, then 320×568 and keyboard.
+
 ## Evidence added 2026-12-19 (Round 70 docs/QA; Round 69 live QA, SW v52; score unchanged)
 
 Round 69 is live (service worker v52, per parent; tests

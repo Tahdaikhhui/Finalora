@@ -198,6 +198,12 @@ export function mergePlanExports(entries,{title='',generatedAt=null,
       ...a,limitations},null,2)};
 }
 // ---- D05 page-organiser plan analysis + exports ----------------------------
+// Round 71 pass 66 (D05): caller verdict/reasons/flag,
+// truncation/missing/list copies and per-row plan-position
+// copies that disagree downgrade (previously Ready);
+// forged/bidi name/stamp drop whole (SECRET previously
+// exported); lists bounded with true shown/truncated counts.
+// Document text is never read or exported.
 // order: [{page,rotate,remove}] in planned output order (original page
 // numbers). The plan is the user's intent, so removals/rotations are
 // reported as facts, not warnings — except removing everything.
@@ -250,6 +256,7 @@ export function organizePlanAnalysis(order,caller={}){
       inconsistent=true;
     return {page,rotate,remove:o?.remove===true,planPosition:i+1,
       callerOutputPosition:o?.outputPosition,
+      callerPlanPosition:o?.planPosition,
       callerMoved:o?.moved};
   });
   const maxPage=Math.max(...rows.map(r=>r.page));
@@ -306,26 +313,81 @@ export function organizePlanAnalysis(order,caller={}){
     ||arrDis(caller?.outputPosition,outPositions)
     ||arrDis(caller?.outputPositions,outPositions)
     ||arrDis(caller?.removedPages,removed.map(r=>r.page))
+    ||arrDis(caller?.missingPages,missingPages)
+    ||(caller?.verdict!==undefined&&caller.verdict!==null
+      &&typeof caller.verdict!=='string')
+    ||(caller?.inconsistentFacts!==undefined
+      &&typeof caller.inconsistentFacts!=='boolean')
+    ||(caller?.callerMismatch!==undefined
+      &&typeof caller.callerMismatch!=='boolean')
+    ||['rowsTruncated','planRowsTruncated','outputOrderTruncated',
+      'removedPagesTruncated','rotationsTruncated'].some(k=>
+      caller?.[k]!==undefined&&caller[k]!==({
+        rowsTruncated:kept.length>1000,
+    rowsShown:Math.min(kept.length,1000),
+    rowsTruncatedCount:Math.max(0,kept.length-1000),
+        planRowsTruncated:rows.length>1000,
+    planRowsShown:Math.min(rows.length,1000),
+    planRowsTruncatedCount:Math.max(0,rows.length-1000),
+        outputOrderTruncated:outOrder.length>1000,
+        removedPagesTruncated:removed.length>1000,
+        rotationsTruncated:rotated.length>1000}[k]))
+    ||['rowsShown','planRowsShown','outputOrderShown',
+      'removedPagesShown','rotationsShown'].some(k=>
+      caller?.[k]!==undefined&&caller[k]!==({
+        rowsShown:Math.min(kept.length,1000),
+        planRowsShown:Math.min(rows.length,1000),
+        outputOrderShown:Math.min(outOrder.length,1000),
+        removedPagesShown:Math.min(removed.length,1000),
+        rotationsShown:Math.min(rotated.length,1000)}[k]))
+    ||['rowsTruncatedCount','planRowsTruncatedCount',
+      'outputOrderTruncatedCount','removedPagesTruncatedCount',
+      'rotationsTruncatedCount'].some(k=>
+      caller?.[k]!==undefined&&caller[k]!==({
+        rowsTruncatedCount:Math.max(0,kept.length-1000),
+        planRowsTruncatedCount:Math.max(0,rows.length-1000),
+        outputOrderTruncatedCount:Math.max(0,outOrder.length-1000),
+        removedPagesTruncatedCount:Math.max(0,removed.length-1000),
+        rotationsTruncatedCount:Math.max(0,rotated.length-1000)}[k]))
     ||rows.some(r=>{const k=keptByPage.get(r.page);
       return (r.callerOutputPosition!==undefined
         &&r.callerOutputPosition!==(k?k.outputPosition:null))
         ||(r.callerMoved!==undefined
-          &&r.callerMoved!==(k?k.moved:false));});
+          &&r.callerMoved!==(k?k.moved:false))
+        ||(r.callerPlanPosition!==undefined
+          &&r.callerPlanPosition!==r.planPosition);});
   if(callerMismatch){inconsistent=true;
     reasons.push('Caller plan copies (counts, percents, output order or output positions) disagree with the derived plan; the derived values above replace them.');}
-  const verdict=!kept.length?'Not ready — every page is removed'
+  let verdict=!kept.length?'Not ready — every page is removed'
       :inconsistent?'Warning — inconsistent page plan facts'
       :`Ready — plan exports ${kept.length} of ${rows.length} page(s)`;
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: plan is a complete permutation of ${rows.length} page(s) exporting ${kept.length} (${round(kept.length/rows.length*100,1)}%) in the order shown.`);
+  const copyMismatch=(caller?.verdict!==undefined
+      &&caller.verdict!==null&&caller.verdict!==verdict)
+    ||(caller?.reasons!==undefined&&caller.reasons!==null
+      &&(!Array.isArray(caller.reasons)
+        ||caller.reasons.length!==reasons.length
+        ||caller.reasons.some((r,i)=>r!==reasons[i])))
+    ||(caller?.inconsistentFacts!==undefined
+      &&caller.inconsistentFacts!==inconsistent)
+    ||(caller?.callerMismatch===true&&!callerMismatch)
+    ||(caller?.callerMismatch===false&&callerMismatch);
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagree with the derived page plan; the derived plan replaces them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent page plan facts';}
   return {totalPages:rows.length,keptCount:kept.length,
     keptPct:round(kept.length/rows.length*100,1),
     removedPct:round(removed.length/rows.length*100,1),
     maxPage,missingPages,missingCount,
     unchangedCount:unchanged,
-    callerMismatch,
+    callerMismatch:finalMismatch,
     rotatedRemovedCount:rotatedRemoved,
-    inconsistentFacts:inconsistent,
+    inconsistentFacts:finalInconsistent,
     removedCount:removed.length,rotatedCount:rotated.length,
     movedCount:moved,movedPct:kept.length
       ?round(moved/kept.length*100,1):0,
@@ -334,30 +396,43 @@ export function organizePlanAnalysis(order,caller={}){
     // above; a hostile 100k-page plan cannot mint a huge export.
     outputOrder:outOrder.slice(0,1000),
     outputOrderTruncated:outOrder.length>1000,
+    outputOrderShown:Math.min(outOrder.length,1000),
+    outputOrderTruncatedCount:Math.max(0,outOrder.length-1000),
     removedPages:removed.slice(0,1000).map(r=>r.page),
     removedPagesTruncated:removed.length>1000,
+    removedPagesShown:Math.min(removed.length,1000),
+    removedPagesTruncatedCount:Math.max(0,removed.length-1000),
     rotations:rotated.slice(0,1000).map(r=>({page:r.page,
       rotate:r.rotate,outputPosition:r.outputPosition})),
     rotationsTruncated:rotated.length>1000,
+    rotationsShown:Math.min(rotated.length,1000),
+    rotationsTruncatedCount:Math.max(0,rotated.length-1000),
     rows:kept.slice(0,1000).map(r=>({
       outputPosition:r.outputPosition,page:r.page,
       rotate:r.rotate,moved:r.moved})),
     rowsTruncated:kept.length>1000,
+    rowsShown:Math.min(kept.length,1000),
+    rowsTruncatedCount:Math.max(0,kept.length-1000),
     planRows:rows.slice(0,1000).map(r=>{
       const k=keptByPage.get(r.page);
       return {outputPosition:k?k.outputPosition:null,page:r.page,
         rotate:r.rotate,moved:k?k.moved:false,remove:r.remove};}),
     planRowsTruncated:rows.length>1000,
+    planRowsShown:Math.min(rows.length,1000),
+    planRowsTruncatedCount:Math.max(0,rows.length-1000),
     verdict,reasons};
 }
 
 export function organizePlanExports(order,{fileName='',
     generatedAt=null,...caller}={}){
   const a=organizePlanAnalysis(order,caller);
-  const oneLine=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .replace(/\s+/g,' ').trim()
-      .replace(/^-?\s*(passed|verdict)\s*:\s*/i,'').slice(0,255):'';
+  const forged66=v=>typeof v!=='string'
+    ||/[\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v);
+  const oneLine=v=>forged66(v)?''
+    :v.replace(/[\u0000-\u001f\u007f]+/g,' ')
+      .replace(/\s+/g,' ').trim().slice(0,255);
   return reportExports({title:'Finalora D05 — Page Organiser Plan',
     tool:'Finalora D05 PDF Page Organiser plan',
     fileName:oneLine(fileName),
@@ -375,13 +450,18 @@ export function organizePlanExports(order,{fileName='',
       max_page:a.maxPage,missing_count:a.missingCount,
       plan_rows_truncated:a.planRowsTruncated,
       output_order_truncated:a.outputOrderTruncated,
-      unchanged_count:a.unchangedCount})),
+      unchanged_count:a.unchangedCount,
+      rows_shown:a.planRowsShown,
+      rows_truncated:a.planRowsTruncatedCount,
+      removed_pages_truncated:a.removedPagesTruncated,
+      rotations_truncated:a.rotationsTruncated})),
       ['output_position','original_page','rotate_degrees','moved','removed',
        'total_pages','kept_count','kept_pct','removed_count',
        'rotated_count','moved_count','moved_pct','rotated_pct',
        'inconsistent_facts','verdict','max_page','missing_count',
        'unchanged_count','caller_mismatch','plan_rows_truncated',
-       'output_order_truncated']),
+       'output_order_truncated','rows_shown','rows_truncated',
+       'removed_pages_truncated','rotations_truncated']),
     lines:[`Pages: ${a.totalPages} planned · ${a.keptCount} kept · ${a.removedCount} removed · ${a.rotatedCount} rotated · ${a.movedCount} moved`,
       `Output order (original pages): ${a.outputOrder.slice(0,50).join(', ')||'—'}${a.keptCount>50?`, … (${a.keptCount-50} more)`:''}`,
       `Removed pages: ${a.removedPages.slice(0,50).join(', ')||'none'}${a.removedCount>50?`, … (${a.removedCount-50} more)`:''}`],

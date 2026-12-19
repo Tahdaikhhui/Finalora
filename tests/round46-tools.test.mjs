@@ -273,7 +273,7 @@ test('D05: capped lists, derived counts, no document text',()=>{
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.equal(ex.analysis.unchangedCount,0);
   assert.match(ex.csv,/verdict,max_page,missing_count,unchanged_count/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 71 pass 66: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
   const numeric=organizePlanExports([{page:1}],
     {fileName:42,generatedAt:9});

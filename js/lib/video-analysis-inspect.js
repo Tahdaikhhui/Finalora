@@ -424,6 +424,11 @@ export function specCheckExports(checks,meta={},
 // generatedAt/guidance passed silently. Completeness, reduced aspect
 // fraction and decimal size are derived here; inconsistent timestamps
 // downgrade a Passed verdict instead of being printed as facts.
+// Round 71 pass 66 (V12): caller verdict/reasons/flag and
+// completeness/aspect/size-per-minute/age/missing-facts copies
+// that disagree downgrade (previously Passed); forged/bidi
+// name/type/guidance/stamp drop whole (SECRET previously
+// exported raw).
 export function videoReportExports(input,{generatedAt=null,
     presetGuidance=''}={}){
   // Round 45 pass 44: non-number facts (boolean/string size, dims,
@@ -445,9 +450,19 @@ export function videoReportExports(input,{generatedAt=null,
     ||ctrl.test(String(inp.fileName??''))
     ||ctrl.test(String(inp.type??''))
     ||ctrl.test(String(presetGuidance??''));
-  const base=videoMetadataAnalysis(input),
-    g=strip(presetGuidance).slice(0,200),
-    gen=strip(generatedAt)||null;
+  const forged66=v=>typeof v!=='string'
+    ||/[\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v);
+  const forgedName=forged66(inp.fileName)&&inp.fileName!==undefined
+    &&inp.fileName!=='';
+  const forgedType=forged66(inp.type)&&inp.type!==undefined
+    &&inp.type!=='';
+  const base0=videoMetadataAnalysis(input);
+  const base=forgedType?{...base0,type:null,container:null}:base0;
+  const g=forged66(presetGuidance)?''
+    :strip(presetGuidance).slice(0,200);
+  const gen=forged66(generatedAt)?null:strip(generatedAt)||null;
   const gcd=(x,y)=>y?gcd(y,x%y):x;
   const aspectFraction=base.width&&base.height
     ?`${base.width/gcd(base.width,base.height)}:`+
@@ -487,6 +502,9 @@ export function videoReportExports(input,{generatedAt=null,
   if(absurdFrame||absurdDuration||absurdSize)
     reasons.push('A frame, duration or size fact is beyond any plausible browser-decoded video (over 16K/256 MP, 7 days or 8 GiB), so the report is downgraded instead of presenting it as measured.');
   const inconsistent=nonNumber||tinyFile||base.inconsistentFacts
+    ||forgedName||forgedType
+    ||(presetGuidance&&forged66(presetGuidance))
+    ||(generatedAt&&forged66(generatedAt))
     ||modifiedOutOfRange||!!modifiedAfterGenerated||
     generatedAtInvalid||absurdFrame||absurdDuration||absurdSize;
   if(nonNumber||tinyFile)
@@ -524,6 +542,54 @@ export function videoReportExports(input,{generatedAt=null,
     guidancePresent:!!g,tinyFile,
     lastModifiedIso:modifiedIso,modifiedOutOfRange,
     modifiedAfterGenerated,generatedAtInvalid};
+  if(forgedName)a.fileName='';
+  // Caller derived copies (in the input object) are cross-checked
+  // against the derived report, never trusted.
+  const dis66=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const arrDis66=(v,d)=>v!==undefined&&v!==null
+    &&(!Array.isArray(v)||v.length!==d.length
+      ||v.some((x,i)=>x!==d[i]));
+  const copyMismatch=dis66(inp.factsPresent,a.factsPresent,0)
+    ||dis66(inp.factsTotal,a.factsTotal,0)
+    ||dis66(inp.completenessPct,a.completenessPct,0.11)
+    ||dis66(inp.sizePerMinuteMiB,a.sizePerMinuteMiB,0.0011)
+    ||dis66(inp.modifiedAgeDays,a.modifiedAgeDays,0.11)
+    ||dis66(inp.sizeMB,a.sizeMB,0.0011)
+    ||arrDis66(inp.missingFacts,a.missingFacts)
+    ||(inp.aspectFraction!==undefined&&inp.aspectFraction!==null
+      &&inp.aspectFraction!==a.aspectFraction)
+    ||(inp.tinyFile!==undefined&&inp.tinyFile!==a.tinyFile)
+    ||(inp.simpleAspect!==undefined
+      &&inp.simpleAspect!==a.simpleAspect)
+    ||(inp.guidancePresent!==undefined
+      &&inp.guidancePresent!==a.guidancePresent)
+    ||(inp.absurdFrame!==undefined&&inp.absurdFrame!==a.absurdFrame)
+    ||(inp.absurdDuration!==undefined
+      &&inp.absurdDuration!==a.absurdDuration)
+    ||(inp.absurdSize!==undefined&&inp.absurdSize!==a.absurdSize)
+    ||(inp.modifiedOutOfRange!==undefined
+      &&inp.modifiedOutOfRange!==a.modifiedOutOfRange)
+    ||(inp.generatedAtInvalid!==undefined
+      &&inp.generatedAtInvalid!==a.generatedAtInvalid)
+    ||(inp.lastModifiedIso!==undefined&&inp.lastModifiedIso!==null
+      &&inp.lastModifiedIso!==a.lastModifiedIso)
+    ||(inp.verdict!==undefined&&inp.verdict!==a.verdict)
+    ||(inp.reasons!==undefined&&(!Array.isArray(inp.reasons)
+      ||inp.reasons.length!==a.reasons.length
+      ||inp.reasons.some((r,i)=>r!==a.reasons[i])))
+    ||(inp.inconsistentFacts!==undefined
+      &&inp.inconsistentFacts!==a.inconsistentFacts)
+    ||(inp.callerMismatch!==undefined
+      &&inp.callerMismatch!==base.callerMismatch);
+  a.callerMismatch=!!base.callerMismatch||copyMismatch;
+  if(copyMismatch){a.inconsistentFacts=true;
+    for(let i=a.reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(a.reasons[i]))a.reasons.splice(i,1);
+    a.reasons.push('Caller report copies (verdict, completeness, aspect fraction, size-per-minute, age or missing facts) disagree with the derived report; derived facts replace them.');
+    if(a.verdict.startsWith('Passed'))
+      a.verdict='Warning — inconsistent report facts';}
   const rows=[['file',a.fileName],['type',a.type],['size_bytes',a.sizeBytes],
     ['width',a.width],['height',a.height],['megapixels',a.megapixels],
     ['aspect_decimal',a.aspectDecimal],['orientation',a.orientation],
@@ -548,7 +614,12 @@ export function videoReportExports(input,{generatedAt=null,
     ['size_per_minute_mib',a.sizePerMinuteMiB],
     ['modified_age_days',a.modifiedAgeDays],
     ['guidance_present',a.guidancePresent],['tiny_file',a.tinyFile],
-    ['preset_guidance',g||null],['verdict',a.verdict]];
+    ['preset_guidance',g||null],['caller_mismatch',a.callerMismatch],
+    ['absurd_frame',a.absurdFrame],['absurd_duration',a.absurdDuration],
+    ['absurd_size',a.absurdSize],
+    ['modified_out_of_range',a.modifiedOutOfRange],
+    ['generated_at_invalid',a.generatedAtInvalid],
+    ['verdict',a.verdict]];
   return reportExports({title:'Finalora V12 — Video Technical Report',
     tool:'Finalora V12 Video Technical Report',fileName:a.fileName,
     generatedAt:gen,analysis:a,csv:metricCsv(rows),

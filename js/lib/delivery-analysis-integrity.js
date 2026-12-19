@@ -122,6 +122,12 @@ export function duplicateExports(result,{filesChecked=null,
 }
 
 // ---- Round 20 pass 19: E04 hash report verdict + exports -----------------
+// Round 71 pass 66 (E04): caller verdict/reasons/flag and
+// average/GiB/redundant/count/truncation copies, per-row
+// share/traversal copies and reserved names downgrade
+// (previously Ready); forged/bidi row names drop whole to
+// (unnamed) and forged/bidi stamps drop whole (SECRET
+// previously exported raw); lists bounded, true counts.
 // Thinnest remaining delivery handler (SHA256SUMS/JSON only, no verdict
 // and no CSV/Markdown/txt report). Rows/duplicates are measured by the
 // caller (hashExports); identical hashes mean identical bytes.
@@ -147,7 +153,23 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
     totalBytes:callerTotal=null,fileCount:callerCount=null,
     uniqueHashes:callerUnique=null,wastedBytes:callerWasted=null,
     duplicateGroups:callerDupGroups=null,
-    hashCoveragePct:callerCoverage=null}={}){
+    hashCoveragePct:callerCoverage=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    averageBytes:callerAverage=null,totalGiB:callerGiB=null,
+    totalMiB:callerMiB=null,redundantCopies:callerRedundant=null,
+    duplicateFiles:callerDupFiles=null,
+    duplicateNameCount:callerDupNameCount=null,
+    zeroByteCount:callerZeroCount=null,
+    missingHashCount:callerMissingCount=null,
+    invalidHashCount:callerInvalidCount=null,
+    pathTraversalCount:callerTraversalCount=null,
+    reservedNameCount:callerReservedCount=null,
+    filesTruncated:callerFilesTruncated=null,
+    duplicatesTruncated:callerDupsTruncated=null,
+    filesShown:callerFilesShown=null,
+    filesTruncatedCount:callerFilesTruncatedCount=null,
+    largestFile:callerLargest=null}={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('rows must be a non-empty list.');
   if(rows.length>100000)
@@ -180,13 +202,24 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
         ||/^[\\/]/.test(r.name)||/^[a-zA-Z]:[\\/]/.test(r.name)
         ||r.name.includes('\\'));
     if(pathTraversal)inconsistent=true;
-    const name=(pathTraversal
+    const forgedName=typeof r?.name==='string'
+      &&(/[\u202a-\u202e\u2066-\u2069]/.test(r.name)
+        ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+          .test(r.name));
+    if(forgedName)inconsistent=true;
+    const reservedName=typeof r?.name==='string'
+      &&/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+        .test(rawName);
+    if(reservedName)inconsistent=true;
+    const name=forgedName?'(unnamed)':(pathTraversal
       ?rawName.split(/[\\/]/).filter(x=>x&&x!=='.'&&x!=='..')
         .pop()||'file':rawName);
     if(sha256&&!/^[0-9a-f]{64}$/.test(sha256))inconsistent=true;
     if((size===0&&sha256&&sha256!==EMPTY)
       ||(size>0&&sha256===EMPTY))inconsistent=true;
-    return {name,size:Math.floor(size),sha256,pathTraversal};
+    return {name,size:Math.floor(size),sha256,pathTraversal,
+      reservedName,forgedName,callerSharePct:r?.sharePct,
+      callerPathTraversal:r?.pathTraversal};
   });
   const invalidHashes=clean.filter(r=>r.sha256
     &&!/^[0-9a-f]{64}$/.test(r.sha256)).map(r=>r.name);
@@ -219,6 +252,14 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
   const largest=clean.reduce((m,r)=>r.size>m.size?r:m,clean[0]);
   const wastedBytes=dups.reduce((n,d)=>n+d.wastedBytes,0);
   const pathTraversalCount=clean.filter(r=>r.pathTraversal).length;
+  const reservedNameCount=clean.filter(r=>r.reservedName).length;
+  const rowMismatch=clean.some(r=>
+    (r.callerPathTraversal!==undefined
+      &&r.callerPathTraversal!==r.pathTraversal)
+    ||(r.callerSharePct!==undefined&&r.callerSharePct!==null
+      &&(typeof r.callerSharePct!=='number'
+        ||Math.abs(r.callerSharePct-(totalBytes
+          ?round(r.size/totalBytes*100,1):0))>0.11)));
   const coverage=round(clean.filter(
     r=>/^[0-9a-f]{64}$/.test(r.sha256)).length/clean.length*100,1);
   const dis=(v,d,tol=0)=>v!==null&&v!==undefined
@@ -228,7 +269,32 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
     ||dis(callerCount,clean.length)||dis(callerUnique,byHash.size)
     ||dis(callerWasted,wastedBytes)
     ||dis(callerDupGroups,dups.length)
-    ||dis(callerCoverage,coverage,0.11);
+    ||dis(callerCoverage,coverage,0.11)
+    ||dis(callerAverage,round(totalBytes/clean.length,1))
+    ||dis(callerGiB,round(totalBytes/1024**3,4),0.00011)
+    ||dis(callerMiB,round(totalBytes/1048576,3),0.0011)
+    ||dis(callerRedundant,
+      dups.reduce((n,d)=>n+d.names.length-1,0))
+    ||dis(callerDupFiles,dupFiles)
+    ||dis(callerDupNameCount,dupNames.length)
+    ||dis(callerZeroCount,zeroByte.length)
+    ||dis(callerMissingCount,missingHashes.length)
+    ||dis(callerInvalidCount,invalidHashes.length)
+    ||dis(callerTraversalCount,pathTraversalCount)
+    ||dis(callerReservedCount,reservedNameCount)
+    ||dis(callerFilesShown,Math.min(clean.length,1000))
+    ||dis(callerFilesTruncatedCount,Math.max(0,clean.length-1000))
+    ||(callerFilesTruncated!==null
+      &&callerFilesTruncated!==(clean.length>1000))
+    ||(callerDupsTruncated!==null
+      &&callerDupsTruncated!==(dups.length>100))
+    ||(callerLargest!==null&&(!callerLargest
+      ||callerLargest.name!==largest.name
+      ||callerLargest.size!==largest.size))
+    ||(callerInc!==null&&typeof callerInc!=='boolean')
+    ||(callerMismatchCopy!==null
+      &&typeof callerMismatchCopy!=='boolean')
+    ||rowMismatch;
   if(callerMismatch)inconsistent=true;
   const capList=list=>list.slice(0,20).join(', ')
     +(list.length>20?`, … (${list.length-20} more)`:'');
@@ -239,10 +305,11 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
   if(zeroByte.length)reasons.push(`Zero-byte file(s): ${capList(zeroByte)} — they share the empty-file hash.`);
   if(missingHashes.length)reasons.push(`Missing hash for: ${capList(missingHashes)} — those files cannot be verified from this report.`);
   if(invalidHashes.length)reasons.push(`Hash is not 64 hex characters for: ${capList(invalidHashes)} — not a SHA-256 digest, so those files cannot be verified.`);
+  if(reservedNameCount)reasons.push(`${reservedNameCount} file name(s) are Windows-reserved names (CON/PRN/AUX/NUL/COM/LPT), which verification tools on Windows cannot open as-is.`);
   if(pathTraversalCount)reasons.push(`${pathTraversalCount} file name(s) carried a path-traversal prefix; only the basename is exported.`);
   if(callerMismatch)reasons.push('Caller totals (bytes, file count, unique hashes, wasted bytes, groups or coverage) disagree with the rows; derived row facts win.');
   if(inconsistent)reasons.push('Caller duplicate list, sort, sizes or hashes disagreed with the rows (or a hash was missing/impossible); derived row facts win.');
-  const verdict=dupNames.length
+  let verdict=dupNames.length
       ?'Warning — duplicate filenames make the sums ambiguous'
       :inconsistent?'Warning — inconsistent hash report facts'
       :dups.length?'Warning — identical content present'
@@ -250,6 +317,21 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
       :'Ready — hashes recorded';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${clean.length} file(s) with ${byHash.size} distinct hash(es), no duplicate names or content, and totals reconciling at ${totalBytes} bytes.`);
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy===true&&!callerMismatch)
+    ||(callerMismatchCopy===false&&callerMismatch);
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagree with the derived hash rows; derived rows replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent hash report facts';}
   return {sort:sortOk?sort:'original',fileCount:clean.length,totalBytes,
     averageBytes:round(totalBytes/clean.length,1),
     largestFile:{name:largest.name,size:largest.size,
@@ -258,12 +340,17 @@ export function hashReportAnalysis(rows,{sort='original',duplicates=[],
     missingHashes:missingHashes.slice(0,100),
     invalidHashes:invalidHashes.slice(0,100),
     invalidHashCount:invalidHashes.length,
-    hashCoveragePct:coverage,callerMismatch,pathTraversalCount,
+    hashCoveragePct:coverage,callerMismatch:finalMismatch,
+    pathTraversalCount,reservedNameCount,
     totalGiB:round(totalBytes/1024**3,4),
     totalMiB:round(totalBytes/1048576,3),
     redundantCopies:dups.reduce((n,d)=>n+d.names.length-1,0),
-    wastedBytes,inconsistentFacts:inconsistent,
-    files:clean.slice(0,1000),filesTruncated:clean.length>1000,
+    wastedBytes,inconsistentFacts:finalInconsistent,
+    files:clean.slice(0,1000).map(r=>({name:r.name,size:r.size,
+      sha256:r.sha256,pathTraversal:r.pathTraversal})),
+    filesTruncated:clean.length>1000,
+    filesShown:Math.min(clean.length,1000),
+    filesTruncatedCount:Math.max(0,clean.length-1000),
     duplicates:dups.slice(0,100).map(d=>({...d,
       names:d.names.slice(0,100),namesTruncated:d.names.length>100})),
     duplicatesTruncated:dups.length>100,
@@ -283,9 +370,11 @@ export function hashReportExports(rows,opts={}){
   return reportExports({title:'Finalora E04 — SHA-256 Hash Report',
     tool:'Finalora E04 SHA-256',
     generatedAt:typeof generatedAt==='string'
-      ?generatedAt.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-        .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-        .slice(0,80)||null
+      &&!/[\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+      &&!/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+        .test(generatedAt)
+      ?generatedAt.replace(/[\u0000-\u001f\u007f]+/g,' ')
+        .trim().slice(0,80)||null
       :null,analysis:a,
     csv:toCsv(a.files.map(r=>({name:r.name,size_bytes:r.size,
       sha256:r.sha256,share_pct:a.totalBytes
@@ -302,6 +391,10 @@ export function hashReportExports(rows,opts={}){
       missing_hash_count:a.missingHashCount,
       caller_mismatch:a.callerMismatch,
       path_traversal_count:a.pathTraversalCount,
+      reserved_name_count:a.reservedNameCount,
+      files_shown:a.filesShown,
+      rows_shown:a.filesShown,
+      rows_truncated:a.filesTruncatedCount,
       files_truncated:a.filesTruncated,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['name','size_bytes','sha256','share_pct','file_count','total_bytes',
@@ -309,7 +402,9 @@ export function hashReportExports(rows,opts={}){
        'total_gib','total_mib','hash_coverage_pct','invalid_hash_count',
        'redundant_copies','duplicate_name_count','zero_byte_count',
        'missing_hash_count','inconsistent_facts','verdict',
-       'caller_mismatch','path_traversal_count','files_truncated']),
+       'caller_mismatch','path_traversal_count','files_truncated',
+       'reserved_name_count','files_shown','rows_shown',
+       'rows_truncated']),
     lines:[`Files: ${a.fileCount} · Total: ${a.totalBytes} bytes · Order: ${a.sort} · Distinct hashes: ${a.uniqueHashes}`,
       `Largest: ${a.largestFile.name} (${a.largestFile.size} bytes, ${a.largestFile.sharePct??'—'}%) · Duplicate groups: ${a.duplicateGroups} · Redundant copies: ${a.redundantCopies} (${a.wastedBytes} bytes)`],
     mdLines:['','| File | Size | SHA-256 |','|---|---|---|',

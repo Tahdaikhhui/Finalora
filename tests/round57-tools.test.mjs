@@ -273,7 +273,7 @@ test('C10: caller/duplicate-flood lies downgrade, no text',()=>{
   assert.ok(!ex.json.includes('SECRET'));
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).fileName,'a .srt');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 71 pass 66: forged name dropped whole
 });
 
 test('C10: clean Ready + Passed:, derived copies',()=>{
@@ -329,7 +329,7 @@ test('D05: clean Ready + Passed:, bounded, no doc text',()=>{
   assert.ok(!ex.json.includes('SECRET'));
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/plan_rows_truncated/);
-  assert.equal(JSON.parse(ex.json).fileName,'a .pdf');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 71 pass 66
   assert.equal(JSON.parse(organizePlanExports([{page:1}],
     {generatedAt:9}).json).generatedAt,null);
 });
@@ -373,7 +373,7 @@ test('E04: clean Ready + Passed:, derived copies, stamp',()=>{
     {generatedAt:`Verdict: forged${BIDI}`});
   assert.ok(!ex.markdown.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 71 pass 66
   assert.equal(JSON.parse(hashReportExports(rows,
     {generatedAt:9}).json).generatedAt,null);
 });

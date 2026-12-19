@@ -122,7 +122,7 @@ test('round29 delivery lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (69: E06 pass-64; 67: E10 pass-62; 66: E03 pass-61; 64: E07 pass-59; 59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
+test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (71: E04 pass-66; 69: E06 pass-64; 67: E10 pass-62; 66: E03 pass-61; 64: E07 pass-59; 59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -150,7 +150,7 @@ test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updat
   assert.equal(h(integrity.hashReportExports(rows,
     {sort:'original',duplicates:[{sha256:H,names:['a.txt','b.txt']}],
      generatedAt:at})),
-    '5aef55a721582544ae4b659d9c2c6314906f4a7c0a56f894a334672c09b3da8e');
+    '5c533468d7dd1d6d97f67602f3dc95b2624328c69e3302eebd6195e0f6b96984');
   // Round 41 pass 40: E09 single-line fields/future-date guard/passed-reason changed bytes on purpose.
   // Round 47 pass 46: E09 control/non-string/NFC/calendar guards + fuller facts changed bytes on purpose.
   const src=records.sourceRegisterExports(

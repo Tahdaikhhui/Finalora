@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.x — Live through Round 69 (SW v52); Round 70 local, pending push
+## 1.1.x — Live through Round 70 (SW v53); Round 71 local, pending push
+
+### Round 71 (in-content link material + design/tool pass 66 + QA evidence; local, pending push)
+- **QA evidence:** Round 70 live QA (SW v53, 2026-12-19) recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A: SW update toast PASS, homepage PASS, footer links in material colour (not default blue) PASS, dock clear of footer PASS. Short-viewport (~845×403) dock, playground file auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED** live. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows), unchanged; same 8 partials. In-app Changelog copy re-synced (live through Round 70 / Round 71 pending) — no new catalogue keys.
+- **Design pass 66:** in-content link material — long-form prose links, breadcrumb links and the hint link join the existing `--accent-text` colour list (previously UA blue/purple); existing tokens only, no new rule/colour/class/motion. CSS 12,903→**12,927 gzip-9, margin 273** vs unchanged 13,200 guard. Contrast worst 7.89:1. No screenshot — visual verification not claimed.
+- **Tool deepening pass 66 (A12/V12/I07/C10/D05/E04, measured thinnest eligible, one per studio):** derived-not-trusted, hostile downgrade, forged/bidi names/stamps/labels dropped whole (SECRET never exported), bounded export lists with true counts, fuller exports, caption/document text never exported. No new i18n keys; three lazy export-hash pins + behaviour pins updated.
+- Integration: `SW_VERSION` v53→v54. Tests **1774/1774**. Catalogue total unchanged **3,668**. Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 71 (parent pushes live, then QA in-content links + playground auto-load).
 
 ### Round 70 (chrome link material + design/tool pass 65 + QA evidence; local, pending push)
 - **QA evidence:** Round 69 live QA (SW v52, 2026-12-19) recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A: SW update toast PASS, homepage PASS, A01 pre-file hint + metadata panel PASS (pre-file copy/discoverability only), dock clear of footer PASS. Short-viewport (~845×403) dock, playground file auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED** live. Ledger stays **20/100** honest, no inflation. Phase A next slice: playground auto-load per studio, then short-viewport dock, then A01/V01/A07 file operations.

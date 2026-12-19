@@ -212,7 +212,7 @@ test('E04: hash format, absurd sizes, empty-hash and NFC checks',()=>{
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.equal(ex.analysis.totalGiB,1);
   assert.match(ex.csv,/hash_coverage_pct,invalid_hash_count/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 71 pass 66: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

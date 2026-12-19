@@ -2,6 +2,20 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 71 docs/QA; Round 70 live QA, SW v53)
+
+Round 70 is live (SW v53, per parent; tests 1762/1762).
+Parent live QA all PASS, recorded as reported: SW toast,
+homepage clean, footer links material colour not default
+blue, dock clear of footer. Ledger stays 20/100; compliance
+re-counted Round 71 at 79/8/0, unchanged.
+NOT VERIFIED: short-viewport ~845×403 dock, playground
+auto-load/hand-off per studio, A01/V01/A07 file operations/
+downloads, console errors, viewport×theme matrix, keyboard
+journeys, screen-reader behaviour, offline lifecycle beyond
+toast, reduced-motion/forced-colours. Next slice: playground
+auto-load, short-viewport dock, A01/V01/A07 operations.
+
 ## Evidence recorded 2026-12-19 (Round 70 docs/QA; Round 69 live QA, SW v52)
 
 Round 69 is live (service worker v52, per parent; tests

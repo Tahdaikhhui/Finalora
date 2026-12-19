@@ -204,7 +204,7 @@ test('A12: absurd/fractional facts downgrade, Passed: reason',()=>{
   assert.equal(ex.verdict.rmsChannelCount,2);
   assert.equal(ex.verdict.durationMinutes,1);
   assert.match(ex.csv,/inconsistentFacts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 71 pass 66: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

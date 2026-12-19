@@ -29,12 +29,12 @@ with evidence that feeds the 20-check quality ledger
   a tool that guesses, hangs, or fails silently fails it.
 - Numbers inherited from build rounds move every round — do not
   score against a stale baseline. Latest recorded live state
-  (2026-12-19): SW v52 live (Round 69, per parent), tests
-  1749/1749 per parent, compliance 79/8/0 (re-counted
-  programmatically Round 70), ledger 20/100; the last CI
+  (2026-12-19): SW v53 live (Round 70, per parent), tests
+  1762/1762 per parent, compliance 79/8/0 (re-counted
+  programmatically Round 71), ledger 20/100; the last CI
   figure recorded here is run #3 GREEN 1624/1624 at the
-  Round 64 push (`c0b87de`, SW v47) — the 1749/1749 figure
-  is the parent-reported Round 69 test count, not a CI run
+  Round 64 push (`c0b87de`, SW v47) — the 1762/1762 figure
+  is the parent-reported Round 70 test count, not a CI run
   recorded here. QA records the frozen values (deployed
   SHA, SW version, test/CI counts) in Session 0 for the
   revision actually under test. Never score evidence against
@@ -91,6 +91,19 @@ the first item of the next slice.
    (SW v48) PASS — A01/V01 metadata-removal panels + honest
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
+
+## Status update 2026-12-19 (Round 71; Round 70 live QA, SW v53)
+
+Round 70 is live (SW v53, per parent; tests 1762/1762).
+Parent live QA all PASS: SW toast accepted and gone,
+homepage clean, footer links material colour not default
+blue, dock clear of footer. NOT VERIFIED / still pending:
+short-viewport ~845×403 dock, playground auto-load/hand-off
+per studio, A01/V01/A07 file operations/downloads.
+Compliance re-check Round 71: 79/8/0, unchanged. Ledger
+stays 20/100. Next slice: playground auto-load per studio,
+then short-viewport dock, then A01/V01/A07 operations,
+then 320×568 dark/light and keyboard journeys.
 
 ## Status update 2026-12-19 (Round 70; Round 69 live QA, SW v52)
 
