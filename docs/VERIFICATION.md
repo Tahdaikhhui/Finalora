@@ -1,83 +1,145 @@
 # Tool verification matrix (75 tools)
 
-Status key: Implemented = real local processing code paths with validation/errors/downloads. Browser-operation evidence is **UNVERIFIED** until live/manual testing with synthetic files; pure-logic coverage is in `tests/`.
+Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
+
+## Evidence recorded 2026-12-18
+
+### Deployment (asset level)
+- Repository public, GitHub Pages serving `main`/root, commit `c6c6f7de`.
+- `https://tahdaikhhui.github.io/Finalora/` homepage HTTP 200, and all studio/tool assets checked returned HTTP 200 (CSS, `app.js`, registry, six tool modules, `passport.js`, logo, manifest, robots, sitemap, 404).
+- This proves the files are served. It does not prove rendered layout, interaction, or file processing.
+
+### Live browser (functional, v1.0.0)
+Observed working on the live site:
+- Homepage renders; both primary calls to action work.
+- Creative Command Dock navigation reaches all six studios with tool counts 12 / 15 / 12 / 12 / 12 / 12 = 75.
+- All Tools page: search, filters and tool cards work.
+- Publishing Passport page loads.
+- Theme toggle works in both directions.
+- Ctrl+K command center opens, filters, and closes with Escape.
+- V11 Video Size Estimator live recalculation is correct.
+
+Defects found live (being fixed in Round 2, **pending re-inspection** — not yet verified fixed):
+- Fixed dock overlaps content/footer.
+- Large blank area (~1/3 viewport) on tool and Passport pages.
+- Passport page had no visible page heading (Round-2 rendering adds H1 + introduction; unverified until re-inspected).
+- Tool-load flash.
+- Hero missing Document/Delivery studios; CAPTIONS label overlap.
+- Workflow date wrapping; theme glyph clipped.
+
+Console errors were **not observable** in that browser view, so no claim is made that the console is clean. Network/local-only behaviour, downloads, synthetic-file processing per studio, keyboard walkthrough, mobile layouts and reduced motion were not covered by this pass and remain UNVERIFIED.
+
+### Automated (Node, Round 2)
+- `node --test 'tests/*.test.mjs'` — pure logic, expanded edge cases, Publishing Passport integrity/import/export, and registry/handler integrity (75 unique IDs, every ID has exactly one handler, by import and static scan). Exact pass count is reported with each run; see `TESTING.md` for suite contents and limits.
+- `node --check` on `js/passport.js` and the full JS tree.
+
+### Round 10 (automated evidence, unreleased)
+- 283/283 Node tests; `node --check` clean on all JS; local serve + curl 200 (shell, CSS, app, v10-plan, video tool, og.png/og.svg, manifest, 404); placeholder grep clean.
+- V10 Phase B preparation: fallback-ladder decision logic + lazy-load copy unit-tested across capability matrices; no engine vendored, no WebCodecs export exists or is claimed; panel rendering UNVERIFIED in browser.
+- Accessibility: static template audit (headings, landmarks, skip link, dialog/focus paths, label association across all 75 tools — zero unlabelled controls) with fixes and regression tests. Screen-reader/AT behaviour UNVERIFIED.
+- Design pass 9 contrast numeric only (worst touched 4.57:1); rendered result UNVERIFIED.
+
+### Round 7 (automated evidence, unreleased)
+- 180/180 Node tests; `node --check` clean on all JS; local serve + curl 200 (shell, CSS, app, registry, i18n, passport, tool module, perf doc, 404/robots/sitemap/manifest); placeholder grep clean.
+- Hostile audit pass 2: defects reproduced then fixed with regression tests across ui/app/store/pages, passport and all tool modules (see CHANGELOG Round 7). Browser behaviour of fixes UNVERIFIED.
+- Performance: Passport lazy-loaded; homepage JS graph measured −49% raw / −47% gzip; per-route budgets in `PERFORMANCE-BUDGET.md`, test-enforced. No throttled-load or field measurement.
+- i18n: 249 registry strings catalogue-resolved (455 keys), 75 IDs unchanged, en-only complete. Design pass 6 contrast 152 pairs, 0 failures, worst text 5.06:1; rendered result UNVERIFIED.
+
+### Round 6 (automated evidence, unreleased)
+- 135/135 Node tests; `node --check` clean on all JS; local serve + curl 200 on shell/new modules; grep clean (no TODO/FIXME/lorem/coming-soon).
+- Passport PDF: structure/xref/multi-page/status-colour/escaping tests + external pdfinfo/pdftotext/pdftoppm fixture validation. WinAnsi body charset limit documented; not browser-verified.
+- i18n: 205-key catalogue completeness scan (zero missing/unused), only English complete; RTL CSS logical layout added, rendered RTL UNVERIFIED.
+- Critical `el()` attribute bug found (dangling else dropped type/value/checked/disabled/aria/accept/href app-wide), fixed with regression test. All prior live-browser functional evidence predates this fix; control rendering must be re-inspected.
+- Custom presets, D01/D02/D05/D10/D11, A01/A02/A10/V04/V12 deepening: unit/DOM-stub evidence only, browser file operations UNVERIFIED.
+
+### Publishing Passport (Round 2, automated evidence)
+Unit-tested: corrupt/hostile project normalisation; check-state invalidation on mutation; all-assets evaluation; missing facts never pass; manifest/report checks require a real export; imported check states discarded and imported records cannot pass until re-inspected; import caps and ID-collision handling; manifest v2 completeness; CSV formula-injection guard; printable-report HTML escaping. Browser behaviour of the rewritten Passport (IndexedDB persistence, inspection of real files, downloads) is UNVERIFIED until the Phase-A browser matrix runs.
 
 | ID | Tool | Status | Formats | Limit | Test evidence | Limitations |
 |---|---|---|---|---|---|---|
-| V01 | Video Metadata Inspector | Implemented | MP4, WebM, MOV (browser-dependent) | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V02 | Video Resolution Analyzer | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V03 | Aspect Ratio Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V04 | Publishing Specification Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V05 | Video Frame Extractor | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V06 | Video Thumbnail Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V07 | Video Contact Sheet Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V08 | Video Safe Zone Visualizer | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V09 | Video Bitrate Estimator | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V10 | Video Segment Exporter | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V11 | Video Size Estimator | Implemented | No file needed (optional video) | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V12 | Video Technical Report | Implemented | MP4, WebM, MOV | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| I01 | Image Compressor | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF* | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I02 | Image Format Converter | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF* | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I03 | Image Resizer | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF* | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I04 | Precision Image Cropper | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF* | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I05 | Batch Image Processor | Implemented | PNG, JPEG, WebP, GIF, BMP | 25 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I06 | Thumbnail Preview Simulator | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I07 | Thumbnail Technical Analyzer | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I08 | Image Metadata Inspector | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I09 | Image Metadata Remover | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I10 | Image Color Palette Extractor | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I11 | Image Comparison Studio | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I12 | Image Rotation and Flip | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I13 | Watermark Studio | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I14 | Image Contact Sheet | Implemented | PNG, JPEG, WebP | 25 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| I15 | Image File Size Estimator | Implemented | PNG, JPEG, WebP | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| A01 | Audio Metadata Inspector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A02 | Audio Waveform Visualizer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A03 | Audio Peak Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A04 | Audio Clipping Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A05 | Silence Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A06 | Audio Channel Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A07 | Audio Normalization | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A08 | Audio Trimmer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A09 | Audio Fade Studio | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A10 | Audio Format Converter | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A11 | Loudness Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| A12 | Audio Quality Report | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Codec tags not exposed; LUFS is estimate |
-| C01 | SRT Validator | Implemented | .srt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C02 | WebVTT Validator | Implemented | .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C03 | Subtitle Format Converter | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C04 | Subtitle Time Shifter | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C05 | Subtitle Reading-Speed Analyzer | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C06 | Subtitle Line-Length Checker | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C07 | Subtitle Overlap Detector | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C08 | Subtitle Text Extractor | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C09 | Subtitle Editor | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C10 | Subtitle Repair Assistant | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C11 | Subtitle Merger | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| C12 | Subtitle Quality Report | Implemented | .srt, .vtt | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Structure/timing only; meaning never rewritten |
-| D01 | PDF Metadata Inspector | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D02 | PDF Merge | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D03 | PDF Split | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D04 | PDF Page Extractor | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D05 | PDF Page Organizer | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D06 | Image to PDF | Implemented | PNG, JPEG | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D07 | PDF Page Preview | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D08 | PDF Page to Image | Implemented | .pdf | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D09 | Text Statistics Analyzer | Implemented | .txt, .md or paste | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D10 | Document Publishing Checklist | Implemented | Any files | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D11 | Document Inventory | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| D12 | Document Technical Report | Implemented | .pdf, .txt | 100 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Needs cdnjs library code; encrypted/signed PDF unsupported |
-| E01 | Batch File Renamer | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E02 | SEO-Friendly Filename Generator | Implemented | Any files or text | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E03 | Duplicate File Detector | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E04 | SHA-256 File Hash Generator | Implemented | Any files | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E05 | File Integrity Verifier | Implemented | Any file | 500 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E06 | File Inventory Generator | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E07 | Project Manifest Generator | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E08 | ZIP Package Creator | Implemented | Any files | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E09 | Copyright Source Register | Implemented | Form + optional files | 50 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E10 | Version Comparison | Implemented | .json manifests | 10 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E11 | Professional Delivery Checklist | Implemented | Form | 5 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
-| E12 | Client Delivery Report | Implemented | Any files + form | 200 MB | Registry + pure-logic tests where applicable; browser op UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| V01 | Video Metadata Inspector | Implemented | MP4, WebM, MOV (browser-dependent) | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V02 | Video Resolution Analyzer | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V03 | Aspect Ratio Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V04 | Publishing Specification Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V05 | Video Frame Extractor | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V06 | Video Thumbnail Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V07 | Video Contact Sheet Generator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V08 | Video Safe Zone Visualizer | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V09 | Video Bitrate Estimator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V10 | Video Segment Exporter | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V11 | Video Size Estimator | Implemented | No file needed (optional video) | 500 MB | Registry + handler tests; pure-logic tests; live-browser recalculation verified 2026-12-18 (no file operation involved) | Codec/fps not exposed; decode depends on browser |
+| V12 | Video Technical Report | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| I01 | Image Compressor | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I02 | Image Format Converter | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I03 | Image Resizer | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I04 | Precision Image Cropper | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I05 | Batch Image Processor | Implemented | PNG, JPEG, WebP, GIF, BMP | 25 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I06 | Thumbnail Preview Simulator | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I07 | Thumbnail Technical Analyzer | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I08 | Image Metadata Inspector | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I09 | Image Metadata Remover | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I10 | Image Color Palette Extractor | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I11 | Image Comparison Studio | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I12 | Image Rotation and Flip | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I13 | Watermark Studio | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I14 | Image Contact Sheet | Implemented | PNG, JPEG, WebP | 25 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| I15 | Image File Size Estimator | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
+| A01 | Audio Metadata Inspector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A02 | Audio Waveform Visualizer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A03 | Audio Peak Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A04 | Audio Clipping Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A05 | Silence Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A06 | Audio Channel Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A07 | Audio Normalization | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A08 | Audio Trimmer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A09 | Audio Fade Studio | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A10 | Audio Format Converter | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A11 | Loudness Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; BS.1770 integrated LUFS on decoded signal, not a certified meter; sample peak, not true-peak |
+| A12 | Audio Quality Report | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; BS.1770 integrated LUFS on decoded signal, not a certified meter; sample peak, not true-peak |
+| C01 | SRT Validator | Implemented | .srt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C02 | WebVTT Validator | Implemented | .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C03 | Subtitle Format Converter | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C04 | Subtitle Time Shifter | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C05 | Subtitle Reading-Speed Analyzer | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C06 | Subtitle Line-Length Checker | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C07 | Subtitle Overlap Detector | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C08 | Subtitle Text Extractor | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C09 | Subtitle Editor | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten. Round 35: optional on-device Translator/Language Detector panel (guarded, confirm-before-pack-download, timings preserved, undo; decision-logic tests `tests/round35-translate.test.mjs`, real-browser translation UNVERIFIED, absent-API state explained, no cloud fallback) |
+| C10 | Subtitle Repair Assistant | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C11 | Subtitle Merger | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| C12 | Subtitle Quality Report | Implemented | .srt, .vtt | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Structure/timing only; meaning never rewritten |
+| D01 | PDF Metadata Inspector | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D02 | PDF Merge | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D03 | PDF Split | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D04 | PDF Page Extractor | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D05 | PDF Page Organizer | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D06 | Image to PDF | Implemented | PNG, JPEG | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Images embedded as-is; no OCR; lazy-loads vendored same-origin library code |
+| D07 | PDF Page Preview | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D08 | PDF Page to Image | Implemented | .pdf | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Lazy-loads vendored same-origin library code; encrypted/signed PDF unsupported |
+| D09 | Text Statistics Analyzer | Implemented | .txt, .md or paste | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Text statistics only; reading-time rates are conventions, not measurements |
+| D10 | Document Publishing Checklist | Implemented | Any files | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Checklist records user confirmation; it cannot verify document contents |
+| D11 | Document Inventory | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Inventory records facts/hashes; contents are not stored |
+| D12 | Document Technical Report | Implemented | .pdf, .txt | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Report summarises recorded facts; PDF parsing lazy-loads vendored same-origin library code |
+| E01 | Batch File Renamer | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E02 | SEO-Friendly Filename Generator | Implemented | Any files or text | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E03 | Duplicate File Detector | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E04 | SHA-256 File Hash Generator | Implemented | Any files | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E05 | File Integrity Verifier | Implemented | Any file | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E06 | File Inventory Generator | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E07 | Project Manifest Generator | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E08 | ZIP Package Creator | Implemented | Any files | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Deflate when measurably smaller (CompressionStream), else store; hashes ≠ ownership proof |
+| E09 | Copyright Source Register | Implemented | Form + register JSON import | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E10 | Version Comparison | Implemented | .json manifests | 10 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E11 | Professional Delivery Checklist | Implemented | Form | 5 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
+| E12 | Client Delivery Report | Implemented | Any files + form | 200 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Store-only ZIP; hashes ≠ ownership proof |
 
-Malformed/empty/oversized handling: shared validators reject empty and over-limit files with explanations; decoders surface browser errors; caption/PDF parsers report structural problems. Each remains to be exercised in a real browser matrix before release claims.
+
+Malformed/empty/oversized handling: shared validators reject empty and over-limit files with explanations; decoders surface browser errors; caption/PDF parsers report structural problems. Each remains to be exercised in a real browser matrix (Roadmap Phase A) before release claims beyond those recorded above.
+
+Round-2 changes are unreleased local work.Round-3 automated evidence (local, unreleased): 50/50 Node tests pass — 10 BS.1770 loudness vectors (integrated -22.993 LUFS for stereo 1 kHz -23 dBFS; +0.007 at 0 dBFS; gating, mono/stereo 3.010 LU, silence, sample rates 22.05-96 kHz), 12 capability-detection tests (fake-env true/false/unknown honesty, no fake WebCodecs button static scan), 75-handler integrity intact. Design pass 2 contrast: 179 pairs script-checked, 0 failures. None of Round 3 is browser-verified yet.
+
+Round-2 changes are unreleased local work. Nothing in the matrix above should be read as verifying Round-2 code in a browser until the live site is redeployed and re-inspected.
+
+Round-4 automated evidence (local, unreleased): 86/86 Node tests pass — 27 batch-engine tests (message validation, progress aggregation, cancel lifecycle incl. grace-terminate/respawn, fallback decision matrix, hash-session guards, caption summary identity, image-loop guards, fake-worker protocol, and the real `js/worker.js` run in-process under a stubbed `self`), 6 OPFS snapshot tests against a fake directory handle (pruning, corruption, foreign-name rejection), 3 overlap-resolution tests (text/starts untouched, unresolved honesty). Design pass 3 contrast: 206 pairs script-checked, 0 failures, worst body text 5.07:1. CSS consolidation equivalence is reasoned, not screenshot-verified. Worker engagement, OPFS behaviour and all Round-4 UI remain UNVERIFIED in a real browser until Phase A.
+
+Round-5 automated evidence (local, unreleased): 102/102 Node tests pass — 8 worker zip/audio tests (protocol validation incl. malformed messages, `buildZipBlob` byte-identical to the synchronous writer, zip worker/fallback/clone-failure/guard/cancel, audio analysis deep-equal vs direct primitives incl. silent −∞, PCM copy/transfer, oversized-audio labelled fallback), 8 round-5 tool tests (alpha stats, target-size quality search incl. unreachable-target honesty, centre-crop geometry, thumbnail facts, deflate method-8 archive inflated back to the original bytes, store-only labelling without CompressionStream). Design pass 4 contrast: 92 pairs script-checked, 0 failures, worst body text 6.42:1 (no new colours introduced). Research refresh is documentary. Worker ZIP/audio engagement, CompressionStream behaviour and all Round-5 UI remain UNVERIFIED in a real browser until Phase A; quality-ledger score unchanged at 20/100 verified.

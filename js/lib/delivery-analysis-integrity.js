@@ -1,0 +1,409 @@
+// Delivery Studio analysis, lazy group (Round 29): E03 duplicate finder, E04 SHA-256 hash report.
+// Moved verbatim from analysis-delivery.js so tools/delivery.js can
+// dynamically import only the group a tool needs, on file pick or
+// tool open, instead of shipping every verdict/export builder with
+// the studio. Measured facts only, Node-testable, no browser globals.
+import {toCsv} from './text.js';
+import {mdSafe,numOrNull,round,reportExports} from './analysis-shared.js';
+
+// ---- E03 duplicate groups ---------------------------------------------------
+// rows: hashed files [{name,size,sha256}]. Keep-first is a suggestion
+// list only; nothing is deleted.
+// Round 31 pass 30: names single-line, sizes whole/non-negative,
+// hashedCount counts only rows actually hashed (rows without a hash
+// were previously counted), same-hash/different-size flagged (that
+// cannot happen for real SHA-256 matches), and duplicateAnalysis
+// re-derives redundant/wasted/unique from the group rows so falsified
+// caller totals cannot change the verdict.
+const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
+const wholeBytes=v=>{const n=numOrNull(v);
+  return n===null||n<0?0:Math.floor(n);};
+export function duplicateGroups(rows){
+  if(!Array.isArray(rows))throw new Error('Rows must be a list.');
+  // Round 45 pass 44: hash case is normalised (same digest in
+  // different case is one group), and non-number/absurd sizes,
+  // non-string/control-char names or hashes, over-long hashes
+  // and duplicate names are flagged for duplicateAnalysis.
+  const ctrl=/[\u0000-\u0008\u000b-\u001f\u007f]/;
+  const byHash=new Map(),seenNames=new Set();
+  let hashed=0,inconsistentFacts=false;
+  for(const r of rows){
+    let sha=oneLine(r?.sha256).slice(0,128);
+    if(/^[0-9a-f]+$/i.test(sha))sha=sha.toLowerCase();
+    if(r?.sha256!==null&&r?.sha256!==undefined&&r?.sha256!==''
+      &&(typeof r.sha256!=='string'||ctrl.test(String(r.sha256))
+        ||sha.length>64))inconsistentFacts=true;
+    if(!sha)continue;
+    hashed++;
+    const name=oneLine(r?.name)
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+    const nameKey=name.normalize('NFC').toLowerCase();
+    if(typeof r?.name!=='string'||ctrl.test(String(r?.name??''))
+      ||!name||seenNames.has(nameKey)
+      ||typeof r?.size!=='number'||!Number.isFinite(r.size)
+      ||r.size<0||r.size!==Math.floor(r.size)
+      ||r.size>8589934592)inconsistentFacts=true;
+    seenNames.add(nameKey);
+    if(!byHash.has(sha))byHash.set(sha,[]);
+    byHash.get(sha).push({name,size:wholeBytes(r?.size)});
+  }
+  const groups=[...byHash.entries()].filter(([,g])=>g.length>1)
+    .map(([sha256,g])=>({sha256,size:g[0].size,count:g.length,
+      sizeMismatch:g.some(x=>x.size!==g[0].size),
+      files:g.map(x=>x.name),keep:g[0].name,redundant:g.slice(1).map(x=>x.name),
+      wastedBytes:g[0].size*(g.length-1)}))
+    .sort((a,b)=>b.wastedBytes-a.wastedBytes);
+  return {groups,groupCount:groups.length,
+    hashedCount:hashed,inconsistentFacts,
+    uniqueCount:byHash.size,
+    redundantCount:groups.reduce((s,g)=>s+g.redundant.length,0),
+    wastedBytes:groups.reduce((s,g)=>s+g.wastedBytes,0)};
+}
+
+export function duplicateExports(result,{filesChecked=null,
+    candidatesHashed=null,generatedAt=null}={}){
+  const a=duplicateAnalysis(result,{filesChecked,candidatesHashed});
+  generatedAt=generatedAt===null?null:oneLine(generatedAt)
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim()||null;
+  const rows=a.groups.flatMap(g=>g.redundant.map(name=>(
+    {redundantCopy:name,keep:g.keep,sizeBytes:g.size,sha256:g.sha256,
+      verdict:a.verdict,inconsistentFacts:a.inconsistentFacts,
+      wastedBytes:a.wastedBytes,wastedGiB:a.wastedGiB})));
+  const limitations='Exact SHA-256 duplicates only. The keep/redundant split keeps the first file in selection order — review before deleting anything; Finalora deletes nothing.';
+  return {analysis:a,csv:toCsv(rows,['redundantCopy','keep','sizeBytes','sha256',
+      'verdict','inconsistentFacts','wastedBytes','wastedGiB']),
+    txt:rows.map(r=>r.redundantCopy).join('\n')+(rows.length?'\n':''),
+    markdown:['# Finalora E03 — Duplicate Report','',
+      `- Generated: ${generatedAt||'—'}`,
+      `- Files checked: ${a.filesChecked??'—'} · Hashed candidates: ${a.hashedCount}`,
+      `- Groups: ${a.groupCount} · Redundant copies: ${a.redundantCount} · Wasted: ${a.wastedBytes} bytes (${a.wastedGiB} GiB)`,
+      `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
+      ...(rows.length?['| Redundant copy | Keep | Bytes |','|---|---|---:|',
+        ...rows.map(r=>`| ${mdSafe(r.redundantCopy)} | ${mdSafe(r.keep)} | ${r.sizeBytes} |`),'']:[]),
+      '## Limitations','',limitations,''].join('\n'),
+    json:JSON.stringify({tool:'Finalora E03 Duplicate Finder',
+      generatedAt,groupCount:a.groupCount,
+      redundantCount:a.redundantCount,
+      wastedBytes:a.wastedBytes,duplicateBytes:a.duplicateBytes,
+      wastedPctOfDuplicateBytes:a.wastedPctOfDuplicateBytes,
+      zeroByteGroups:a.zeroByteGroups,wastedGiB:a.wastedGiB,
+      duplicateGiB:a.duplicateGiB,groupFiles:a.groupFiles,
+      largestGroupWastedBytes:a.largestGroupWastedBytes,
+      redundantPctOfHashed:a.redundantPctOfHashed,
+      inconsistentFacts:a.inconsistentFacts,
+      totalsInconsistent:a.totalsInconsistent,groups:a.groups,
+      verdict:a.verdict,reasons:a.reasons,filesChecked:a.filesChecked,
+      hashedCount:a.hashedCount,uniqueCount:a.uniqueCount,
+      limitations},null,2)};
+}
+
+// ---- Round 20 pass 19: E04 hash report verdict + exports -----------------
+// Thinnest remaining delivery handler (SHA256SUMS/JSON only, no verdict
+// and no CSV/Markdown/txt report). Rows/duplicates are measured by the
+// caller (hashExports); identical hashes mean identical bytes.
+// Round 44 pass 43 (E04): non-64-hex hashes, non-number/absurd
+// (>10 TiB) sizes, non-string/control-char names, NFC duplicate
+// names and zero-byte/empty-hash contradictions (all previously
+// Ready) are inconsistent; GiB/coverage derived.
+// Round 34 pass 33 (E04): duplicate groups are derived from the rows
+// (a caller list can neither hide nor invent identical content),
+// names/hashes single-line, sizes whole, sort whitelisted, and
+// same-hash/different-size or missing hashes downgrade the verdict.
+// Round 52 pass 51 (E04): unbounded row/caller-duplicate lists
+// throw, bidi/over-long/forged Passed: names downgrade, reason
+// name lists are capped with true counts, and the generated
+// stamp is string-only single-line (numeric stamp previously
+// coerced, multi-line stamp could forge a verdict line).
+// Round 57 pass 56 (E04): caller total/file-count/unique/wasted
+// copies that disagree with the rows and path-traversal names
+// (../etc/passwd previously Ready, exported raw) downgrade;
+// traversal names export as basenames only, Markdown/file/name
+// lists are capped with true counts, forged stamp stripped.
+export function hashReportAnalysis(rows,{sort='original',duplicates=[],
+    totalBytes:callerTotal=null,fileCount:callerCount=null,
+    uniqueHashes:callerUnique=null,wastedBytes:callerWasted=null,
+    duplicateGroups:callerDupGroups=null,
+    hashCoveragePct:callerCoverage=null}={}){
+  if(!Array.isArray(rows)||!rows.length)
+    throw new Error('rows must be a non-empty list.');
+  if(rows.length>100000)
+    throw new Error('rows list is implausibly large.');
+  if(Array.isArray(duplicates)&&duplicates.length>100000)
+    throw new Error('duplicates list is implausibly large.');
+  let inconsistent=false;
+  const sortOk=['original','name','size-desc','size-asc'].includes(sort);
+  if(!sortOk)inconsistent=true;
+  const EMPTY='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  const clean=rows.map((r,i)=>{
+    const size=Number(r?.size);
+    if(!Number.isFinite(size)||size<0)
+      throw new Error(`rows[${i}].size must be 0 or more.`);
+    if(size!==Math.floor(size)||typeof r?.size!=='number'
+      ||size>10*1024**4)inconsistent=true;
+    if(typeof r?.name!=='string'
+      ||(typeof r?.name==='string'&&(r.name.length>255
+        ||/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(r.name)
+        ||/^\s*-?\s*(passed|verdict)\s*:/i.test(r.name)))
+      ||(r?.sha256!==undefined&&r?.sha256!==null
+        &&typeof r.sha256!=='string'))inconsistent=true;
+    let sha256=oneLine(r?.sha256);
+    if(/^[0-9a-f]+$/i.test(sha256))sha256=sha256.toLowerCase();
+    const rawName=oneLine(r?.name)
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim().slice(0,255);
+    const pathTraversal=typeof r?.name==='string'
+      &&(/(^|[\\/])\.\.([\\/]|$)/.test(r.name)
+        ||/^[\\/]/.test(r.name)||/^[a-zA-Z]:[\\/]/.test(r.name)
+        ||r.name.includes('\\'));
+    if(pathTraversal)inconsistent=true;
+    const name=(pathTraversal
+      ?rawName.split(/[\\/]/).filter(x=>x&&x!=='.'&&x!=='..')
+        .pop()||'file':rawName);
+    if(sha256&&!/^[0-9a-f]{64}$/.test(sha256))inconsistent=true;
+    if((size===0&&sha256&&sha256!==EMPTY)
+      ||(size>0&&sha256===EMPTY))inconsistent=true;
+    return {name,size:Math.floor(size),sha256,pathTraversal};
+  });
+  const invalidHashes=clean.filter(r=>r.sha256
+    &&!/^[0-9a-f]{64}$/.test(r.sha256)).map(r=>r.name);
+  const byHash=new Map();
+  for(const r of clean){if(!r.sha256)continue;
+    if(!byHash.has(r.sha256))byHash.set(r.sha256,[]);
+    byHash.get(r.sha256).push(r);}
+  const dups=[...byHash.entries()].filter(([,g])=>g.length>1)
+    .map(([sha256,g])=>({sha256,names:g.map(x=>x.name),
+      size:g[0].size,sizeMismatch:g.some(x=>x.size!==g[0].size),
+      wastedBytes:g[0].size*(g.length-1)}));
+  if(dups.some(d=>d.sizeMismatch))inconsistent=true;
+  const caller=(Array.isArray(duplicates)?duplicates:[])
+    .map(d=>({sha256:oneLine(d?.sha256).toLowerCase(),
+      names:(Array.isArray(d?.names)?d.names:[]).map(oneLine)}))
+    .filter(d=>d.names.length>1);
+  const key=d=>d.sha256+'|'+[...d.names].sort().join('|');
+  if(caller.length!==dups.length
+    ||caller.some(d=>!dups.some(x=>key(x)===key(d))))inconsistent=true;
+  const dupFiles=dups.reduce((n,d)=>n+d.names.length,0);
+  const missingHashes=clean.filter(r=>!r.sha256).map(r=>r.name);
+  if(missingHashes.length)inconsistent=true;
+  const zeroByte=clean.filter(r=>r.size===0).map(r=>r.name);
+  const seen=new Set(),dupNames=[];
+  for(const r of clean){const k=r.name.normalize('NFC').trim().toLowerCase();
+    if(k&&seen.has(k)&&!dupNames.includes(r.name))dupNames.push(r.name);
+    seen.add(k);}
+  if(clean.some(r=>!r.name))inconsistent=true;
+  const totalBytes=clean.reduce((n,r)=>n+r.size,0);
+  const largest=clean.reduce((m,r)=>r.size>m.size?r:m,clean[0]);
+  const wastedBytes=dups.reduce((n,d)=>n+d.wastedBytes,0);
+  const pathTraversalCount=clean.filter(r=>r.pathTraversal).length;
+  const coverage=round(clean.filter(
+    r=>/^[0-9a-f]{64}$/.test(r.sha256)).length/clean.length*100,1);
+  const dis=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=dis(callerTotal,totalBytes)
+    ||dis(callerCount,clean.length)||dis(callerUnique,byHash.size)
+    ||dis(callerWasted,wastedBytes)
+    ||dis(callerDupGroups,dups.length)
+    ||dis(callerCoverage,coverage,0.11);
+  if(callerMismatch)inconsistent=true;
+  const capList=list=>list.slice(0,20).join(', ')
+    +(list.length>20?`, … (${list.length-20} more)`:'');
+  const reasons=[];
+  reasons.push(`${clean.length} file(s) hashed, ${totalBytes} bytes total, listed in ${sortOk?sort:'original'} order.`);
+  if(dups.length)reasons.push(`${dups.length} identical-content group(s) covering ${dupFiles} files — same SHA-256 means same bytes, whatever the names.`);
+  if(dupNames.length)reasons.push(`Duplicate filename(s): ${capList(dupNames)} — SHA256SUMS entries with the same name are ambiguous for verification tools.`);
+  if(zeroByte.length)reasons.push(`Zero-byte file(s): ${capList(zeroByte)} — they share the empty-file hash.`);
+  if(missingHashes.length)reasons.push(`Missing hash for: ${capList(missingHashes)} — those files cannot be verified from this report.`);
+  if(invalidHashes.length)reasons.push(`Hash is not 64 hex characters for: ${capList(invalidHashes)} — not a SHA-256 digest, so those files cannot be verified.`);
+  if(pathTraversalCount)reasons.push(`${pathTraversalCount} file name(s) carried a path-traversal prefix; only the basename is exported.`);
+  if(callerMismatch)reasons.push('Caller totals (bytes, file count, unique hashes, wasted bytes, groups or coverage) disagree with the rows; derived row facts win.');
+  if(inconsistent)reasons.push('Caller duplicate list, sort, sizes or hashes disagreed with the rows (or a hash was missing/impossible); derived row facts win.');
+  const verdict=dupNames.length
+      ?'Warning — duplicate filenames make the sums ambiguous'
+      :inconsistent?'Warning — inconsistent hash report facts'
+      :dups.length?'Warning — identical content present'
+      :zeroByte.length?'Warning — zero-byte files present'
+      :'Ready — hashes recorded';
+  if(verdict.startsWith('Ready'))
+    reasons.push(`Passed: ${clean.length} file(s) with ${byHash.size} distinct hash(es), no duplicate names or content, and totals reconciling at ${totalBytes} bytes.`);
+  return {sort:sortOk?sort:'original',fileCount:clean.length,totalBytes,
+    averageBytes:round(totalBytes/clean.length,1),
+    largestFile:{name:largest.name,size:largest.size,
+      sharePct:totalBytes?round(largest.size/totalBytes*100,1):null},
+    uniqueHashes:byHash.size,
+    missingHashes:missingHashes.slice(0,100),
+    invalidHashes:invalidHashes.slice(0,100),
+    invalidHashCount:invalidHashes.length,
+    hashCoveragePct:coverage,callerMismatch,pathTraversalCount,
+    totalGiB:round(totalBytes/1024**3,4),
+    totalMiB:round(totalBytes/1048576,3),
+    redundantCopies:dups.reduce((n,d)=>n+d.names.length-1,0),
+    wastedBytes,inconsistentFacts:inconsistent,
+    files:clean.slice(0,1000),filesTruncated:clean.length>1000,
+    duplicates:dups.slice(0,100).map(d=>({...d,
+      names:d.names.slice(0,100),namesTruncated:d.names.length>100})),
+    duplicatesTruncated:dups.length>100,
+    duplicateGroups:dups.length,
+    duplicateNameCount:dupNames.length,
+    zeroByteCount:zeroByte.length,
+    missingHashCount:missingHashes.length,
+    duplicateFiles:dupFiles,
+    duplicateNames:dupNames.slice(0,100),
+    zeroByteFiles:zeroByte.slice(0,100),
+    verdict,reasons};
+}
+
+export function hashReportExports(rows,opts={}){
+  const {generatedAt=null,...rest}=opts;
+  const a=hashReportAnalysis(rows,rest);
+  return reportExports({title:'Finalora E04 — SHA-256 Hash Report',
+    tool:'Finalora E04 SHA-256',
+    generatedAt:typeof generatedAt==='string'
+      ?generatedAt.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+        .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
+        .slice(0,80)||null
+      :null,analysis:a,
+    csv:toCsv(a.files.map(r=>({name:r.name,size_bytes:r.size,
+      sha256:r.sha256,share_pct:a.totalBytes
+        ?Math.round(r.size/a.totalBytes*1000)/10:'',
+      file_count:a.fileCount,total_bytes:a.totalBytes,
+      unique_hashes:a.uniqueHashes,duplicate_groups:a.duplicateGroups,
+      wasted_bytes:a.wastedBytes,sort:a.sort,
+      total_gib:a.totalGiB,total_mib:a.totalMiB,
+      hash_coverage_pct:a.hashCoveragePct,
+      invalid_hash_count:a.invalidHashCount,
+      redundant_copies:a.redundantCopies,
+      duplicate_name_count:a.duplicateNameCount,
+      zero_byte_count:a.zeroByteCount,
+      missing_hash_count:a.missingHashCount,
+      caller_mismatch:a.callerMismatch,
+      path_traversal_count:a.pathTraversalCount,
+      files_truncated:a.filesTruncated,
+      inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
+      ['name','size_bytes','sha256','share_pct','file_count','total_bytes',
+       'unique_hashes','duplicate_groups','wasted_bytes','sort',
+       'total_gib','total_mib','hash_coverage_pct','invalid_hash_count',
+       'redundant_copies','duplicate_name_count','zero_byte_count',
+       'missing_hash_count','inconsistent_facts','verdict',
+       'caller_mismatch','path_traversal_count','files_truncated']),
+    lines:[`Files: ${a.fileCount} · Total: ${a.totalBytes} bytes · Order: ${a.sort} · Distinct hashes: ${a.uniqueHashes}`,
+      `Largest: ${a.largestFile.name} (${a.largestFile.size} bytes, ${a.largestFile.sharePct??'—'}%) · Duplicate groups: ${a.duplicateGroups} · Redundant copies: ${a.redundantCopies} (${a.wastedBytes} bytes)`],
+    mdLines:['','| File | Size | SHA-256 |','|---|---|---|',
+      ...a.files.slice(0,100).map(r=>
+        `| ${mdSafe(r.name)} | ${r.size} | \`${r.sha256}\` |`),
+      ...(a.fileCount>100
+        ?[`| … (${a.fileCount-100} more file(s)) | | |`]:[])],
+    limitations:'SHA-256 was computed locally from the chosen files. Identical hashes mean identical bytes; hashes verify integrity against a trusted copy, they do not prove ownership or authenticity.'});
+}
+
+// ---- Round 22 pass 21: E03 duplicate verdict ------------------------------
+// Thinnest delivery handler left (groups table with CSV/txt/JSON only
+// and no verdict; the no-duplicates case offered no report at all).
+// Exact-hash facts only; keep-first stays a suggestion, nothing deleted.
+export function duplicateAnalysis(result,{filesChecked=null,
+    candidatesHashed=null}={}){
+  if(!result||typeof result!=='object'||!Array.isArray(result.groups))
+    throw new Error('A duplicate-groups result is required.');
+  const count=v=>Math.max(0,Math.floor(numOrNull(v)??0));
+  // Re-derive every total from the group rows; caller totals are
+  // cross-checked, never trusted.
+  // Round 45 pass 44: split groups (same digest twice), duplicate
+  // names, non-number/absurd sizes or counts, over-long/control-
+  // char hashes, keep/count contradictions and empty-hash/size
+  // contradictions are inconsistent; GiB facts are derived.
+  const ctrl=/[\u0000-\u0008\u000b-\u001f\u007f]/;
+  const strip=v=>oneLine(v)
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const EMPTY='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  let inconsistent=result.inconsistentFacts===true
+    ||[filesChecked,candidatesHashed].some(v=>v!==null
+      &&v!==undefined&&(typeof v!=='number'
+        ||v!==Math.floor(v)||v<0||v>1000000));
+  const groups=[],seenHashes=new Set(),seenNames=new Set();
+  for(const g of result.groups){
+    const rawFiles=Array.isArray(g?.files)?g.files:[];
+    const files=rawFiles.map(strip);
+    const redundantNames=(Array.isArray(g?.redundant)?g.redundant:[])
+      .map(strip);
+    const keep=files[0]??strip(g?.keep);
+    const redundant=files.length?files.slice(1):redundantNames;
+    const size=wholeBytes(g?.size);
+    let sha=strip(g?.sha256).slice(0,128);
+    if(/^[0-9a-f]+$/i.test(sha))sha=sha.toLowerCase();
+    if(typeof g?.sha256!=='string'||ctrl.test(String(g?.sha256??''))
+      ||!sha||sha.length>64||seenHashes.has(sha)
+      ||typeof g?.size!=='number'||!Number.isFinite(g.size)
+      ||g.size<0||g.size!==Math.floor(g.size)||g.size>8589934592
+      ||(g?.count!==undefined&&g.count!==redundant.length+1)
+      ||(g?.keep!==undefined&&files.length&&strip(g.keep)!==keep)
+      ||(g?.sizeMismatch!==undefined
+        &&typeof g.sizeMismatch!=='boolean')
+      ||rawFiles.some(f=>typeof f!=='string'
+        ||ctrl.test(String(f??''))||!strip(f))
+      ||(/^[0-9a-f]{64}$/.test(sha)
+        &&((size===0&&sha!==EMPTY)||(size>0&&sha===EMPTY))))
+      inconsistent=true;
+    seenHashes.add(sha);
+    for(const name of files.length?files:[keep,...redundant]){
+      const k=name.normalize('NFC').toLowerCase();
+      if(seenNames.has(k))inconsistent=true;
+      seenNames.add(k);}
+    if(files.length&&redundantNames.length
+      &&redundantNames.join('\n')!==redundant.join('\n'))inconsistent=true;
+    if(g?.sizeMismatch===true)inconsistent=true;
+    if(redundant.length<1){inconsistent=true;continue;}
+    groups.push({sha256:sha,size,
+      count:redundant.length+1,sizeMismatch:g?.sizeMismatch===true,
+      files:files.length?files:[keep,...redundant],keep,redundant,
+      wastedBytes:size*redundant.length});}
+  const redundant=groups.reduce((s,g)=>s+g.redundant.length,0);
+  const wasted=groups.reduce((s,g)=>s+g.wastedBytes,0);
+  const duplicateBytes=groups.reduce((s,g)=>s+g.size*g.count,0);
+  const groupFiles=groups.reduce((s,g)=>s+g.count,0);
+  let hashed=count(candidatesHashed??result.hashedCount);
+  if(hashed<groupFiles){inconsistent=true;hashed=groupFiles;}
+  const unique=Math.max(0,hashed-redundant);
+  const checkedRaw=numOrNull(filesChecked);
+  const checked=checkedRaw===null?null:count(checkedRaw);
+  if(checked!==null&&checked>0&&checked<hashed)inconsistent=true;
+  for(const [declared,derived] of [[result.groupCount,groups.length],
+      [result.redundantCount,redundant],[result.wastedBytes,wasted],
+      [result.uniqueCount,unique]])
+    if(numOrNull(declared)!==null&&count(declared)!==derived)
+      inconsistent=true;
+  const zeroByteGroups=groups.filter(g=>g.size===0).length;
+  const reasons=[];
+  if(checked!==null&&checked<=0)
+    reasons.push('No files were checked.');
+  else if(groups.length)
+    reasons.push(`${groups.length} exact-duplicate group(s): ${redundant} redundant cop${redundant===1?'y':'ies'} wasting ${wasted} bytes. Keep-first follows selection order — review before deleting anything.`);
+  else reasons.push('No exact duplicates among the hashed files.');
+  if(zeroByteGroups)
+    reasons.push(`${zeroByteGroups} group(s) are zero-byte files — identical by definition, wasting no space.`);
+  if(inconsistent)
+    reasons.push('Caller totals did not match the group rows (or a group was malformed); totals above are re-derived from the rows.');
+  if(checked!==null&&checked>hashed)
+    reasons.push(`${checked-hashed} file(s) had a unique size and were not hashed — a different size cannot be an exact duplicate, so they need no hash to rule out.`);
+  if(hashed)reasons.push(`${hashed} same-size candidate(s) were SHA-256 hashed; ${unique} distinct content(s) among them.`);
+  const verdict=checked!==null&&checked<=0?'Failed — no files checked'
+      :groups.length?'Warning — exact duplicates found'
+      :inconsistent?'Warning — duplicate totals were inconsistent'
+      :'Ready — no exact duplicates';
+  if(verdict.startsWith('Ready')&&hashed)
+    reasons.push(`Passed: all ${hashed} hashed file(s) have distinct SHA-256 content and the totals reconcile.`);
+  return {groups,groupCount:groups.length,redundantCount:redundant,
+    wastedBytes:wasted,duplicateBytes,
+    wastedGiB:round(wasted/1073741824,3),
+    duplicateGiB:round(duplicateBytes/1073741824,3),
+    groupFiles,
+    largestGroupWastedBytes:groups.length
+      ?Math.max(...groups.map(g=>g.wastedBytes)):0,
+    redundantPctOfHashed:hashed
+      ?round(redundant/hashed*100,1):null,
+    wastedPctOfDuplicateBytes:duplicateBytes
+      ?Math.round(wasted/duplicateBytes*1000)/10:null,
+    zeroByteGroups,totalsInconsistent:inconsistent,
+    inconsistentFacts:inconsistent,
+    hashedCount:hashed,uniqueCount:unique,filesChecked:checked,
+    verdict,reasons};
+}

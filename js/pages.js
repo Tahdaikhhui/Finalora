@@ -1,191 +1,257 @@
-import {el,field,selectInput} from './ui.js';
+import {el,field,selectInput,emptyState,announce,captureFocus,restoreFocus} from './ui.js';
+import {t,formatBytes,formatDateTime,getLocale} from './lib/i18n.js';
 import {STUDIOS,TOOLS,toolsOfStudio,studioById} from './lib/registry.js';
 import {STUDIO_ICONS} from './icons.js';
-import {prefs,projects} from './store.js';
+import {prefs,projects,storageEstimate} from './store.js';
 import {WORKFLOW_PRESETS,PRESET_VERSION} from './lib/presets.js';
+// Home/studio/all-tools/workspace only (homepage graph).
+// Favorites/recent/settings: lazy js/pages-secondary.js (R56).
 
+const favLabel=(fav,name)=>t(fav?'common.removeFavoriteAria':'common.addFavoriteAria',{name});
 export function toolCard(tool){
+  if(!tool)return null;
+  const studio=studioById(tool.studio)||{name:t('tool.studioFallback'),accent:'#b3541e'};
   const fav=prefs.isFavorite(tool.id);
-  const star=el('button',{class:'fav-btn','aria-pressed':String(fav),
-    'aria-label':(fav?'Remove ':'Add ')+tool.name+(fav?' from':' to')+' favorites',
+  const star=el('button',{type:'button',class:'fav-btn','aria-pressed':String(fav),
+    'aria-label':favLabel(fav,tool.name),
     onclick:e=>{e.preventDefault();const now=prefs.toggleFavorite(tool.id);
-      star.setAttribute('aria-pressed',String(now));star.textContent=now?'★':'☆';}},fav?'★':'☆');
-  const studio=studioById(tool.studio);
-  return el('article',{class:'tool-card',style:`--accent:${studio.accent}`},
+      star.setAttribute('aria-pressed',String(now));
+      star.setAttribute('aria-label',favLabel(now,tool.name));
+      star.textContent=now?'★':'☆';
+      announce(t(now?'common.addedToFavorites':'common.removedFromFavorites',{name:tool.name})
+        +(prefs.storageOk?'':t('common.saveWarningSuffix')));}},
+    fav?'★':'☆');
+  return el('article',{class:'tool-card',dataset:{studio:tool.studio}},
     el('div',{class:'tool-card-top'},el('span',{class:'tool-id'},tool.id),star),
     el('h3',{},el('a',{href:`#/tool/${tool.id}`},tool.name)),
-    el('p',{},tool.desc),
-    el('p',{class:'hint'},`${studio.name} · ${tool.formats} · ≤${tool.limitMB} MB`));
+    el('p',{class:'card-desc'},tool.desc),
+    el('p',{class:'hint'},`${studio.name} · ${tool.formats} · ≤${tool.limitLabel}`));
 }
 export function studioCard(studio){
   const iconWrap=el('div',{class:'studio-icon','aria-hidden':'true'});
-  iconWrap.innerHTML=STUDIO_ICONS[studio.id]; // static, authored SVG only
-  return el('article',{class:'studio-card',style:`--accent:${studio.accent}`},iconWrap,
+  iconWrap.innerHTML=STUDIO_ICONS[studio.id]||''; // static, authored SVG only
+  return el('article',{class:'studio-card',dataset:{studio:studio.id}},iconWrap,
     el('h3',{},el('a',{href:`#/studio/${studio.id}`},studio.name)),
-    el('p',{class:'studio-tag'},studio.tag),el('p',{},studio.desc),
-    el('p',{class:'hint'},`${toolsOfStudio(studio.id).length} tools · ${studio.material}`));
+    el('p',{class:'studio-tag'},studio.tag),el('p',{class:'card-desc'},studio.desc),
+    el('p',{class:'hint'},`${t('common.toolsCount',{count:toolsOfStudio(studio.id).length})} · ${studio.material}`));
 }
-const section=(title,...kids)=>el('section',{class:'page-section'},el('h2',{},title),...kids);
-const para=t=>el('p',{},t);
-const list=items=>el('ul',{},items.map(i=>el('li',{},i)));
+export const popularCards=n=>['V06','I01','A04','C01','D02','E04'].slice(0,n)
+  .map(id=>toolCard(TOOLS.find(tool=>tool.id===id))).filter(Boolean);
+export const section=(title,...kids)=>el('section',{class:'page-section'},el('h2',{},title),...kids);
+export const para=text=>el('p',{},text);
+export const list=items=>el('ul',{},items.map(i=>el('li',{},i)));
+const presetCard=p=>{
+  const link=(href,key,cls)=>el('a',{class:cls,href,
+    'aria-label':`${t(key)}: ${p.name}`},t(key));
+  return el('article',{class:'tool-card'},el('h3',{},p.name),para(p.guidance),
+  el('p',{class:'hint preset-version'},`${p.version||PRESET_VERSION} · ${t('home.presetChecks',{count:p.checks.length})}`),
+  el('p',{class:'hint'},p.source||''),
+  el('div',{class:'controls'},link('#/passport','home.presetOpen','btn small'),
+    link('#/tool/E11','home.presetCustomize','btn small ghost')));};
 
 export function homePage(root){
+  const layers=[['video','home.layer.video.name','home.layer.video.sub'],
+    ['image','home.layer.image.name','home.layer.image.sub'],
+    ['audio','home.layer.audio.name','home.layer.audio.sub'],
+    ['caption','home.layer.caption.name','home.layer.caption.sub'],
+    ['document','home.layer.document.name','home.layer.document.sub'],
+    ['delivery','home.layer.delivery.name','home.layer.delivery.sub']];
   const heroArt=el('div',{class:'hero-art','aria-hidden':'true'},
-    el('div',{class:'hero-layer layer-video'},'VIDEO'),
-    el('div',{class:'hero-layer layer-image'},'IMAGE'),
-    el('div',{class:'hero-layer layer-audio'},'AUDIO'),
-    el('div',{class:'hero-layer layer-caption'},'CAPTIONS'),
-    el('div',{class:'hero-passport'},el('span',{},'PUBLISHING'),el('strong',{},'PASSPORT'),
-      el('span',{class:'hero-check'},'✓ checks recorded')));
+    el('div',{class:'hero-scene'},
+      el('div',{class:'hero-floor'}),
+      layers.map(([id,name,sub])=>{
+        const layerIcon=el('span',{class:'hero-layer-icon'});
+        layerIcon.innerHTML=STUDIO_ICONS[id]||''; // static, authored SVG only
+        return el('div',{class:'hero-layer layer-'+id,dataset:{studio:id}},layerIcon,
+          el('span',{class:'hero-layer-text'},
+            el('span',{class:'hero-layer-name'},t(name)),el('span',{class:'hero-layer-sub'},t(sub))));}),
+      el('div',{class:'hero-passport',dataset:{studio:'passport'}},el('span',{},t('home.heroPassportTop')),el('strong',{},t('home.heroPassport')),
+        el('span',{class:'hero-check'},t('home.heroPassportChecks')))));
+  if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){
+    let raf=0;
+    heroArt.addEventListener('pointermove',e=>{
+      if(document.documentElement.classList.contains('reduce-motion'))return;
+      const r=heroArt.getBoundingClientRect();
+      const x=((e.clientX-r.left)/r.width-.5)*10,y=((e.clientY-r.top)/r.height-.5)*-8;
+      cancelAnimationFrame(raf);
+      raf=requestAnimationFrame(()=>{heroArt.style.setProperty('--tilt-y',x.toFixed(2)+'deg');
+        heroArt.style.setProperty('--tilt-x',y.toFixed(2)+'deg');});
+    });
+    heroArt.addEventListener('pointerleave',()=>{
+      cancelAnimationFrame(raf);raf=0; // queued frame must not re-apply tilt
+      heroArt.style.setProperty('--tilt-y','0deg');heroArt.style.setProperty('--tilt-x','0deg');});
+  }
   root.append(
    el('section',{class:'hero'},el('div',{class:'hero-copy'},
-     el('p',{class:'eyebrow'},'Finalora · Create. Refine. Deliver.'),
-     el('h1',{},'Every great creation deserves a perfect finish.'),
-     para('Inspect, refine, organize and prepare your digital content in one intelligent, privacy-first creative workspace.'),
+     el('p',{class:'eyebrow'},t('home.eyebrow')),
+     el('h1',{},t('home.heading')),
+     el('p',{class:'lede'},t('home.lede')),
      el('div',{class:'hero-actions'},
-       el('a',{class:'btn primary big',href:'#/workspace'},'Enter Workspace'),
-       el('a',{class:'btn big',href:'#/tools'},'Explore All Tools')),
-     para('75 tools across six studios. Files are processed on your device — no account, no uploads, no tracking.')),
+       el('a',{class:'btn primary big',href:'#/workspace'},t('home.enterWorkspace')),
+       el('a',{class:'btn big',href:'#/tools'},t('home.exploreTools'))),
+     para(t('home.stats',{count:TOOLS.length}))),
      heroArt),
-   section('Six studios, one instrument',
+   section(t('home.studiosHeading'),
      el('div',{class:'card-grid'},STUDIOS.map(studioCard))),
-   section('The Publishing Passport',
-     para('Finalora’s flagship connects every studio into one project-level quality-control record: add your video, thumbnail, audio, captions and documents, run real checks, and export a passport — JSON, CSV, printable report or ZIP package. A check only passes after it actually ran on your assets, and the Passport never promises platform acceptance.'),
-     el('a',{class:'btn primary',href:'#/passport'},'Open Publishing Passport')),
-   section('Privacy architecture',
-     list(['Supported files are processed directly in your browser using Canvas, Web Audio, Web Crypto and local storage.',
-       'No mandatory registration, no cloud storage, no paid AI APIs, no hidden uploads, no third-party tracking by default.',
-       'One disclosed exception: Document Lab loads pinned pdf-lib/pdf.js library code from cdnjs (with integrity hashes) only when you open those tools. Your documents still never leave the device.',
-       'Projects persist in IndexedDB on this browser only. Export backups — clearing browsing data can remove them.'])),
-   section('Popular tools',
-     el('div',{class:'card-grid'},['V06','I01','A04','C01','D02','E04']
-       .map(id=>toolCard(TOOLS.find(t=>t.id===id))))),
-   section('Creator workflows',
-     el('div',{class:'card-grid'},WORKFLOW_PRESETS.map(p=>
-       el('article',{class:'tool-card'},el('h3',{},p.name),para(p.guidance),
-         el('p',{class:'hint'},PRESET_VERSION))))),
-   section('Help & documentation',
-     para('New here? Start with the Help Center, read how privacy works, or browse the open-source documentation.'),
-     el('div',{class:'controls'},el('a',{class:'btn',href:'#/help'},'Help Center'),
-       el('a',{class:'btn',href:'#/privacy'},'Privacy'),el('a',{class:'btn',href:'#/open-source'},'Open-source docs'))));
+   section(t('home.passportHeading'),
+     para(t('home.passportBody')),
+     el('a',{class:'btn primary',href:'#/passport'},t('home.openPassport'))),
+   section(t('home.privacyHeading'),
+     list([t('home.privacyItem1'),t('home.privacyItem2'),t('home.privacyItem3'),t('home.privacyItem4')])),
+   section(t('home.popularHeading'),
+     para(t('home.popularNote')),
+     el('div',{class:'card-grid'},popularCards(6))),
+   section(t('home.capabilitiesHeading'),
+     para(t('home.capabilitiesIntro')),
+     list([t('home.capability1'),t('home.capability2'),t('home.capability3'),
+       t('home.capability4'),t('home.capability5'),t('home.capability6')])),
+   section(t('home.workflowsHeading'),
+     el('div',{class:'card-grid'},WORKFLOW_PRESETS.map(presetCard))),
+   section(t('home.helpHeading'),
+     para(t('home.helpBody')),
+     el('div',{class:'controls'},el('a',{class:'btn',href:'#/help'},t('home.helpCenter')),
+       el('a',{class:'btn',href:'#/privacy'},t('home.privacyLink')),el('a',{class:'btn',href:'#/open-source'},t('home.openSourceDocs')))));
 }
 export function studioPage(root,studio){
   const iconWrap=el('div',{class:'studio-icon large','aria-hidden':'true'});
-  iconWrap.innerHTML=STUDIO_ICONS[studio.id];
-  root.append(el('section',{class:'studio-hero',style:`--accent:${studio.accent}`},iconWrap,
+  iconWrap.innerHTML=STUDIO_ICONS[studio.id]||'';
+  const tools=toolsOfStudio(studio.id);
+  root.append(el('section',{class:'studio-hero',dataset:{studio:studio.id}},iconWrap,
       el('div',{},el('p',{class:'eyebrow'},studio.material),el('h1',{},studio.name),
-        el('p',{class:'studio-tag'},studio.tag),para(studio.desc))),
-    el('div',{class:'card-grid'},toolsOfStudio(studio.id).map(toolCard)));
+        el('p',{class:'studio-tag'},studio.tag),el('p',{class:'lede'},studio.desc),
+        el('p',{class:'hint'},t('studio.toolsLine',{count:tools.length})))),
+    el('h2',{class:'visually-hidden'},t('studio.toolsHeading',{studio:studio.name})),
+    el('div',{class:'card-grid'},tools.map(toolCard)));
 }
 export function allToolsPage(root){
-  const search=el('input',{type:'search',placeholder:'Search 75 tools — try “thumbnail”, “hash”, “subtitle”…',
-    'aria-label':'Search tools'});
+  const search=el('input',{type:'search',enterkeyhint:'search',autocomplete:'off',
+    placeholder:t('search.toolsPlaceholder',{count:TOOLS.length}),
+    'aria-label':t('search.toolsLabel')});
+  const studioFilter=selectInput([['',t('search.allStudios')],...STUDIOS.map(s=>[s.id,s.name])],'');
+  const count=el('p',{class:'hint',role:'status','aria-live':'polite'});
   const grid=el('div',{class:'card-grid'});
-  const render=()=>{const q=search.value.trim().toLowerCase();
-    const hits=TOOLS.filter(t=>!q||(t.id+' '+t.name+' '+t.desc+' '+t.keywords).toLowerCase().includes(q));
+  const render=()=>{
+    const tokens=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const hits=TOOLS.filter(tool=>(!studioFilter.value||tool.studio===studioFilter.value)
+      &&tokens.every(tok=>(tool.id+' '+tool.name+' '+tool.desc+' '+(tool.keywords||'')).toLowerCase().includes(tok)));
+    count.textContent=t('search.toolsCount',{count:hits.length,total:TOOLS.length});
     grid.replaceChildren(...(hits.length?hits.map(toolCard)
-      :[el('p',{},'No tools match that search. Try a format (PDF, SRT) or a task (compress, merge).')]));};
-  search.addEventListener('input',render);render();
-  root.append(el('h1',{},'All Tools'),para(`${TOOLS.length} genuinely local tools. Press Ctrl/Cmd+K anywhere for the command center.`),
-    field('Search tools',search),grid);
+      :[emptyState(t('search.noMatch'),t('search.noMatchHint'),
+          el('button',{class:'btn small',type:'button',onclick:()=>{
+            search.value='';studioFilter.value='';render();search.focus();}},t('search.clearFilters')))]));
+  };
+  search.addEventListener('input',render);
+  studioFilter.addEventListener('change',render);
+  render();
+  root.append(el('h1',{},t('title.allTools')),para(t('search.allToolsIntro',{count:TOOLS.length})),
+    el('div',{class:'controls'},field(t('search.toolsLabel'),search),field(t('search.studioField'),studioFilter)),count,
+    el('h2',{class:'visually-hidden'},t('title.allTools')),grid);
 }
 export async function workspacePage(root){
-  const list=await projects.list();
-  root.append(el('h1',{},'Creative Workspace'),
-    para('Manage a whole project without bouncing between disconnected tools: create a project, add assets, run Publishing Passport checks, and export a delivery package. Everything stays in this browser.'),
-    el('div',{class:'controls'},el('a',{class:'btn primary',href:'#/passport'},'Publishing Passport'),
-      el('a',{class:'btn',href:'#/projects'},'Projects & backups'),
-      el('a',{class:'btn',href:'#/tools'},'All Tools')),
-    section('Your projects',list.length
-      ?el('div',{class:'card-grid'},list.map(p=>el('article',{class:'tool-card'},
-          el('h3',{},p.name),para(`${p.assets.length} asset(s) · updated ${new Date(p.updatedAt).toLocaleString()}`),
-          el('a',{class:'btn small',href:'#/passport'},'Open in Passport'))))
-      :para('No projects yet — create your first in the Publishing Passport.')),
-    section('Workflow presets',el('div',{class:'card-grid'},WORKFLOW_PRESETS.map(p=>
-      el('article',{class:'tool-card'},el('h3',{},p.name),para(p.guidance))))),
-    section('Studios',el('div',{class:'card-grid'},STUDIOS.map(studioCard))));
+  await import('./lib/i18n-passport.js').catch(()=>{});
+  let list=[],listFailed=false,loadError=null;
+  // Degraded reads must not look empty/complete.
+  try{const r=await projects.listWithStatus();list=r.projects;
+    loadError=r.errors[0]||null;listFailed=!!loadError&&!list.length;}
+  catch{listFailed=true;}
+  const when=p=>{const d=new Date(p.updatedAt);return Number.isNaN(d.getTime())?t('common.unknownDate'):formatDateTime(d);};
+  const storageLine=el('p',{class:'hint'},t('settings.storageChecking'));
+  storageEstimate().then(e=>{
+    storageLine.textContent=e&&e.quota
+      ?t('workspace.storageLine',{used:formatBytes(e.usage),quota:formatBytes(e.quota)})
+      :t('workspace.storageUnknown');
+  }).catch(()=>{storageLine.textContent=t('workspace.storageUnknown');});
+  const projectGrid=el('div',{}),orgSlot=el('div',{});
+  let org=null; // folders/tags UI, lazy-loaded below (off homepage graph)
+  const filter=el('input',{type:'search',enterkeyhint:'search',autocomplete:'off',
+    placeholder:t('workspace.filterPlaceholder'),
+    'aria-label':t('workspace.filterLabel')});
+  const sort=selectInput([['updated',t('workspace.sortUpdated')],
+    ['name',t('workspace.sortName')],['assets',t('workspace.sortAssets')]],'updated');
+  const assetCount=p=>Array.isArray(p.assets)?p.assets.length:0;
+  const renderProjects=()=>{
+    const q=filter.value.trim().toLowerCase();
+    const shown=list.filter(p=>(!q||String(p.name||'').toLowerCase().includes(q))
+        &&(!org||org.matches(p)))
+      .sort((a,b)=>sort.value==='name'
+        ?String(a.name||'').localeCompare(String(b.name||''),getLocale())
+        :sort.value==='assets'?assetCount(b)-assetCount(a)
+        :(b.updatedAt||0)-(a.updatedAt||0));
+    projectGrid.replaceChildren(shown.length
+      ?el('div',{class:'card-grid'},shown.map(p=>el('article',{class:'tool-card'},
+          // Title link: bigger 320px tap target than Open alone.
+          el('h3',{},el('a',{href:'#/passport/'+encodeURIComponent(p.id)},
+            String(p.name||t('passport.common.untitledProject')))),
+          para(`${t('workspace.assets',{count:assetCount(p)})} · ${t('workspace.updated',{date:when(p)})}`),
+          org?org.card(p):null,
+          el('a',{class:'btn small',href:'#/passport/'+encodeURIComponent(p.id)},
+            t('passport.workspace.openInPassport')))))
+      :emptyState(t('workspace.noMatch'),t('workspace.noMatchHint'),
+          el('button',{class:'btn small',type:'button',onclick:()=>{
+            filter.value='';orgSlot.querySelector('button')?.click();
+            renderProjects();filter.focus();}},t('workspace.clearFilter'))));
+  };
+  filter.addEventListener('input',renderProjects);
+  sort.addEventListener('change',renderProjects);
+  if(list.length&&!listFailed){renderProjects();
+    if(!loadError){
+      const loadOrganize=()=>import('./lib/project-organize.js').then(m=>{
+        // Resolving after leaving Workspace must not mount detached.
+        if(!/^#\/?workspace\/?$/.test(location.hash))return;
+        org=m.createOrganizeUI(el,field,selectInput,()=>list,renderProjects);
+        orgSlot.replaceChildren(org.node);
+        // Grid re-render must not drop focus placed while loading.
+        const focusKey=captureFocus(projectGrid);
+        renderProjects();restoreFocus(projectGrid,focusKey);
+      }).catch(()=>{orgSlot.replaceChildren(el('div',{class:'controls'},
+        el('p',{class:'status warn',role:'status'},
+          t('passport.workspace.organizeLoadFailed')),
+        // In-place retry for a dropped chunk (no full reload).
+        el('button',{class:'btn small',type:'button',
+          onclick:e=>{e.currentTarget.disabled=true;loadOrganize();}},
+          t('common.retry'))));
+        announce(t('passport.workspace.organizeLoadFailed'));});
+      loadOrganize();}}
+  const retryBtn=el('button',{class:'btn primary small',type:'button',onclick:async e=>{
+    if(e.currentTarget.disabled)return; // double-click guard
+    e.currentTarget.disabled=true;
+    root.replaceChildren();await workspacePage(root);
+    const h=root.children?.[0];
+    if(h&&root.isConnected){h.tabIndex=-1;h.focus({preventScroll:true});}}},
+    t('common.retry'));
+  root.append(el('h1',{},t('workspace.heading')),
+    para(t('passport.workspace.intro')),
+    storageLine,
+    el('div',{class:'controls'},
+      el('a',{class:'btn primary',href:'#/passport'},
+        t('passport.common.publishingPassport')),
+      el('a',{class:'btn',href:'#/projects'},
+        t('passport.workspace.projectsBackups')),
+      el('a',{class:'btn',href:'#/tools'},t('passport.workspace.allTools')),
+      el('a',{class:'btn',href:'#/favorites'},t('workspace.favorites')),
+      el('a',{class:'btn',href:'#/recent'},t('workspace.recent')),
+      el('a',{class:'btn',href:'#/help'},t('passport.workspace.helpGuides'))),
+    section(t('workspace.projectsHeading'),
+      loadError&&list.length?el('div',{class:'controls'},
+        el('p',{class:'status warn',role:'status'},
+          t('passport.persist.loadDegraded',{error:loadError.message})),
+        retryBtn):null,
+      listFailed
+      ?emptyState(t('passport.workspace.loadFailedTitle'),
+          t('passport.workspace.loadFailedBody'),
+          retryBtn,
+          el('a',{class:'btn small',href:'#/projects'},
+            t('passport.workspace.projectsBackups')))
+      :list.length
+      ?el('div',{},el('div',{class:'controls'},
+          field(t('workspace.filterLabel'),filter),field(t('workspace.sortLabel'),sort)),
+          orgSlot,projectGrid)
+      :emptyState(t('passport.workspace.noProjectsTitle'),
+          t('passport.workspace.noProjectsBody'),
+          el('a',{class:'btn primary small',href:'#/passport'},
+            t('passport.workspace.createProject')))),
+    section(t('passport.workspace.workflowPresets'),
+      el('div',{class:'card-grid'},WORKFLOW_PRESETS.map(presetCard))),
+    section(t('passport.workspace.studios'),
+      el('div',{class:'card-grid'},STUDIOS.map(studioCard))));
 }
-export function favoritesPage(root){
-  const favs=prefs.favorites.map(id=>TOOLS.find(t=>t.id===id)).filter(Boolean);
-  root.append(el('h1',{},'Favorites'),
-    favs.length?el('div',{class:'card-grid'},favs.map(toolCard))
-      :para('No favorites yet. Tap the star on any tool card to pin it here.'));
-}
-export function recentPage(root){
-  const rec=prefs.recent.map(id=>TOOLS.find(t=>t.id===id)).filter(Boolean);
-  root.append(el('h1',{},'Recent Activity'),
-    rec.length?el('div',{class:'card-grid'},rec.map(toolCard))
-      :para('Tools you open will appear here, stored only in this browser.'));
-}
-export function settingsPage(root,applyTheme){
-  const theme=selectInput([['auto','Auto (system)'],['light','Light — porcelain'],['dark','Dark — graphite']],prefs.theme);
-  theme.addEventListener('change',()=>{prefs.theme=theme.value;applyTheme();});
-  const settings=prefs.settings;
-  const motion=el('input',{type:'checkbox',checked:settings.reduceMotion||undefined});
-  motion.addEventListener('change',()=>{prefs.settings={...prefs.settings,reduceMotion:motion.checked};
-    document.documentElement.classList.toggle('reduce-motion',motion.checked);});
-  root.append(el('h1',{},'Settings'),
-    field('Theme',theme),field('Reduce motion (in addition to your system setting)',motion),
-    section('Keyboard',list(['Ctrl/Cmd + K — command center','Arrow keys — move in the Creative Command Dock and command results','Esc — close dialogs'])),
-    section('Your local data',para('Favorites, recent tools, settings and projects are stored in this browser only (localStorage + IndexedDB). Clearing site data removes them; export project backups from Projects.')));
-}
-const simplePage=(title,...blocks)=>(root)=>root.append(el('h1',{},title),...blocks);
-export const helpPage=simplePage('Help Center',
-  section('Getting started',list([
-    'Pick a studio from the Creative Command Dock, or press Ctrl/Cmd+K and search.',
-    'Drop a file onto a tool. Processing happens on your device; watch the status line for results and honest limitations.',
-    'Download your result, or add assets to a project and run Publishing Passport checks before delivery.'])),
-  section('Limits & formats',para('Each tool states its formats and size limit. Limits protect your browser from running out of memory — they are not paywalls. Codec support depends on your browser: if a video or audio file cannot be decoded, Finalora says so instead of guessing.')),
-  section('Troubleshooting',list([
-    'PDF tools need library code from cdnjs on first use — if you are offline they will explain and stop; your file is never uploaded.',
-    'Segment export (V10) needs MediaRecorder; where unsupported you get a clear message, not a fake export.',
-    'Projects missing? They live in this browser’s storage. Restore from a backup JSON on the Projects page.'])));
-export const aboutPage=simplePage('About Finalora',
-  para('Finalora — Create. Refine. Deliver. — is a privacy-first digital content preparation, quality control and professional delivery workspace for creators, freelancers, professionals and organizations.'),
-  para('Its vision: become the final destination for digital content before it reaches the world. One beautifully engineered instrument instead of dozens of disconnected utility sites — with your files staying on your device.'),
-  section('Principles',list(['Exceptional originality','Uncompromising visual craftsmanship',
-    'Genuine practical usefulness','Privacy-first processing','Minimal operational costs',
-    'Intuitive human interaction','High computational performance','Sustainable solo-founder maintenance',
-    'Strong security and reliability','Evidence-based quality verification'])),
-  section('Editions',para('This is the noncommercial community edition: all 75 tools, free, no account. Future Professional/Studio editions (advanced batch workflows, branded reports, templates, optional sync) are planned only after customer validation and would run on separate commercial infrastructure — never as fake client-side paywalls here.')));
-export const privacyPage=simplePage('Privacy Policy',
-  para('Finalora is designed so your files never need to leave your device.'),
-  section('What happens to your files',list([
-    'Supported tools process files locally in your browser (Canvas, Web Audio, Web Crypto, IndexedDB).',
-    'There is no mandatory registration, cloud storage, hidden upload, or third-party tracking by default.',
-    'Document Lab loads pinned pdf-lib/pdf.js library code from cdnjs.cloudflare.com (SRI-verified) only when you open those tools. Only library code is fetched; document contents are not sent anywhere.',
-    'Downloads are generated locally as blobs.'])),
-  section('Local storage',para('Projects, favorites, recent tools and settings are stored in your browser (IndexedDB/localStorage). We cannot see them. Clearing browsing/site data can delete them — export backups.')),
-  section('What we never claim',para('Hashes and source registers do not prove ownership. The Publishing Passport does not guarantee copyright compliance, monetisation, authenticity or platform acceptance.')));
-export const termsPage=simplePage('Terms of Use',
-  para('Finalora community edition is provided as-is, without warranty. You are responsible for the files you process and for having the rights to use them.'),
-  section('Acceptable use',list(['Only process content you own or are authorised to use.',
-    'Watermarks, hashes and registers are records, not legal proof.',
-    'Publishing guidance presets are preparation help, not platform policy or acceptance guarantees.',
-    'Do not use Finalora to infringe copyright or misrepresent authenticity.'])),
-  section('Availability',para('Browser capabilities vary; some tools report honest unsupported states. Features may change between versions — see the Changelog.')));
-export const accessibilityPage=simplePage('Accessibility',
-  para('Finalora targets WCAG 2.2 AA: semantic HTML, keyboard operation, visible focus, labelled controls, status announcements, contrast-checked porcelain/graphite themes, reduced-motion support and static fallbacks for dimensional graphics.'),
-  section('Known gaps',para('Canvas previews (waveforms, contact sheets) are visual; numeric results are always also given as text/tables. Screen-reader testing across every tool is ongoing — unverified areas are recorded in the project quality ledger rather than claimed as passed.')),
-  para('Found a barrier? The Help Center explains workarounds; accessibility fixes are treated as defects, not enhancements.'));
-export const openSourcePage=simplePage('Open-source documentation',
-  para('Finalora’s community edition is a dependency-light static site: modular vanilla JavaScript, no build step, relative paths, hash routing. That keeps it fast on slow connections and maintainable by a solo founder.'),
-  section('Repository documents',list(['README.md — overview and live link','ARCHITECTURE.md — decisions and data flow',
-    'SECURITY.md — threat model','PRIVACY.md — privacy architecture','CONTRIBUTING.md — how to help',
-    'TESTING.md — how verification works','DEPLOYMENT.md — GitHub Pages (main / root) and fallbacks',
-    'docs/DESIGN.md — three concepts and Design DNA','docs/VERIFICATION.md — tool-by-tool matrix',
-    'docs/QUALITY-LEDGER.md — honest 20-check evidence ledger'])),
-  section('Licence status',para('No open-source licence has been chosen yet by the owner. Until one is added, default copyright applies — please do not redistribute the code. Third-party libraries (pdf-lib, pdf.js) remain under their own licences; see the asset/licence inventory in the repository.')));
-export const changelogPage=simplePage('Changelog',
-  section('1.0.0 — 2026-12-18',list([
-    'First complete community edition: six studios, 75 local tools, Publishing Passport, projects with IndexedDB persistence.',
-    'Creative Command Dock + Ctrl/Cmd+K command center, porcelain/graphite themes, original SVG identity.',
-    'Node test suite for pure logic; CI validation workflow; GitHub Pages from main/root configuration documented.'])));
-export const roadmapPage=simplePage('Roadmap',
-  section('Next',list(['Live deployment verification on the chosen host (GitHub Pages main/root or approved free fallback).',
-    'Screenshot-based visual critique across desktop/tablet/mobile and remediation.',
-    'More browser-matrix testing (Chrome, Edge, Firefox, Safari).'])),
-  section('Later, if validated',list(['Professional edition: advanced batch workflows, custom passports, branded client reports, templates.',
-    'Studio edition: team collaboration and optional sync on commercial infrastructure.',
-    'Additional languages via the translation-ready architecture — only complete translations, never placeholders.'])),
-  para('Roadmap items are intentions, not promises or release dates.'));
