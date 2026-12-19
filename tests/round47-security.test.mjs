@@ -189,7 +189,11 @@ const walk=dir=>{for(const e of readdirSync(dir,{withFileTypes:true})){
   else if(e.name.endsWith('.js'))jsFiles.push(p);}};
 walk(new URL('../js/',import.meta.url));
 const read=u=>readFileSync(u,'utf8');
-const rel=u=>decodeURIComponent(u.pathname).split('/finalora/')[1];
+// Repo-relative path, independent of the checkout directory name:
+// CI checks out to .../Finalora/Finalora/, local dev to .../finalora/ —
+// splitting on a hard-coded folder name yields undefined in CI.
+const rootPath=decodeURIComponent(new URL('../',import.meta.url).pathname);
+const rel=u=>decodeURIComponent(u.pathname).slice(rootPath.length);
 
 test('inventory: no eval/Function/document.write/insertAdjacentHTML',()=>{
   for(const f of jsFiles){

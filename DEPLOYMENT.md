@@ -46,6 +46,28 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 62 CI failure fix (2026-12-19)
+
+CI #1 (Node 22, ubuntu) failed 1/1624:
+`tests/round47-security.test.mjs` innerHTML inventory
+expected `['js/app.js','js/pages.js']`, got
+`[undefined, undefined]`. Cause: the test derived
+repo-relative paths by splitting on the hard-coded local
+folder name `/finalora/`; the Actions checkout path is
+`.../Finalora/Finalora/` (capital F), so the split found
+no match. Fix: derive paths relative to the repository
+root URL (`new URL('../', import.meta.url)`), independent
+of checkout directory name. Security invariant unchanged.
+Verified: failure reproduced with the CI pathname; full
+suite 1624/1624 green both locally and from a CI-shaped
+checkout path (`.../Finalora/Finalora/`). No shipped code
+changed. No push was made in Round 62 — the parent agent
+pushes, then CI must go green before it is called fixed.
+
+Suggested commit message: "Finalora Round 62: fix CI
+innerHTML inventory path derivation (checkout-name
+independent)".
+
 ## Round 61 pre-push audit (2026-12-19, supersedes Round 60 numbers)
 
 Live re-QA of v1.1.1: all Round 60 defects PASS after SW
