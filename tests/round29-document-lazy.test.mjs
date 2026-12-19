@@ -100,7 +100,7 @@ test('round29 document lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
+test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (66: D09 pass-61; 64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -153,7 +153,7 @@ test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updat
      readability:{readingEase:70,gradeLevel:7,band:'fairly easy',
        wordsPerSentence:10,syllablesPerWord:1.4},
      topWords:[{word:'money',count:3}]},{generatedAt:at})),
-    '03d8eb220a8ba3b3bb4c0144c09e016b732ba7e570e0cd87f7905f75ba52ad73');
+    'fdac706e8d3d5d8485434954cea0dd4a5947fe72218882f76fc3b86978ea94c9');
   // Round 41 pass 40: D10 malformed/absurd-fact guard + fuller exports changed bytes on purpose.
   assert.equal(h(records.docChecklistExports(
     {files:[{name:'a.pdf',size:1000,type:'application/pdf'}],

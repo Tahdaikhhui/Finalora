@@ -576,20 +576,27 @@ export function cleanExportExports(input,{fileName='',generatedAt=null}={}){
 // mirror/swap copies that disagree with the derived transform
 // downgrade (previously Ready); bidi name/stamp stripped and the
 // derived output perimeter joins the CSV.
+// Round 66 pass 61 (I12): caller megapixel/flag/RGBA/aspect/
+// diagonal copies, a 1-pixel source and bidi/control format
+// downgrade (previously Ready/threw); forged name/stamp dropped.
 export function rotateAnalysis({width,height,degrees=0,flipH=false,
     flipV=false,format='image/png',outputWidth:callerOutW=null,
     outputHeight:callerOutH=null,sourcePixels:callerSrcPx=null,
     outputPixels:callerOutPx=null,cornerPct:callerCorner=null,
     mirrored:callerMirrored=null,
-    dimensionsSwapped:callerSwapped=null}={}){
+    dimensionsSwapped:callerSwapped=null,...caller}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height'),
     raw=finite(degrees,'degrees');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
   if(w<=0||h<=0)throw new Error('width and height must be positive.');
   if(w>1_000_000||h>1_000_000)
     throw new Error('width and height are implausibly large.');
-  const formatBad=typeof format!=='string';
-  format=String(format??'').replace(/[\r\n]+/g,' ').trim().toLowerCase();
+  const formatBad=typeof format!=='string'
+    ||/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+      .test(format);
+  format=String(format??'')
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim().toLowerCase();
   if(!['image/png','image/jpeg','image/webp'].includes(format))
     throw new Error('format must be image/png, image/jpeg or image/webp.');
   const fractional=wRaw!==w||hRaw!==h;
@@ -600,7 +607,7 @@ export function rotateAnalysis({width,height,degrees=0,flipH=false,
     ||(flipV!==true&&flipV!==false);
   let invalidRequest=fractional||angleImprecise||flipBad
     ||[width,height,degrees].some(v=>typeof v!=='number')
-    ||formatBad||Math.max(w,h)/Math.min(w,h)>1000;
+    ||formatBad||w<2||h<2||Math.max(w,h)/Math.min(w,h)>1000;
   flipH=flipH===true;flipV=flipV===true;
   const deg=((raw%360)+360)%360,rad=deg*Math.PI/180;
   const cos=Math.abs(Math.cos(rad)),sin=Math.abs(Math.sin(rad));
@@ -630,7 +637,31 @@ export function rotateAnalysis({width,height,degrees=0,flipH=false,
       &&callerSwapped!==dimensionsSwapped)
     ||[callerSrcPx,callerOutPx,callerCorner].some(v=>v!==null
       &&v!==undefined&&typeof v!=='number');
-  if(callerMismatch)invalidRequest=true;
+  const callerMismatch61=['verdict','reasons','inconsistentFacts',
+      'invalidRequest','callerMismatch','callerOutputDisagrees']
+      .some(k=>k in caller)
+    ||[['sourceMegapixels',round(w*h/1e6,2)],
+      ['outputMegapixels',round(outW*outH/1e6,2)],
+      ['pixelDeltaPct',round((outW*outH/(w*h)-1)*100,1)],
+      ['sourceRgbaMiB',round(w*h*4/1048576,2)],
+      ['outputRgbaMiB',round(outW*outH*4/1048576,2)],
+      ['aspectIn',round(w/h,4)],['aspectOut',round(outW/outH,4)],
+      ['effectiveDegrees',round((deg+(flipH&&flipV?180:0))%360,2)],
+      ['fullTurns',Math.floor(Math.abs(raw)/360)],
+      ['sourceDiagonalPx',round(Math.hypot(w,h),1)],
+      ['outputDiagonalPx',round(Math.hypot(outW,outH),1)],
+      ['outputPerimeterPx',2*(outW+outH)],
+      ['stripAspect',round(Math.max(w,h)/Math.min(w,h),2)]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'
+          ||Math.abs(caller[k]-d)>0.011))
+    ||[['rightAngle',rightAngle],['transparentCorners',!rightAngle],
+      ['tooLarge',tooLarge],['lossyReencode',lossyReencode],
+      ['identityTransform',deg===0&&!flipH&&!flipV],
+      ['orientationChanged',
+        (w>h)!==(outW>outH)&&(w!==h)&&(outW!==outH)]]
+      .some(([k,d])=>caller[k]!==undefined&&caller[k]!==d);
+  if(callerMismatch||callerMismatch61)invalidRequest=true;
   const reasons=[`Normalised angle is ${round(deg,2)} degrees${flipH?', flipped horizontally':''}${flipV?', flipped vertically':''}; output bounds are ${outW}x${outH}.`];
   if(fractional)reasons.push(`Source dimensions ${wRaw}x${hRaw} are not whole pixels; the plan uses ${w}x${h}, so bounds may differ from the decoded image.`);
   if(angleImprecise)reasons.push('The requested angle is so large that its fractional turn cannot be represented exactly; the normalised angle is approximate.');
@@ -669,7 +700,8 @@ export function rotateAnalysis({width,height,degrees=0,flipH=false,
     aspectIn:round(w/h,4),aspectOut:round(outW/outH,4),
     effectiveDegrees:round((deg+(flipH&&flipV?180:0))%360,2),
     fullTurns:Math.floor(Math.abs(raw)/360),
-    callerOutputDisagrees,callerMismatch,
+    callerOutputDisagrees,
+    callerMismatch:callerMismatch||callerMismatch61,
     sourceDiagonalPx:round(Math.hypot(w,h),1),
     outputDiagonalPx:round(Math.hypot(outW,outH),1),
     outputPerimeterPx:2*(outW+outH),
@@ -678,12 +710,15 @@ export function rotateAnalysis({width,height,degrees=0,flipH=false,
 }
 export function rotateExports(input,{fileName='',generatedAt=null}={}){
   const a=rotateAnalysis(input);
-  const oneLine=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim();
+  const oneLine=v=>{const t=(typeof v==='string'?v:'')
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+      ?'':t;};
   return reportExports({title:'Finalora I12 — Rotate / Flip',
-    tool:'Finalora I12 Rotate Flip',fileName:oneLine(fileName),
-    generatedAt:oneLine(generatedAt)||null,analysis:a,
+    tool:'Finalora I12 Rotate Flip',
+    fileName:oneLine(fileName).slice(0,255),
+    generatedAt:oneLine(generatedAt).slice(0,64)||null,analysis:a,
     csv:metricCsv([['source_width',a.width],['source_height',a.height],
       ['degrees',a.degrees],['flip_h',a.flipH],['flip_v',a.flipV],
       ['output_width',a.outputWidth],['output_height',a.outputHeight],

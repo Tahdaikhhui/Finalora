@@ -11,7 +11,32 @@ does not own are listed as coordinator actions at the end, not silently
 skipped.
 
 **Summary: 87 requirements checked — 79 Done, 8 Partial, 0 Missing**
-(Round 57 re-sweep downgraded Changelog, Help and Open-source to
+(Round 66 re-check, 2026-12-19: table row counts re-counted
+programmatically — exactly 79 Done / 8 Partial / 0 Missing —
+and spot-checked against code on disk; **count unchanged, no
+row changed status**. The 8 Partials are still the same eight,
+each limit still true in code: CSS-3D hero with no WebGL
+(§11), Accessibility with no screen-reader pass (§12), Video
+Lab with no vendored WebCodecs engine (§13), Audio Lab WAV-only
+with no MP3/AAC encoder (§15), Document Lab with no OCR (§17),
+Complete English with English the only complete locale in the
+registry (§23), Unicode filenames with no embedded Unicode PDF
+font (§23), RTL readiness unverified rendered (§23). Spot
+checks that held: Help limits/BS.1770/JPEG XL/translation copy
+matches the registry; Open-source page still names all 23
+documents on disk (9 root + 14 docs/); Round 65 pre-file
+panels are in code as live-verified (A01/V01 intro + disabled
+button, A07 exactly-3-mode selector disabled pre-file).
+One inconsistency found, flagged not hidden: the in-app
+Changelog summary in `js/lib/i18n-longform.js` still reads
+"1.1.0 — live (Rounds 2–59; Round 60 QA fixes pending)" while
+SW v48 / Round 65 is live — it understates what is deployed
+(it does not overclaim unshipped work, and points to
+`CHANGELOG.md` as the full record), so the Changelog row
+stays Done this round with a coordinator re-sync action below;
+if that copy is not re-synced, downgrade the row to Partial
+at the next sweep, per the Round 38/57 precedent.
+Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
 loudness, Open-source listed 12 of 23 documents — then the same
@@ -45,10 +70,18 @@ set, CI, 100/100 evidence protocol, no-fake/demo rules, honest
 limitations) are swept in `docs/MASTER-REQUIREMENTS-SWEEP.md`
 (Round 38), which also dispositions every Partial below.
 
-Verification is Node/static only. No real-browser pass was run in
-this workstream, so rendered behaviour for Rounds 2+ remains
-unverified and the quality ledger stays at an honest 20/100 until
-Phase A rendered evidence exists at one revision.
+Verification for this map is Node/static plus the live-browser
+spot-checks recorded in `docs/VERIFICATION.md` — most recently
+the Round 65 live re-QA (SW v48, 2026-12-19): A01/V01
+metadata-removal panels + honest disclaimer visible pre-file
+with disabled button PASS, A07 mode selector visible pre-file
+(exactly 3 modes, disabled) PASS, SW toast single-line PASS,
+homepage PASS. Short-viewport (~845×403) dock compactness was
+**not** verified in that pass (browser could not resize) and
+remains pending — first item of the next Phase A slice. The
+quality ledger stays at an honest 20/100 until Phase A
+rendered evidence exists at one revision; none of the above
+moves a compliance row by itself.
 
 ## §11 Homepage
 
@@ -90,7 +123,7 @@ placeholder/lorem/“coming soon” pages exist.
 | Terms | Done | As-is, acceptable use, guidance ≠ platform policy |
 | Accessibility | Partial | WCAG 2.2 AA target and known gaps stated; canvas previews have text equivalents, but screen-reader passes across every tool are unverified and the page says so |
 | Open-source | Done *(Round 57 re-synced)* | Repository document list names all 23 documents on disk (9 root + 14 docs/, drafts labelled as drafts in their filenames); honest licence status (none chosen yet; vendored libs keep theirs) |
-| Changelog | Done *(Round 57 re-synced)* | Page summarises 1.0.0 + 1.1.0-unreleased (Rounds 2–57, Phase H + gigabyte + lazy-split headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`; round range pinned in `tests/round57-compliance.test.mjs` |
+| Changelog | Done *(Round 57 re-synced; Round 66 spot-check — see summary)* | Page summarises 1.0.0 + 1.1.0 live (in-app copy currently "Rounds 2–59; Round 60 QA fixes pending", Phase H + gigabyte + lazy-split headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. Round 66: that in-app range now lags the live SW v48 / Round 65 deployment — understating, not overclaiming; coordinator re-sync owed (below), downgrade to Partial next sweep if not done |
 | Roadmap | Done *(Round 38 re-synced; Round 57 re-verified)* | Page mirrors `ROADMAP.md` Phases A–H (still the current phase set) incl. Phase H caption translation/Web Install/JPEG XL with honest per-phase status/limits/done-when + explicitly-not-planned; Phase G states extraction complete, no second locale yet |
 | Navigation | Done | Header nav, Creative Command Dock (studios + Passport, roving tabindex), footer, breadcrumbs on tool pages, command center |
 | Metadata | Done *(Round 15)* | Per-route title/description/og/twitter in `js/app.js`; canonical honestly stays on the base URL (hash routes are not indexable). Long-form/workspace/passport/projects/favorites/recent/settings previously got a generic description — each now has its own `desc.*` catalogue entry |
@@ -224,17 +257,18 @@ A01–A12, C01–C12, D01–D12, E01–E12 (75 total; also locked by
 - **§23** Extraction complete (Caption R17, Audio R18, Delivery R19, Video R20, Image R21, Document R22, Passport R23, long-form R24) and per-locale lazy loading architecture ready (R26); a second locale still needs actual translation + registry/loader entries + studio namespace wiring + completeness gate; CSV BOM done Round 39 in `js/ui.js`
   `downloadText` and Passport ZIP-internal CSVs; RTL needs a real complete RTL
   locale to verify.
-- **§12** Round-57 downgrades to close by re-syncing
-  `js/lib/i18n-longform.js` (not owned here): Changelog round range
-  2–38 → current + Phase H/streaming/lazy-split headlines; Help
-  limits (delivery/ZIP 200 MB → registry 2048 MiB/2 GiB guard/8 GiB
-  streaming), Passport loudness (RMS estimate → BS.1770), Caption/
-  Image guides + Phase H; Open-source document list 12 → current
-  set. Pin round range/limits in tests on re-sync. Roadmap copy
-  re-verified current (Phases A–H). Screen-reader passes remain
-  the Accessibility page's stated open gap. Observation (not a
-  downgrade): Privacy page does not yet mention browser-managed
-  Translator language-pack downloads (C09) — worth a line on the
-  same pass.
+- **§12** Round-57 downgrades were closed by re-syncing
+  `js/lib/i18n-longform.js` (Help limits, BS.1770 loudness,
+  Caption/Image Phase H guides, Open-source 23-document list,
+  Privacy Translator-pack disclosure — all re-verified in code
+  at the Round 66 spot-check). **New Round 66 action:** the
+  in-app Changelog summary still reads "Rounds 2–59; Round 60
+  QA fixes pending" while SW v48 / Round 65 is live — re-sync
+  the round range/headlines in `js/lib/i18n-longform.js` (not
+  owned here) and update its test pins; if not done by the
+  next sweep, downgrade the Changelog row to Partial (78/9/0)
+  per the Round 38/57 precedent. Roadmap copy re-verified
+  current (Phases A–H). Screen-reader passes remain the
+  Accessibility page's stated open gap.
 - Service-worker precache: this file is documentation only (not
   precached, consistent with other `docs/` files).

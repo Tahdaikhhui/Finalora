@@ -140,7 +140,7 @@ test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
      'thumbnailGenExports']);
 });
 
-test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -169,7 +169,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
       {name:'9:16',width:608,height:1080},
       {name:'1:1',width:1080,height:1080}]},
     {fileName:'clip.mp4',generatedAt:at})),
-    'c144c9030d046e8b4c7d053f8f1b761a4dc5c4f0d4c75ab449bf9b3aa785f40c');
+    '5962eae7b63511f9a0593c6bf0f07d0f529dfce776f182dc11ed3fc50bf4d102');
   assert.equal(h(frames.frameExtractExports(
     {timestampSec:65,durationSec:120,width:1920,height:1080,
      scalePct:50,format:'image/jpeg',qualityPct:92,fps:25},

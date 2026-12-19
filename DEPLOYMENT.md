@@ -46,6 +46,38 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 66 pre-push audit (2026-12-19, supersedes Round 65 numbers)
+
+Round 66, all local and pending push: design pass 61
+(`.eyebrow` material plaque, CSS margin 252 vs unchanged
+13,200 guard), tool pass 61 (D09/I13/V03/I12/A02/C04/E03
+derived-not-trusted hardening), Round 65 live re-QA
+evidence in QA docs (A01/V01/A07 discoverability PASS;
+short-viewport dock NOT VERIFIED, stays pending; ledger
+20/100 honest), compliance re-check 79/8/0 unchanged,
+in-app Changelog/Roadmap copy re-synced. No push was
+made in Round 66 — the parent agent pushes live, then
+QAs (short-viewport dock first).
+
+| Measure | Value |
+|---|---|
+| Files in tree | 334 |
+| **Push set** | **328 files, ~7,514,773 B** at audit time; re-run on frozen tree |
+| Limits | ≤ 2,000 files, ≤ 16,777,216 bytes / 16 MiB |
+| Binary exclusions | 5 PNGs, 294,897 B total (separate upload; already live) |
+| `.github` exclusions | 1 file: `.github/workflows/ci.yml` (1,255 B; already live, CI green) |
+| Invalid UTF-8 / symlinks | 0 / 0 |
+| References checked | 944; 0 missing, 7 pointing at binary-excluded PNGs |
+| Registry vs handlers | 75 tool ids, 75 handlers, 0 missing, 0 orphan |
+| Secret / local-path scan | 0 failures; 3 listed mentions (test fixtures) |
+| Tests | 1707/1707 (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,948 gzip-9 (guard ≤13,200, margin 252); 55,000 studio budgets untouched |
+| Service worker | `SW_VERSION` v49 (shell CSS/JS changed Round 66) |
+
+Suggested commit message: "Finalora Round 66: design/tool
+pass 61, Round 65 QA evidence, compliance re-check
+(1707/1707)".
+
 ## Round 65 pre-push audit (2026-12-19, supersedes Round 64 numbers)
 
 Round 65 fixes the two Round 64 live-QA FAILs, all

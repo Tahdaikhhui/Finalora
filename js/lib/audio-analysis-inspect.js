@@ -210,17 +210,22 @@ export function audioMetadataExports(input,{generatedAt=null}={}){
 // sample rate (samples withheld, never absurd), and an end before the
 // start are inconsistent facts downgrading a Ready verdict; clamping
 // to the file stays disclosed provenance, not an inconsistency.
+// Round 66 pass 61 (A02): caller minute/percent/PCM/sample
+// copies, more than two shown channels (the drawing shows at
+// most two) and a sub-10ms file downgrade (previously Ready);
+// forged name/stamp labels dropped in exports.
 export function waveformWindowAnalysis({durationSec,startSec=0,endSec=null,
     channels=1,shownChannels=null,sampleRate=null,windowSec:callerWindow=null,
     samplesInWindow:callerSamples=null,clamped:callerClamped=null,
     windowPct:callerPct=null,totalSamplesPerChannel:callerTotal=null,
     headSec:callerHead=null,tailSec:callerTail=null,
     shownPct:callerShownPct=null,decodedPcmMiB:callerPcm=null,
-    fullFile:callerFull=null,hiddenChannels:callerHidden=null}={}){
+    fullFile:callerFull=null,hiddenChannels:callerHidden=null,
+    ...caller}={}){
   const dur=finite(durationSec,'durationSec');
   if(dur<=0)throw new Error('durationSec must be more than 0.');
   const chRaw=finite(channels,'channels'),ch=Math.floor(chRaw);
-  let inconsistent=dur>604800||chRaw!==ch
+  let inconsistent=dur>604800||dur<0.01||chRaw!==ch
     ||[durationSec,channels,startSec,endSec,shownChannels,sampleRate]
       .some(v=>v!==null&&v!==undefined&&typeof v!=='number');
   if(ch<1||ch>32)throw new Error('channels must be between 1 and 32.');
@@ -235,6 +240,7 @@ export function waveformWindowAnalysis({durationSec,startSec=0,endSec=null,
   const shown=shownRaw===null?Math.min(2,ch):Math.floor(shownRaw);
   if(shownRaw!==null&&shownRaw!==shown)inconsistent=true;
   if(shown<1||shown>ch)throw new Error('shownChannels must be within channels.');
+  if(shown>2)inconsistent=true;
   if(reqEnd<reqStart)inconsistent=true;
   const srRaw=numOrNull(sampleRate);
   const srOk=srRaw!==null&&srRaw>=1000&&srRaw<=768000;
@@ -269,7 +275,26 @@ export function waveformWindowAnalysis({durationSec,startSec=0,endSec=null,
         ||callerFull!==(start===0&&end>=dur)));
   const absurdRequested=Math.abs(reqStart)>604800
     ||Math.abs(reqEnd)>604800;
-  if(callerMismatch||absurdRequested||(sr!==null&&sr<8000)
+  const callerMismatch61=['verdict','reasons','inconsistentFacts',
+      'callerMismatch','callerTotalsDisagree','absurdRequested']
+      .some(k=>k in caller)
+    ||[['durationMinutes',round(dur/60,3)],
+      ['windowMinutes',round(rawWindow/60,3)],
+      ['headPct',round(start/dur*100,1)],
+      ['tailPct',round(Math.max(0,dur-end)/dur*100,1)],
+      ['decodedPcmGiB',pcmBytes===null?null
+        :round(pcmBytes/1024**3,3)],
+      ['windowSamplesPerShownChannel',sr?Math.round(rawWindow*sr):null],
+      ['headSamples',sr?Math.round(start*sr):null],
+      ['tailSamples',sr?Math.round(Math.max(0,dur-end)*sr):null],
+      ['requestedWindowSec',round(Math.max(0,reqEnd-reqStart),3)],
+      ['requestedStartSec',round(reqStart,3)],
+      ['requestedEndSec',round(reqEnd,3)]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'||d===null
+          ||Math.abs(caller[k]-d)>0.011));
+  if(callerMismatch||callerMismatch61||absurdRequested
+    ||(sr!==null&&sr<8000)
     ||(sr&&Math.round(dur*sr)===0))inconsistent=true;
   const reasons=[];
   if(windowSec<=0)reasons.push('The window is empty after clamping to the file — widen it or reset to the full file.');
@@ -300,7 +325,8 @@ export function waveformWindowAnalysis({durationSec,startSec=0,endSec=null,
     decodedPcmMiB:pcmBytes===null?null:round(pcmBytes/1048576,2),
     decodedPcmGiB:pcmBytes===null?null:round(pcmBytes/1024**3,3),
     totalSamplesPerChannel:sr?Math.round(dur*sr):null,
-    callerTotalsDisagree:callerMismatch,callerMismatch,absurdRequested,
+    callerTotalsDisagree:callerMismatch||callerMismatch61,
+    callerMismatch:callerMismatch||callerMismatch61,absurdRequested,
     windowSamplesPerShownChannel:sr&&shown
       ?Math.round(rawWindow*sr):null,
     headSamples:sr?Math.round(start*sr):null,
@@ -312,14 +338,16 @@ export function waveformWindowAnalysis({durationSec,startSec=0,endSec=null,
       :'Ready — window drawn',reasons};
 }
 export function waveformWindowExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().slice(0,300);
-  fileName=clean(fileName);
+  const clean=v=>{const t=(typeof v==='string'?v:'')
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return (/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t).slice(0,300);};
+  fileName=clean(fileName).slice(0,255);
   const a=waveformWindowAnalysis(input);
   return reportExports({title:'Finalora A02 — Waveform Window Report',
     tool:'Finalora A02 Waveform',fileName,
-    generatedAt:clean(generatedAt)||null,analysis:a,
+    generatedAt:clean(generatedAt).slice(0,64)||null,analysis:a,
     csv:metricCsv([['duration_sec',a.durationSec],['start_sec',a.startSec],
       ['end_sec',a.endSec],['window_sec',a.windowSec],
       ['window_pct',a.windowPct],['channels',a.channels],

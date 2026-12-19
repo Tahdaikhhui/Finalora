@@ -188,10 +188,17 @@ export function presetComparisonExports(rows,{width=null,height=null,
 // dimensions, against the ratio named in the crop (a "9:16" crop of a
 // 16:9 frame cannot retain 100%); oversize/duplicate/unverifiable
 // crops are inconsistent and downgrade an exact-frame Passed.
+// Round 66 pass 61 (V03): caller megapixel/orientation/ratio/
+// worst/lossless copies and per-crop cropped/pixel/flag lies
+// downgrade (previously Passed); forged crop names and forged
+// name/stamp labels are dropped, not exported with their payload.
+const clean61=v=>{const t=clean56(v);
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+    ?'':t;};
 export function aspectRatioAnalysis({width,height,crops=[],
     cropCount:callerCount=null,bestCrop:callerBest=null,
     bestRetainedPercent:callerBestPct=null,
-    meanRetainedPercent:callerMean=null}={}){
+    meanRetainedPercent:callerMean=null,...caller}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
   if(w<1||h<1)throw new Error('width and height must be positive.');
@@ -215,7 +222,7 @@ export function aspectRatioAnalysis({width,height,crops=[],
         v!==null&&v!==undefined&&typeof v!=='number')
       ||badLabel56(c?.name))
       inconsistent=true;
-    const name=clean56(c?.name)||`crop ${i+1}`;
+    const name=clean61(c?.name).slice(0,120)||`crop ${i+1}`;
     if(names.has(name.normalize('NFC').toLowerCase()))
       inconsistent=true;
     names.add(name.normalize('NFC').toLowerCase());
@@ -243,6 +250,15 @@ export function aspectRatioAnalysis({width,height,crops=[],
       if(retained<0||retained>100)
         throw new Error(`crops[${i}].retainedPercent must be 0-100.`);
     }
+    const retainedPct=round(retained,1);
+    if([['croppedPercent',round(100-retained,1)],
+        ['retainedPixels',cw&&ch?cw*ch:Math.round(w*h*retained/100)]]
+        .some(([k,d])=>c?.[k]!==undefined&&c?.[k]!==null
+          &&(typeof c[k]!=='number'||Math.abs(c[k]-d)>0.2))
+      ||(c?.oversize!==undefined
+        &&c.oversize!==!!(cw&&ch&&(cw>w||ch>h)))
+      ||(c?.retainedDerived!==undefined
+        &&c.retainedDerived!==derived))inconsistent=true;
     return {name,width:cw,height:ch,retainedDerived:derived,
       oversize:!!(cw&&ch&&(cw>w||ch>h)),
       retainedPercent:round(retained,1),
@@ -274,7 +290,22 @@ export function aspectRatioAnalysis({width,height,crops=[],
     ||(callerBestPct!==null
       &&Math.abs(callerBestPct-bestCrop.retainedPercent)>0.05)
     ||(callerMean!==null&&Math.abs(callerMean-meanRetained)>0.05);
-  if(callerMismatch)inconsistent=true;
+  const callerMismatch61=['verdict','reasons','inconsistentFacts']
+      .some(k=>k in caller)
+    ||[['megapixels',round(w*h/1e6,2)],['aspectDecimal',round(actual,4)],
+      ['offByPercent',offByPercent],['framePixels',w*h],
+      ['worstRetainedPercent',worstCrop.retainedPercent],
+      ['losslessCrops',lossless],
+      ['oversizeCrops',rows.filter(r=>r.oversize).length],
+      ['unverifiedCrops',rows.filter(r=>!r.retainedDerived).length]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'
+          ||Math.abs(caller[k]-d)>0.011))
+    ||[['orientation',w>h?'Landscape':w<h?'Portrait':'Square'],
+      ['exactRatio',exactRatio],['closestRatio',closestName],
+      ['worstCrop',worstCrop.name]]
+      .some(([k,d])=>caller[k]!==undefined&&caller[k]!==d);
+  if(callerMismatch||callerMismatch61)inconsistent=true;
   if(inconsistent)
     reasons.push('Some crop facts are inconsistent (fractional, oversize, duplicate, unverifiable, bidi/forged-labelled, an absurd/strip frame, caller copies disagreeing, or a retained share that disagrees with the geometry); derived shares are reported.');
   if(!inconsistent&&bestCrop.retainedPercent>=70&&offByPercent<2)
@@ -287,7 +318,8 @@ export function aspectRatioAnalysis({width,height,crops=[],
     worstCrop:worstCrop.name,worstRetainedPercent:worstCrop.retainedPercent,
     losslessCrops:lossless,inconsistentFacts:inconsistent,
     oversizeCrops:rows.filter(r=>r.oversize).length,
-    meanRetainedPercent:meanRetained,callerMismatch,
+    meanRetainedPercent:meanRetained,
+    callerMismatch:callerMismatch||callerMismatch61,
     framePixels:w*h,
     unverifiedCrops:rows.filter(r=>!r.retainedDerived).length,
     verdict:inconsistent?'Warning — inconsistent crop facts'
@@ -296,11 +328,11 @@ export function aspectRatioAnalysis({width,height,crops=[],
       :'Warning — non-standard aspect ratio',reasons};
 }
 export function aspectRatioExports(input,{fileName='',generatedAt=null}={}){
-  fileName=clean56(fileName);
+  fileName=clean61(fileName).slice(0,255);
   const a=aspectRatioAnalysis(input);
   return reportExports({title:'Finalora V03 — Aspect Ratio',
     tool:'Finalora V03 Aspect Ratio',fileName,
-    generatedAt:clean56(generatedAt)||null,analysis:a,
+    generatedAt:clean61(generatedAt).slice(0,64)||null,analysis:a,
     csv:toCsv(a.crops.map(c=>({target_ratio:c.name,crop_width:c.width??'',
       crop_height:c.height??'',retained_pct:c.retainedPercent,
       retained_pixels:c.retainedPixels,
@@ -312,13 +344,19 @@ export function aspectRatioExports(input,{fileName='',generatedAt=null}={}){
       inconsistent_facts:a.inconsistentFacts,
       verdict:a.verdict,crop_count:a.cropCount,
       best_crop:a.bestCrop,worst_retained_pct:a.worstRetainedPercent,
-      caller_mismatch:a.callerMismatch})),
+      caller_mismatch:a.callerMismatch,
+      worst_crop:a.worstCrop,lossless_crops:a.losslessCrops,
+      oversize_crops:a.oversizeCrops,
+      unverified_crops:a.unverifiedCrops,
+      orientation:a.orientation,megapixels:a.megapixels})),
       ['target_ratio','crop_width','crop_height','retained_pct',
        'retained_pixels','mean_retained_pct','frame_pixels',
        'cropped_pct','retained_derived','source_width','source_height',
        'closest_ratio','off_by_pct','oversize','inconsistent_facts',
        'verdict','crop_count','best_crop','worst_retained_pct',
-       'caller_mismatch']),
+       'caller_mismatch','worst_crop','lossless_crops',
+       'oversize_crops','unverified_crops','orientation',
+       'megapixels']),
     lines:[`Frame: ${a.width}x${a.height} (${a.aspectDecimal}:1, ${a.orientation}, ${a.megapixels} MP)`,
       `Closest common ratio: ${a.closestRatio} (${a.offByPercent}% off) · Exact reduced ratio: ${a.exactRatio||'—'}`,
       `Best crop: ${a.bestCrop} (${a.bestRetainedPercent}% retained) · Worst: ${a.worstCrop} (${a.worstRetainedPercent}%)`],

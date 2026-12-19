@@ -356,11 +356,16 @@ export function conversionReportExports(input,{fileName='',
 // and a lone kept cue spanning under 100 ms, downgrade (previously
 // Ready); bidi name/stamp stripped. Counts only — cue text (any
 // caller text field) is never read or exported.
+// Round 66 pass 61 (C04): caller second/percent/span copies, a
+// first cue landing before the positive offset that moved it
+// (impossible without a clamp) and bidi format downgrade
+// (previously Ready); forged name/stamp labels dropped. Counts
+// only — cue text is never exported.
 export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
     clampedToZero=0,firstStartMs=null,lastEndMs=null,overlapsAfter=0,
     format='',keptPct:callerKeptPct=null,
     droppedPct:callerDroppedPct=null,spanSec:callerSpanSec=null,
-    cuesPerMinute:callerCpm=null}={}){
+    cuesPerMinute:callerCpm=null,...caller}={}){
   const off=finite(offsetMs,'offsetMs');
   const totalRaw=finite(cueCount,'cueCount'),keptRaw=finite(kept,'kept');
   const total=Math.floor(totalRaw),keptN=Math.floor(keptRaw);
@@ -399,7 +404,8 @@ export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
   if(fmt&&!['srt','vtt'].includes(fmt))inconsistent=true;
   if(format!==''&&format!==null&&format!==undefined
     &&(typeof format!=='string'
-      ||/[\u0000-\u001f\u007f]/.test(format)))inconsistent=true;
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(format)))
+    inconsistent=true;
   // Density/clamp geometry: kept cues need a plausible span,
   // clamped cues start at 0 by construction, and a negative
   // shift that lands the first cue at 0 must claim a clamp/drop.
@@ -408,6 +414,7 @@ export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
   if(clamped>0&&first!==null&&first!==0)inconsistent=true;
   if(keptN===1&&first!==null&&last!==null&&last-first<100)
     inconsistent=true;
+  if(off>0&&first!==null&&first<off&&!clamped)inconsistent=true;
   const nearPct=(v,derived)=>numOrNull(v)===null
     ||Math.abs(numOrNull(v)-derived)<=0.1;
   const spanDerived=first!==null&&last!==null&&last>=first
@@ -423,7 +430,24 @@ export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
     ||(numOrNull(callerCpm)!==null
       &&(cpmDerived===null
         ||Math.abs(numOrNull(callerCpm)-cpmDerived)>0.01));
-  if(callerMismatch)inconsistent=true;
+  const callerMismatch61=['verdict','reasons','inconsistentFacts',
+      'callerMismatch','callerDroppedDisagrees','callerDropped']
+      .some(k=>k in caller)
+    ||[['offsetSec',round(off/1000,3)],
+      ['clampedPct',keptN?round(clamped/keptN*100,1):0],
+      ['overlapsPct',keptN>1?round(overlaps/(keptN-1)*100,1):0],
+      ['headSec',first===null?null:round(first/1000,3)],
+      ['spanMinutes',spanDerived===null?null
+        :round(spanDerived/60,3)],
+      ['offsetMinutes',round(off/60000,3)],
+      ['averageCueSpanSec',keptN&&spanDerived!==null
+        ?round(spanDerived/keptN,3):null],
+      ['firstStartSec',first===null?null:round(first/1000,3)],
+      ['lastEndSec',last===null?null:round(last/1000,3)]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'||d===null
+          ||Math.abs(caller[k]-d)>0.011));
+  if(callerMismatch||callerMismatch61)inconsistent=true;
   const reasons=[];
   if(off===0)reasons.push('Offset is zero — the download re-serialises the file unchanged in timing.');
   else reasons.push(`Every cue moves ${off>0?'+':''}${off} ms; durations and gaps are unchanged.`);
@@ -454,7 +478,8 @@ export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
     cuesPerMinute:keptN&&first!==null&&last!==null&&last>first
       ?round(keptN/((last-first)/60000),2):null,
     callerDroppedDisagrees:numOrNull(dropped)!==null
-      &&numOrNull(dropped)!==drop,callerMismatch,
+      &&numOrNull(dropped)!==drop,
+    callerMismatch:callerMismatch||callerMismatch61,
     firstStartSec:first===null?null:round(first/1000,3),
     lastEndSec:last===null?null:round(last/1000,3),
     verdict:!total?'Failed — no cues to shift'
@@ -467,14 +492,16 @@ export function shiftAnalysis({offsetMs,cueCount,kept,dropped=null,
       :'Ready — shift keeps every cue',reasons};
 }
 export function shiftExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim();
-  fileName=clean(fileName);
+  const clean=v=>{const t=(typeof v==='string'?v:'')
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+      ?'':t;};
+  fileName=clean(fileName).slice(0,255);
   const a=shiftAnalysis(input);
   return reportExports({title:'Finalora C04 — Subtitle Shift Plan',
     tool:'Finalora C04 Shift',fileName,
-    generatedAt:clean(generatedAt)||null,analysis:a,
+    generatedAt:clean(generatedAt).slice(0,64)||null,analysis:a,
     csv:metricCsv([['offset_ms',a.offsetMs],['offset_sec',a.offsetSec],
       ['format',a.format],
       ['cue_count',a.cueCount],['kept',a.kept],['dropped',a.dropped],

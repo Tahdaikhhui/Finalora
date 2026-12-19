@@ -2,6 +2,40 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 65 live re-QA, SW v48)
+
+Live browser (functional) re-QA against the deployed revision
+with service worker v48 live. Ledger stays 20/100 (see
+`docs/QUALITY-LEDGER.md`); compliance re-checked Round 66 at
+79 Done / 8 Partial / 0 Missing (`docs/COMPLIANCE.md`).
+
+- **PASS** — A01 / V01 metadata-removal panels visible before a
+  file is loaded, honest disclaimer copy shown pre-file, action
+  button disabled until a file is chosen. This closes the
+  Round 64 pre-file discoverability FAIL for A01/V01. It is
+  discoverability/copy evidence only: the metadata-removal
+  file operations and downloads remain UNVERIFIED live.
+- **PASS** — A07 mode selector visible before a file is loaded,
+  exactly 3 modes, disabled pre-file. This closes the Round 64
+  pre-file discoverability FAIL for A07; normalization/
+  enhancement file operations remain UNVERIFIED live.
+- **PASS** — SW update toast buttons on a single line
+  (consistent with the Round 64 toast PASS).
+- **PASS** — homepage.
+- **NOT VERIFIED** — short-viewport dock compactness at
+  ~845×403: the browser in this pass could not be resized to
+  that viewport. The Round 64 dock-overlay FAIL at 845×403 is
+  therefore neither confirmed fixed nor re-observed; it stays
+  pending and is the first item of the next Phase A slice
+  (`docs/PHASE-A-QA-PLAN.md`, Round 66 status section),
+  followed by 320×568 dark/light and keyboard journeys.
+
+Not covered by this pass (remain UNVERIFIED): console errors,
+320×568 and the wider viewport×theme matrix, full keyboard
+journeys, screen-reader behaviour, synthetic-file
+operations/downloads per studio, offline/SW lifecycle beyond
+the toast above, reduced-motion/forced-colours.
+
 ## Evidence recorded 2026-12-19 (Round 64 live QA)
 
 Round 64 pushed as `c0b87de`, service worker v47 live; CI run #3
@@ -20,24 +54,24 @@ Live browser (functional) against that revision:
   downloads remain UNVERIFIED live).
 - **PASS** — homepage render and dock at 1920×959.
 - **FAIL** — dock overlays content at the 845×403 short viewport.
-  A fix is in progress in Round 65; it is not verified fixed
-  until re-inspected live at 845×403 after the Round 65 push.
+  The Round 65 fix shipped (SW v48) but is not verified fixed:
+  the Round 65 re-QA browser could not resize to ~845×403, so
+  this stays pending live re-inspection (see Round 65 section
+  above).
 - **FAIL** — A01 / V01 / A07 feature panels are not discoverable
-  before a file is loaded. A discoverability fix is in progress
-  in Round 65, pending live re-verification after that push.
-  Until then those panels' pre-file state is a known defect, and
-  their file operations remain UNVERIFIED in the browser matrix
-  below.
+  before a file is loaded. Superseded: Round 65 live re-QA
+  (section above) PASSed all three pre-file; their file
+  operations remain UNVERIFIED in the browser matrix below.
 
 Not covered by this pass (remain UNVERIFIED): console errors,
 320×568 and the wider viewport×theme matrix, full keyboard
 journeys, screen-reader behaviour, synthetic-file
 operations/downloads per studio, offline/SW lifecycle beyond the
 toast above, reduced-motion/forced-colours. Next slice:
-`docs/PHASE-A-QA-PLAN.md` (Round 65 status section) —
-re-verify A01/V01/A07 discoverability and the dock at 845×403
-after the Round 65 push, plus the existing 320×568 /
-dark-light / keyboard slice.
+`docs/PHASE-A-QA-PLAN.md` (Round 66 status section) —
+short-viewport (~845×403) dock verification first, then
+320×568 dark/light, then keyboard journeys. (A01/V01/A07
+discoverability was closed by the Round 65 re-QA above.)
 
 ## Evidence recorded 2026-12-19 (v1.1.1 live QA, CI, Round 64 static)
 
@@ -150,7 +184,7 @@ Unit-tested: corrupt/hostile project normalisation; check-state invalidation on 
 
 | ID | Tool | Status | Formats | Limit | Test evidence | Limitations |
 |---|---|---|---|---|---|---|
-| V01 | Video Metadata Inspector | Implemented | MP4, WebM, MOV (browser-dependent) | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
+| V01 | Video Metadata Inspector | Implemented | MP4, WebM, MOV (browser-dependent) | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; pre-file metadata-removal panel + disclaimer, disabled button, live PASS 2026-12-19 (SW v48); browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V02 | Video Resolution Analyzer | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V03 | Aspect Ratio Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V04 | Publishing Specification Checker | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
@@ -177,13 +211,13 @@ Unit-tested: corrupt/hostile project normalisation; check-state invalidation on 
 | I13 | Watermark Studio | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
 | I14 | Image Contact Sheet | Implemented | PNG, JPEG, WebP | 25 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
 | I15 | Image File Size Estimator | Implemented | PNG, JPEG, WebP | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
-| A01 | Audio Metadata Inspector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A01 | Audio Metadata Inspector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; pre-file metadata-removal panel + disclaimer, disabled button, live PASS 2026-12-19 (SW v48); browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A02 | Audio Waveform Visualizer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A03 | Audio Peak Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A04 | Audio Clipping Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A05 | Silence Detector | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A06 | Audio Channel Analyzer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
-| A07 | Audio Normalization | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
+| A07 | Audio Normalization | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; pre-file mode selector, exactly 3 modes disabled, live PASS 2026-12-19 (SW v48); browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A08 | Audio Trimmer | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A09 | Audio Fade Studio | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |
 | A10 | Audio Format Converter | Implemented | MP3, WAV, OGG, M4A, FLAC* | 100 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec tags not exposed; decoded-signal analysis only |

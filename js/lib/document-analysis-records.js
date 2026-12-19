@@ -181,7 +181,19 @@ export function documentInventoryExports(rows,{generatedAt=null}={}){
 // claimed under 10 words) flagged and downgrade Ready, top words
 // single-line/merged/sorted, passed-reason on Ready. Text itself and
 // document text are still never exported (top words only, as before).
-export function textAnalysis({statistics,readability=null,topWords=[]}={}){
+// Round 66 pass 61 (D09): caller verdict/reasons/top-word/share
+// copies, bidi/forged top words, an unbounded top-word list,
+// readability figures contradicting their own Flesch inputs and
+// absurd word counts downgrade (previously Ready, SECRET/bidi
+// exported raw); name/stamp forged labels dropped, list bounded
+// at 50 with true counts. Document text is never exported.
+const clean61=v=>{if(typeof v!=='string')return '';
+  const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim();
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+    ?'':t;};
+export function textAnalysis({statistics,readability=null,topWords=[],
+    ...caller}={}){
   const s=statistics;
   if(!s||!Number.isFinite(Number(s.words)))
     throw new Error('statistics with a word count are required.');
@@ -196,9 +208,14 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
     sentences=whole(s.sentences),paragraphs=whole(s.paragraphs),
     lines=whole(s.lines);
   if(charactersNoSpaces>characters||words>charactersNoSpaces
+      ||words>10000000||sentences>words&&words>0
       ||(words>0&&(!sentences||!paragraphs||!lines
-        ||paragraphs>lines))||(!words&&(sentences||paragraphs)))
+        ||paragraphs>lines||paragraphs>sentences))
+      ||(!words&&(sentences||paragraphs)))
     inconsistent=true;
+  if([s.words,s.characters,s.charactersNoSpaces,s.sentences,
+      s.paragraphs,s.lines].some(v=>v!==undefined&&v!==null
+      &&typeof v!=='number'))inconsistent=true;
   const readingMinutes=round(words/200,2),
     speakingMinutes=round(words/150,2);
   for(const [given,derived] of [[s.readingMinutes,readingMinutes],
@@ -212,19 +229,36 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
     avgWordLength=words?round(Math.min(avgWordLength,
       charactersNoSpaces/words),2):0;}
   else if(avgWordLength!==null)avgWordLength=round(avgWordLength,2);
+  if(words&&avgWordLength!==null
+      &&avgWordLength<charactersNoSpaces/words*0.5)
+    inconsistent=true;
   const byWord=new Map();
+  const suppliedTopWords=Array.isArray(topWords)?topWords.length:0;
+  if(!Array.isArray(topWords)||suppliedTopWords>100)
+    inconsistent=true;
   for(const w of Array.isArray(topWords)?topWords:[]){
-    const word=oneLine35(w?.word).slice(0,80);
+    const rawWord=w?.word;
+    if(typeof rawWord!=='string'
+        ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(rawWord)
+        ||rawWord.trim().length>80
+        ||/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(rawWord.trim())
+        ||(w?.count!==undefined&&typeof w.count!=='number'))
+      inconsistent=true;
+    const word=clean61(rawWord).slice(0,80);
     const raw=numOrNull(w?.count);
     if(!word||raw===null)continue;
     if(raw<0||raw!==Math.floor(raw))inconsistent=true;
     const count=Math.max(0,Math.floor(raw));
-    if(count)byWord.set(word,(byWord.get(word)||0)+count);}
-  const tops=[...byWord].map(([word,count])=>({word,count}))
+    const key=word.toLowerCase();
+    if(count&&byWord.has(key))inconsistent=true;
+    if(count)byWord.set(key,(byWord.get(key)||0)+count);}
+  const allTops=[...byWord].map(([word,count])=>({word,count}))
     .sort((a,b)=>b.count-a.count||a.word.localeCompare(b.word));
-  if(tops.some(w=>w.count>words)
-      ||tops.reduce((n,w)=>n+w.count,0)>words)inconsistent=true;
-  for(const w of tops)w.count=Math.min(w.count,words);
+  const tops=allTops.slice(0,50);
+  if(allTops.some(w=>w.count>words)
+      ||allTops.reduce((n,w)=>n+w.count,0)>words)inconsistent=true;
+  for(const w of allTops)w.count=Math.min(w.count,words);
   const top=tops[0]||null;
   const topSharePct=top&&words?round(top.count/words*100,1):null;
   let read=null;
@@ -236,8 +270,20 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
     const bandFor=e=>e>=90?'Very easy':e>=80?'Easy':e>=70?'Fairly easy'
       :e>=60?'Standard':e>=50?'Fairly difficult':e>=30?'Difficult'
       :'Very difficult';
-    if(words<10||ease===null||grade===null||ease>207||grade<-20
-        ||spw===null||spw<=0||spw>10)inconsistent=true;
+    if(words<10||ease===null||grade===null||ease>122||grade<-4
+        ||spw===null||spw<0.5||spw>10)inconsistent=true;
+    if([readability.words,readability.sentences].some(
+        (v,i)=>v!==undefined&&v!==null
+          &&numOrNull(v)!==[words,sentences][i]))
+      inconsistent=true;
+    if(numOrNull(readability.syllables)!==null&&spw!==null
+        &&Math.abs(numOrNull(readability.syllables)-spw*words)>words*0.02+1)
+      inconsistent=true;
+    const wpsRaw=wps;
+    if(ease!==null&&grade!==null&&wpsRaw!==null&&spw!==null
+        &&(Math.abs(ease-(206.835-1.015*wpsRaw-84.6*spw))>2
+          ||Math.abs(grade-(0.39*wpsRaw+11.8*spw-15.59))>2))
+      inconsistent=true;
     const derivedWps=sentences?round(words/sentences,1):null;
     if(wps!==null&&derivedWps!==null
         &&Math.abs(wps-derivedWps)>0.11)inconsistent=true;
@@ -250,6 +296,21 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
       gradeLevel:grade===null?null:round(grade,1),band,
       wordsPerSentence:derivedWps,
       syllablesPerWord:spw===null?null:round(spw,2)};}
+  if(readability!==null&&readability!==undefined
+      &&typeof readability!=='object')inconsistent=true;
+  const derivedTopWord=tops[0]?.word??null;
+  const callerMismatch=['verdict','reasons','inconsistentFacts']
+      .some(k=>k in caller)
+    ||(caller.topWord!==undefined&&caller.topWord!==derivedTopWord)
+    ||[['topSharePct',topSharePct],
+      ['wordsPerSentence',sentences?round(words/sentences,1):null],
+      ['wordsPerParagraph',paragraphs?round(words/paragraphs,1):null],
+      ['spaceSharePct',characters
+        ?round((characters-charactersNoSpaces)/characters*100,1):null]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'||d===null
+          ||Math.abs(caller[k]-d)>0.11));
+  if(callerMismatch)inconsistent=true;
   const reasons=[];
   if(!words)reasons.push('No words yet — paste or load text to analyse.');
   else{
@@ -260,6 +321,8 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
     if(topSharePct!==null&&topSharePct>=5)
       reasons.push(`"${top.word}" alone is ${topSharePct}% of all words — check for repetition (counts cover words of 3+ characters).`);
   }
+  if(allTops.length>tops.length)
+    reasons.push(`Top-word list is bounded at ${tops.length} of ${allTops.length} distinct supplied words; counts above cover every supplied word.`);
   if(inconsistent)
     reasons.push('Some supplied text facts were impossible or contradicted each other (counts, derived minutes, top-word totals or readability inputs); derived whole values above replace the caller copies.');
   const verdict=!words?'Failed — no text to analyse'
@@ -277,13 +340,17 @@ export function textAnalysis({statistics,readability=null,topWords=[]}={}){
     spaceSharePct:characters
       ?round((characters-charactersNoSpaces)/characters*100,1):null,
     readability:read,topWords:tops,topWord:top?top.word:null,
-    topSharePct,inconsistentFacts:inconsistent,verdict,reasons};
+    topSharePct,topWordCount:allTops.length,
+    suppliedTopWordCount:suppliedTopWords,
+    topWordsTruncated:allTops.length>tops.length,
+    callerMismatch,inconsistentFacts:inconsistent,verdict,reasons};
 }
 export function textExports(input,{fileName='',generatedAt=null}={}){
   const a=textAnalysis(input);
   return reportExports({title:'Finalora D09 — Text Analysis',
-    tool:'Finalora D09 Text Analysis',fileName:oneLine35(fileName),
-    generatedAt:generatedAt===null?null:oneLine35(generatedAt),
+    tool:'Finalora D09 Text Analysis',
+    fileName:clean61(fileName).slice(0,255),
+    generatedAt:clean61(generatedAt).slice(0,64)||null,
     analysis:a,
     csv:metricCsv([['characters',a.characters],
       ['characters_no_spaces',a.charactersNoSpaces],['words',a.words],
@@ -302,6 +369,10 @@ export function textExports(input,{fileName='',generatedAt=null}={}){
         a.readability?.wordsPerSentence??null],
       ['syllables_per_word_estimate',
         a.readability?.syllablesPerWord??null],
+      ['top_word_count',a.topWordCount],
+      ['supplied_top_word_count',a.suppliedTopWordCount],
+      ['top_words_truncated',a.topWordsTruncated],
+      ['caller_mismatch',a.callerMismatch],
       ['inconsistent_facts',a.inconsistentFacts],
       ['verdict',a.verdict]]),
     lines:[`Words: ${a.words} · Sentences: ${a.sentences} · Characters: ${a.characters}`,

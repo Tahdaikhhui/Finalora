@@ -186,7 +186,7 @@ test('round57: in-app copy currency pins (re-synced same round)',()=>{
   // Changelog page range matches CHANGELOG.md heading range.
   assert.match(read('CHANGELOG.md'),
     /1\.1\.0 — Live \(Rounds 2–59/ /* Round 60: deployed; QA fixes pending */);
-  assert.match(longform,/Rounds 2–59, now live:/ /* Round 60 */);
+  assert.match(longform,/Rounds 2–65, now live:/ /* Round 66 */);
   assert.doesNotMatch(longform,/Rounds 2–38 of local work/);
   // Help limits/loudness match registry + Passport code.
   assert.doesNotMatch(longform,/delivery 200 MB unless stated/);

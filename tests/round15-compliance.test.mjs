@@ -160,7 +160,7 @@ test('§22 preset cards cite source and link to use/customize',()=>{
 
 test('§12 changelog page labels live work and pending QA fixes honestly',()=>{
   const lf=src('js/lib/i18n-longform.js'); // R24 catalogue
-  assert.match(lf,/1\.1\.0 — live \(Rounds 2–59; Round 60 QA fixes pending\)/);
+  assert.match(lf,/1\.1\.x — live through Round 65; Round 66 pending deployment/);
   assert.match(lf,/docs\/COMPLIANCE\.md/);
 });
 

@@ -16,6 +16,23 @@ import {mdSafe,numOrNull,round,reportExports} from './analysis-shared.js';
 // re-derives redundant/wasted/unique from the group rows so falsified
 // caller totals cannot change the verdict.
 const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
+// Round 66 pass 61 (E03): bidi/forged/path-traversal/over-long
+// names, non-hex hashes and caller GiB/verdict copies
+// downgrade (previously Ready, SECRET/bidi exported raw);
+// forged names drop, traversal names export as basenames, and
+// the Markdown table is bounded at 500 rows with true counts
+// (CSV/txt stay the full functional redundant-copy list).
+const BIDI61=/[\u202a-\u202e\u2066-\u2069]/;
+const FORGED61=/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i;
+const cleanName61=v=>{const t=oneLine(v)
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim();
+  if(FORGED61.test(t))return '';
+  return t.replace(/\\/g,'/').split('/').filter(Boolean).pop()
+    ?.slice(0,255)||'';};
+const badName61=v=>typeof v!=='string'||BIDI61.test(v)
+  ||/[\u0000-\u001f\u007f]/.test(v)||FORGED61.test(v.trim())
+  ||v.trim().length>255||/[\\/]/.test(v.trim());
 const wholeBytes=v=>{const n=numOrNull(v);
   return n===null||n<0?0:Math.floor(n);};
 export function duplicateGroups(rows){
@@ -32,13 +49,12 @@ export function duplicateGroups(rows){
     if(/^[0-9a-f]+$/i.test(sha))sha=sha.toLowerCase();
     if(r?.sha256!==null&&r?.sha256!==undefined&&r?.sha256!==''
       &&(typeof r.sha256!=='string'||ctrl.test(String(r.sha256))
-        ||sha.length>64))inconsistentFacts=true;
+        ||!/^[0-9a-f]+$/i.test(sha)||sha.length>64))inconsistentFacts=true;
     if(!sha)continue;
     hashed++;
-    const name=oneLine(r?.name)
-      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+    const name=cleanName61(r?.name);
     const nameKey=name.normalize('NFC').toLowerCase();
-    if(typeof r?.name!=='string'||ctrl.test(String(r?.name??''))
+    if(badName61(r?.name)
       ||!name||seenNames.has(nameKey)
       ||typeof r?.size!=='number'||!Number.isFinite(r.size)
       ||r.size<0||r.size!==Math.floor(r.size)
@@ -63,8 +79,10 @@ export function duplicateGroups(rows){
 export function duplicateExports(result,{filesChecked=null,
     candidatesHashed=null,generatedAt=null}={}){
   const a=duplicateAnalysis(result,{filesChecked,candidatesHashed});
-  generatedAt=generatedAt===null?null:oneLine(generatedAt)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim()||null;
+  generatedAt=(()=>{const t=typeof generatedAt==='string'
+      ?generatedAt.replace(
+        /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').trim():'';
+    return (FORGED61.test(t)?'':t).slice(0,64)||null;})();
   const rows=a.groups.flatMap(g=>g.redundant.map(name=>(
     {redundantCopy:name,keep:g.keep,sizeBytes:g.size,sha256:g.sha256,
       verdict:a.verdict,inconsistentFacts:a.inconsistentFacts,
@@ -79,7 +97,10 @@ export function duplicateExports(result,{filesChecked=null,
       `- Groups: ${a.groupCount} · Redundant copies: ${a.redundantCount} · Wasted: ${a.wastedBytes} bytes (${a.wastedGiB} GiB)`,
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
       ...(rows.length?['| Redundant copy | Keep | Bytes |','|---|---|---:|',
-        ...rows.map(r=>`| ${mdSafe(r.redundantCopy)} | ${mdSafe(r.keep)} | ${r.sizeBytes} |`),'']:[]),
+        ...rows.slice(0,500).map(r=>`| ${mdSafe(r.redundantCopy)} | ${mdSafe(r.keep)} | ${r.sizeBytes} |`),
+        ...(rows.length>500
+          ?[`Table bounded at 500 of ${rows.length} redundant copies; the CSV/txt lists are complete.`]:[]),
+        '']:[]),
       '## Limitations','',limitations,''].join('\n'),
     json:JSON.stringify({tool:'Finalora E03 Duplicate Finder',
       generatedAt,groupCount:a.groupCount,
@@ -91,6 +112,9 @@ export function duplicateExports(result,{filesChecked=null,
       largestGroupWastedBytes:a.largestGroupWastedBytes,
       redundantPctOfHashed:a.redundantPctOfHashed,
       inconsistentFacts:a.inconsistentFacts,
+      callerMismatch:a.callerMismatch,
+      redundantRowCount:rows.length,
+      markdownRowsBounded:rows.length>500,
       totalsInconsistent:a.totalsInconsistent,groups:a.groups,
       verdict:a.verdict,reasons:a.reasons,filesChecked:a.filesChecked,
       hashedCount:a.hashedCount,uniqueCount:a.uniqueCount,
@@ -101,7 +125,7 @@ export function duplicateExports(result,{filesChecked=null,
 // Thinnest remaining delivery handler (SHA256SUMS/JSON only, no verdict
 // and no CSV/Markdown/txt report). Rows/duplicates are measured by the
 // caller (hashExports); identical hashes mean identical bytes.
-// Round 44 pass 43 (E04): non-64-hex hashes, non-number/absurd
+// Round 44 pass 43 (E04): non-hex hashes, non-number/absurd
 // (>10 TiB) sizes, non-string/control-char names, NFC duplicate
 // names and zero-byte/empty-hash contradictions (all previously
 // Ready) are inconsistent; GiB/coverage derived.
@@ -314,6 +338,7 @@ export function duplicateAnalysis(result,{filesChecked=null,
   const ctrl=/[\u0000-\u0008\u000b-\u001f\u007f]/;
   const strip=v=>oneLine(v)
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const stripName=v=>cleanName61(v);
   const EMPTY='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   let inconsistent=result.inconsistentFacts===true
     ||[filesChecked,candidatesHashed].some(v=>v!==null
@@ -322,24 +347,26 @@ export function duplicateAnalysis(result,{filesChecked=null,
   const groups=[],seenHashes=new Set(),seenNames=new Set();
   for(const g of result.groups){
     const rawFiles=Array.isArray(g?.files)?g.files:[];
-    const files=rawFiles.map(strip);
+    const files=rawFiles.map(stripName);
     const redundantNames=(Array.isArray(g?.redundant)?g.redundant:[])
-      .map(strip);
-    const keep=files[0]??strip(g?.keep);
+      .map(stripName);
+    const keep=files[0]??stripName(g?.keep);
     const redundant=files.length?files.slice(1):redundantNames;
     const size=wholeBytes(g?.size);
     let sha=strip(g?.sha256).slice(0,128);
     if(/^[0-9a-f]+$/i.test(sha))sha=sha.toLowerCase();
     if(typeof g?.sha256!=='string'||ctrl.test(String(g?.sha256??''))
-      ||!sha||sha.length>64||seenHashes.has(sha)
+      ||!/^[0-9a-f]+$/.test(sha)||sha.length>64||seenHashes.has(sha)
       ||typeof g?.size!=='number'||!Number.isFinite(g.size)
       ||g.size<0||g.size!==Math.floor(g.size)||g.size>8589934592
       ||(g?.count!==undefined&&g.count!==redundant.length+1)
-      ||(g?.keep!==undefined&&files.length&&strip(g.keep)!==keep)
+      ||(g?.keep!==undefined&&files.length&&stripName(g.keep)!==keep)
+      ||(g?.keep!==undefined&&badName61(g.keep))
+      ||(Array.isArray(g?.redundant)
+        &&g.redundant.some(f=>badName61(f)))
       ||(g?.sizeMismatch!==undefined
         &&typeof g.sizeMismatch!=='boolean')
-      ||rawFiles.some(f=>typeof f!=='string'
-        ||ctrl.test(String(f??''))||!strip(f))
+      ||rawFiles.some(f=>badName61(f)||!stripName(f))
       ||(/^[0-9a-f]{64}$/.test(sha)
         &&((size===0&&sha!==EMPTY)||(size>0&&sha===EMPTY))))
       inconsistent=true;
@@ -371,6 +398,22 @@ export function duplicateAnalysis(result,{filesChecked=null,
       [result.uniqueCount,unique]])
     if(numOrNull(declared)!==null&&count(declared)!==derived)
       inconsistent=true;
+  const callerMismatch=['verdict','reasons','totalsInconsistent']
+      .some(k=>k in result)
+    ||[['duplicateBytes',duplicateBytes],['groupFiles',groupFiles],
+      ['zeroByteGroups',groups.filter(g=>g.size===0).length],
+      ['largestGroupWastedBytes',groups.length
+        ?Math.max(...groups.map(g=>g.wastedBytes)):0],
+      ['wastedGiB',round(wasted/1073741824,3)],
+      ['duplicateGiB',round(duplicateBytes/1073741824,3)],
+      ['redundantPctOfHashed',hashed
+        ?round(redundant/hashed*100,1):null],
+      ['wastedPctOfDuplicateBytes',duplicateBytes
+        ?Math.round(wasted/duplicateBytes*1000)/10:null]]
+      .some(([k,d])=>result[k]!==undefined
+        &&(typeof result[k]!=='number'||d===null
+          ||Math.abs(result[k]-d)>0.011));
+  if(callerMismatch)inconsistent=true;
   const zeroByteGroups=groups.filter(g=>g.size===0).length;
   const reasons=[];
   if(checked!==null&&checked<=0)
@@ -402,7 +445,7 @@ export function duplicateAnalysis(result,{filesChecked=null,
       ?round(redundant/hashed*100,1):null,
     wastedPctOfDuplicateBytes:duplicateBytes
       ?Math.round(wasted/duplicateBytes*1000)/10:null,
-    zeroByteGroups,totalsInconsistent:inconsistent,
+    zeroByteGroups,callerMismatch,totalsInconsistent:inconsistent,
     inconsistentFacts:inconsistent,
     hashedCount:hashed,uniqueCount:unique,filesChecked:checked,
     verdict,reasons};

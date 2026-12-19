@@ -303,9 +303,17 @@ export function imageSheetExports(input,{generatedAt=null}={}){
 // forged "Passed:" caller warning, control/non-string warnings and
 // an extreme strip frame whose font exceeds the image height
 // (previously Ready) downgrade; name/stamp string-only.
+// Round 66 pass 61 (I13): caller alpha/megapixel/aspect/flag
+// copies, bidi or Verdict:/Warning:-forged warnings, a sub-16px
+// image and logo percentage lies downgrade (previously Ready,
+// SECRET/bidi exported raw); name/stamp forged labels dropped.
+const clean61=v=>{const t=clean51(v)
+    .replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ').trim();
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+    ?'':t;};
 export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
     opacityPct,sizePct,pad=null,fontPx=null,logo=null,warnings=[],
-    format='image/png'}={}){
+    format='image/png',...caller}={}){
   const wRaw=finite(imgW,'imgW'),hRaw=finite(imgH,'imgH');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
   if(w<1||h<1)throw new Error('Image size is not readable.');
@@ -316,12 +324,13 @@ export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
   if(!['br','bl','tr','tl','center'].includes(position))
     throw new Error('position must be a corner or center.');
   const formatBad=typeof format!=='string'
-    ||/[\u0000-\u001f\u007f]/.test(format);
-  format=String(format??'').replace(/[\u0000-\u001f\u007f]+/g,' ')
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(format);
+  format=String(format??'')
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().toLowerCase();
   if(!['image/png','image/jpeg','image/webp'].includes(format))
     throw new Error('format must be PNG, JPEG or WebP.');
-  let inconsistent=wRaw!==w||hRaw!==h||formatBad
+  let inconsistent=wRaw!==w||hRaw!==h||formatBad||w<16||h<16
     ||[imgW,imgH,opacityPct,sizePct].some(v=>typeof v!=='number')
     ||[pad,fontPx].some(v=>v!==null&&v!==undefined
       &&typeof v!=='number');
@@ -335,9 +344,13 @@ export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
   let forgedWarning=false;
   const warn=(Array.isArray(warnings)?warnings:[]).slice(0,10)
     .map(v=>{if(typeof v!=='string'
-        ||/[\u0000-\u001f\u007f]/.test(v))inconsistent=true;
-      const s=clean51(v).slice(0,300);
-      if(/^Passed:/i.test(s)){forgedWarning=true;return '';}
+        ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+        ||v.trim().length>300)inconsistent=true;
+      const s=clean51(v)
+        .replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ').trim()
+        .slice(0,300);
+      if(/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(s))
+        {forgedWarning=true;return '';}
       return s;}).filter(Boolean);
   if(forgedWarning||suppliedWarnings>10)inconsistent=true;
   const derivedPad=Math.round(w*0.02);
@@ -360,6 +373,10 @@ export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
           ||typeof logo.height!=='number'
           ||(logo.exceedsImage!==undefined
             &&(logo.exceedsImage===true)!==exceeds)
+          ||[['widthPct',round(lw/w*100,1)],
+            ['heightPct',round(lh/h*100,1)]].some(([k,d])=>
+            logo[k]!==undefined&&(typeof logo[k]!=='number'
+              ||Math.abs(logo[k]-d)>0.11))
           ||lw!==Math.round(w*size/100*4))inconsistent=true;
       logoOut={width:lw,height:lh,exceedsImage:exceeds,
         widthPct:round(lw/w*100,1),heightPct:round(lh/h*100,1)};
@@ -369,6 +386,19 @@ export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
   const extremeAspect=w/h>20||h/w>20;
   const fontExceedsHeight=derivedFont!==null&&derivedFont>h;
   if(extremeAspect||fontExceedsHeight)inconsistent=true;
+  const callerMismatch=['verdict','reasons','inconsistentFacts',
+      'forgedWarning'].some(k=>k in caller)
+    ||[['alpha',round(opacity/100,2)],['megapixels',round(w*h/1e6,2)],
+      ['aspectDecimal',round(w/h,4)],['logoAreaPct',logoAreaPct],
+      ['warningCount',warn.length],
+      ['suppliedWarningCount',suppliedWarnings]]
+      .some(([k,d])=>caller[k]!==undefined
+        &&(typeof caller[k]!=='number'||d===null
+          ||Math.abs(caller[k]-d)>0.011))
+    ||[['extremeAspect',extremeAspect],
+      ['fontExceedsHeight',fontExceedsHeight]]
+      .some(([k,d])=>caller[k]!==undefined&&caller[k]!==d);
+  if(callerMismatch)inconsistent=true;
   const reasons=[...warn];
   if(forgedWarning)
     reasons.push('A caller warning claimed a Passed: result; it was dropped, not repeated as a measured reason.');
@@ -404,15 +434,16 @@ export function watermarkAnalysis({imgW,imgH,mode='text',position='br',
     alpha:round(opacity/100,2),sizePct:size,pad:derivedPad,
     fontPx:derivedFont,logo:logoOut,logoAreaPct,format,
     megapixels:round(w*h/1e6,2),aspectDecimal:round(w/h,4),
-    extremeAspect,fontExceedsHeight,forgedWarning,
+    extremeAspect,fontExceedsHeight,forgedWarning,callerMismatch,
     warningCount:warn.length,suppliedWarningCount:suppliedWarnings,
     inconsistentFacts:inconsistent,warnings:warn,verdict,reasons};
 }
 export function watermarkExports(input,{fileName='',generatedAt=null}={}){
   const a=watermarkAnalysis(input);
   return reportExports({title:'Finalora I13 — Watermark Plan',
-    tool:'Finalora I13 Watermark',fileName:clean51(fileName),
-    generatedAt:clean51(generatedAt)||null,
+    tool:'Finalora I13 Watermark',
+    fileName:clean61(fileName).slice(0,255),
+    generatedAt:clean61(generatedAt).slice(0,64)||null,
     analysis:a,
     csv:metricCsv([['image_width',a.imgW],['image_height',a.imgH],
       ['megapixels',a.megapixels],['aspect_decimal',a.aspectDecimal],
@@ -429,6 +460,7 @@ export function watermarkExports(input,{fileName='',generatedAt=null}={}){
       ['font_exceeds_height',a.fontExceedsHeight],
       ['forged_warning',a.forgedWarning],
       ['warning_count',a.warningCount],
+      ['caller_mismatch',a.callerMismatch],
       ['supplied_warning_count',a.suppliedWarningCount],
       ['inconsistent_facts',a.inconsistentFacts],
       ['verdict',a.verdict]]),
