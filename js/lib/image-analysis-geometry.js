@@ -19,6 +19,12 @@ const oneLine35=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const clean50=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().slice(0,300):'';
+const clean64=v=>clean50(v)
+  .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'');
+// Round 64 pass 59 (I03): caller aspect/RGBA/min-dimension/
+// warning-count copies that disagree and a 1-pixel output
+// dimension downgrade (previously Ready); forged name/stamp
+// labels stripped in exports.
 // Round 54 pass 53 (I03/I04): caller pixel/retained/margin
 // copies, extreme strips, bidi warnings/names downgrade/strip.
 export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
@@ -27,7 +33,13 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     outputPixels:callerOutPx=null,retainedPct:callerRetained=null,
     megapixels:callerMp=null,sourceMegapixels:callerSrcMp=null,
     discardedPixels:callerDiscarded=null,
-    addedPixels:callerAdded=null}={}){
+    addedPixels:callerAdded=null,sourceAspect:callerSrcAspect=null,
+    outputAspect:callerOutAspect=null,
+    minOutputDimension:callerMinDim=null,
+    warningCount:callerWarnCount=null,
+    outputRgbaBytes:callerRgbaBytes=null,
+    outputRgbaMiB:callerRgbaMiB=null,
+    sourceRgbaMiB:callerSrcRgbaMiB=null}={}){
   const raw=[srcW,srcH,width,height].map((v,i)=>
     finite(v,['srcW','srcH','width','height'][i]));
   const [sw,sh,w,h]=raw.map(Math.floor);
@@ -55,7 +67,13 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     ||dis(callerMp,round(w*h/1e6,2),0.06)
     ||dis(callerSrcMp,round(sw*sh/1e6,2),0.06)
     ||dis(callerDiscarded,Math.max(0,sw*sh-w*h),0)
-    ||dis(callerAdded,Math.max(0,w*h-sw*sh),0);
+    ||dis(callerAdded,Math.max(0,w*h-sw*sh),0)
+    ||dis(callerSrcAspect,round(sw/sh,4),0.00011)
+    ||dis(callerOutAspect,round(w/h,4),0.00011)
+    ||dis(callerMinDim,Math.min(w,h),0)
+    ||dis(callerRgbaBytes,w*h*4,0)
+    ||dis(callerRgbaMiB,round(w*h*4/1048576,3),0.0011)
+    ||dis(callerSrcRgbaMiB,round(sw*sh*4/1048576,3),0.0011);
   let inconsistent=raw.some((v,i)=>v!==[sw,sh,w,h][i])
     ||[srcW,srcH,width,height].some(v=>typeof v!=='number')
     ||extremeDownscale||extremeAspect||callerMismatch
@@ -78,6 +96,12 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
         ||oneLine35(v).length>300))
     inconsistent=true;
   if(warn.length&&!up&&!aspect&&!large)inconsistent=true;
+  const tinyOutput=Math.min(w,h)<2&&!(w===sw&&h===sh);
+  if(tinyOutput)inconsistent=true;
+  if(callerWarnCount!==null&&callerWarnCount!==undefined
+      &&(typeof callerWarnCount!=='number'
+        ||callerWarnCount!==warn.length)){
+    inconsistent=true;}
   const reasons=[`Output ${w}x${h} is ${sx}% of source width and ${sy}% of source height (${round(w*h/1e6,2)} MP).`,
     ...warn];
   if(extremeAspect)
@@ -109,7 +133,11 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     sourceAspect:round(sw/sh,4),outputAspect:round(w/h,4),
     pixelDeltaPct:delta,upscale:up,aspectChanged:aspect,
     tooLarge:large,absurdSource,extremeDownscale,extremeAspect,
-    callerMismatch,
+    callerMismatch:callerMismatch||(callerWarnCount!==null
+      &&callerWarnCount!==undefined
+      &&(typeof callerWarnCount!=='number'
+        ||callerWarnCount!==warn.length)),
+    tinyOutput,
     minOutputDimension:Math.min(w,h),
     forgedWarning:forgedWarn,warningCount:warn.length,
     discardedPixels:Math.max(0,sw*sh-w*h),
@@ -122,8 +150,8 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
 export function resizeExports(input,{fileName='',generatedAt=null}={}){
   const a=resizeAnalysis(input);
   return reportExports({title:'Finalora I03 — Resize Plan',
-    tool:'Finalora I03 Resize',fileName:clean50(fileName),
-    generatedAt:clean50(generatedAt)||null,
+    tool:'Finalora I03 Resize',fileName:clean64(fileName),
+    generatedAt:clean64(generatedAt)||null,
     analysis:a,
     csv:metricCsv([['src_width',a.srcW],['src_height',a.srcH],
       ['src_megapixels',a.sourceMegapixels],
@@ -138,6 +166,7 @@ export function resizeExports(input,{fileName='',generatedAt=null}={}){
       ['extreme_downscale',a.extremeDownscale],
       ['extreme_aspect',a.extremeAspect],
       ['caller_mismatch',a.callerMismatch],
+      ['tiny_output',a.tinyOutput],
       ['min_output_dimension',a.minOutputDimension],
       ['forged_warning',a.forgedWarning],
       ['warning_count',a.warningCount],
@@ -331,6 +360,11 @@ export function cropExports(input,{fileName='',generatedAt=null}={}){
 // from the requested scale (10x10 at 5% silently becoming 1x1,
 // i.e. 10%) are inconsistent; source RGBA/effective scale
 // derived; name/stamp string-only single-line in exports.
+// Round 64 pass 59 (I09): caller megapixel/delta/bytes-per-pixel/
+// MiB/RGBA/effective-scale/aspect/orientation/flag copies that
+// disagree, a custom background on a transparency-preserving
+// format, missing lossy quality and a 1x1 source downgrade
+// (previously Ready); forged name/stamp labels stripped.
 // Round 53 pass 52 (I09): an extreme strip frame (over 100:1, as
 // I04), source bytes too small for the claimed pixels (as I01)
 // and caller output/source pixel copies that disagree downgrade
@@ -340,7 +374,19 @@ export function cleanExportAnalysis({width,height,scalePct=100,
     format='image/png',background='#ffffff',qualityPct=null,
     sourceBytes=null,outputWidth:callerOutW=null,
     outputHeight:callerOutH=null,outputPixels:callerOutPx=null,
-    sourcePixels:callerSrcPx=null}={}){
+    sourcePixels:callerSrcPx=null,
+    sourceMegapixels:callerSrcMp=null,
+    outputMegapixels:callerOutMp=null,
+    pixelDeltaPct:callerDelta=null,
+    sourceBytesPerPixel:callerBpp=null,sourceMiB:callerSrcMiB=null,
+    sourceRgbaMiB:callerSrcRgba=null,
+    outputRgbaMiB:callerOutRgba=null,
+    effectiveScalePct:callerEffScale=null,
+    aspectDecimal:callerAspect=null,stripAspect:callerStrip=null,
+    orientation:callerOrientation=null,
+    preservesTransparency:callerPreserves=null,
+    upscale:callerUpscale=null,tooLarge:callerTooLarge=null,
+    qualityIgnored:callerQualityIgnored=null}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height'),
     pct=finite(scalePct,'scalePct');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
@@ -353,8 +399,16 @@ export function cleanExportAnalysis({width,height,scalePct=100,
     ||typeof background!=='string'
     ||(qualityPct!==null&&qualityPct!==undefined
       &&typeof qualityPct!=='number')
-    ||[sourceBytes,callerOutW,callerOutH,callerOutPx,callerSrcPx]
-      .some(v=>v!==null&&v!==undefined&&typeof v!=='number');
+    ||[sourceBytes,callerOutW,callerOutH,callerOutPx,callerSrcPx,
+      callerSrcMp,callerOutMp,callerDelta,callerBpp,callerSrcMiB,
+      callerSrcRgba,callerOutRgba,callerEffScale,callerAspect,
+      callerStrip]
+      .some(v=>v!==null&&v!==undefined&&typeof v!=='number')
+    ||[callerOrientation].some(v=>v!==null&&v!==undefined
+      &&typeof v!=='string')
+    ||[callerPreserves,callerUpscale,callerTooLarge,
+      callerQualityIgnored].some(v=>v!==null&&v!==undefined
+      &&typeof v!=='boolean');
   format=oneLine35(format).toLowerCase();
   if(!['image/png','image/jpeg','image/webp'].includes(format))
     throw new Error('format must be PNG, JPEG or WebP.');
@@ -387,7 +441,38 @@ export function cleanExportAnalysis({width,height,scalePct=100,
       &&numOrNull(callerOutPx)!==outW*outH)
     ||(numOrNull(callerSrcPx)!==null
       &&numOrNull(callerSrcPx)!==w*h);
-  if(extremeAspect||tinyForPixels||callerMismatch)
+  const dis9=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const orientation9=w>h?'landscape':w<h?'portrait':'square';
+  const callerMismatch9=callerMismatch
+    ||dis9(callerSrcMp,round(w*h/1e6,2),0.006)
+    ||dis9(callerOutMp,round(outW*outH/1e6,2),0.006)
+    ||dis9(callerDelta,round((outW*outH/(w*h)-1)*100,1),0.11)
+    ||dis9(callerBpp,bytes!==null?round(bytes/(w*h),4):null,0.00011)
+    ||dis9(callerSrcMiB,bytes===null?null:round(bytes/1048576,3),0.0011)
+    ||dis9(callerSrcRgba,round(w*h*4/1048576,3),0.0011)
+    ||dis9(callerOutRgba,round(outW*outH*4/1048576,3),0.0011)
+    ||dis9(callerEffScale,effectiveScalePct,0.011)
+    ||dis9(callerAspect,round(w/h,4),0.00011)
+    ||dis9(callerStrip,round(Math.max(w,h)/Math.min(w,h),2),0.011)
+    ||(callerOrientation!==null&&callerOrientation!==undefined
+      &&callerOrientation!==orientation9)
+    ||(callerPreserves!==null&&callerPreserves!==undefined
+      &&callerPreserves!==!jpeg)
+    ||(callerUpscale!==null&&callerUpscale!==undefined
+      &&callerUpscale!==pct>100)
+    ||(callerTooLarge!==null&&callerTooLarge!==undefined
+      &&callerTooLarge!==tooLarge)
+    ||(callerQualityIgnored!==null
+      &&callerQualityIgnored!==undefined
+      &&callerQualityIgnored!==(format==='image/png'&&q!==null));
+  const backgroundIgnored=!jpeg
+    &&String(background).toLowerCase()!=='#ffffff';
+  const qualityMissing=format!=='image/png'&&q===null;
+  const tinySource=w*h<4;
+  if(extremeAspect||tinyForPixels||callerMismatch9
+      ||backgroundIgnored||qualityMissing||tinySource)
     inconsistent=true;
   const reasons=[`Pixels are re-encoded into a fresh ${outW}x${outH} ${format} file at ${pct}% scale; EXIF (incl. GPS), XMP, comments and the embedded colour profile are not copied.`];
   if(inconsistent)
@@ -424,7 +509,8 @@ export function cleanExportAnalysis({width,height,scalePct=100,
     outputRgbaMiB:round(outW*outH*4/1048576,3),
     aspectDecimal:round(w/h,4),
     qualityIgnored:format==='image/png'&&q!==null,
-    extremeAspect,tinyForPixels,callerMismatch,
+    extremeAspect,tinyForPixels,callerMismatch:callerMismatch9,
+    backgroundIgnored,qualityMissing,tinySource,
     stripAspect:round(Math.max(w,h)/Math.min(w,h),2),
     orientation:w>h?'landscape':w<h?'portrait':'square',
     inconsistentFacts:inconsistent,verdict,reasons};
@@ -434,7 +520,8 @@ export function cleanExportExports(input,{fileName='',generatedAt=null}={}){
   const clean=v=>typeof v==='string'
     ?oneLine35(v)
       .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim():'';
+      .trim().replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+      .slice(0,300):'';
   return reportExports({title:'Finalora I09 — Metadata Remover',
     tool:'Finalora I09 Metadata Remover',fileName:clean(fileName),
     generatedAt:clean(generatedAt)||null,
@@ -460,6 +547,9 @@ export function cleanExportExports(input,{fileName='',generatedAt=null}={}){
       ['extreme_aspect',a.extremeAspect],
       ['tiny_for_pixels',a.tinyForPixels],
       ['caller_mismatch',a.callerMismatch],
+      ['background_ignored',a.backgroundIgnored],
+      ['quality_missing',a.qualityMissing],
+      ['tiny_source',a.tinySource],
       ['strip_aspect',a.stripAspect],['orientation',a.orientation],
       ['inconsistent_facts',a.inconsistentFacts],
       ['verdict',a.verdict]]),

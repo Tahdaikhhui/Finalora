@@ -195,6 +195,32 @@ intention.
   else, downloads nothing without a user tap, and the UI names the
   engine and the local-only processing that produced the result.
 
+## Round 64 additions (local, pending push + Phase A verification)
+
+- **Metadata stripper (A01/V01)** — privacy cleaning of the user's
+  own files (MP3 ID3/APEv2, WAV chunks, MP4/MOV boxes; essence
+  preserved, unsafe strips refused). Future work only if measured:
+  WebM/MKV/AVI and FLAC/Ogg/AIFF same-format strips, each needing
+  the same byte-preservation proof before any claim. It will never
+  be framed as removing ownership/watermarks/content ID.
+- **Voice enhance / noise reduction (A07)** — classical DSP
+  (spectral reduction, EQ, compression) with measured before/after
+  reports. Any future ML denoising would need the Phase H rules:
+  on-device only, explicit download consent, labelled output.
+- **Provenance & prior-upload checker (E09)** — embedded-evidence
+  inventory + local hashes + user-clicked reverse-search handoffs.
+  Honest limits are permanent, not a phase to outgrow: no tool can
+  search all channels/websites, absence of embedded provenance
+  never proves "never uploaded", and fingerprint lookups that send
+  data to third parties (AcoustID/MusicBrainz class) stay
+  unimplemented unless the owner explicitly re-decides the privacy
+  boundary. Deeper C2PA manifest validation (signature chains)
+  would need a vendored, licence-checked validator — not claimed
+  today; current C2PA support is marker/box inventory.
+- **Done when:** each feature is exercised end-to-end in a real
+  browser with synthetic files (Phase A), including downloads and
+  refusal paths — until then they are Node/static-verified only.
+
 ## Explicitly not planned
 
 - Server-side processing of user files in the community edition.

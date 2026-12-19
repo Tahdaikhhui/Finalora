@@ -36,9 +36,14 @@ with evidence that feeds the 20-check quality ledger
 ## Live-QA defect log (v1.1.0, head `0dd08bab`)
 
 Browser QA of the live v1.1.0 found five defects. Round 60 fixes
-each locally with regression tests (`tests/round60-live-qa.test.mjs`);
-none is called fixed in production until re-inspected live at the
-new SHA (Session 2/3/5 re-runs):
+each locally with regression tests (`tests/round60-live-qa.test.mjs`).
+Re-inspection status as of the 2026-12-19 v1.1.1 live QA (Round 64
+status section below): items 1, 2 and 4 re-verified PASS live;
+item 3's Escape behaviour re-verified PASS, its narrow-viewport
+footer half not yet; item 5 verified at 1920px only, 845px/320px
+still owed. A sixth defect (SW update toast button wrap) was
+found in that pass, fixed locally in Round 61, and is **not yet
+live-reverified**.
 
 1. Passport Publishing checklist rendered literal
    `[object HTMLDivElement],...` — `append(array)` stringification;
@@ -55,6 +60,77 @@ new SHA (Session 2/3/5 re-runs):
    dock tap scrolls top. Re-check: deep-scroll homepage, tap studio.
 5. Header wrapped to two rows ~845px — slogan/Ctrl-K hide
    ≤1120px, chrome tightens ≤860px. Re-check: 845px and 320px.
+
+## Status as of 2026-12-19 (Round 64) + next slice
+
+Completed / partially completed slices, against the sessions in
+§1. "Partial" means functional spot-checks PASSed live on v1.1.1;
+the session's full evidence set does not exist yet and no ledger
+check moved (ledger stays 20/100 — see `docs/QUALITY-LEDGER.md`).
+
+| Session | State | Evidence in hand | Still owed |
+|---|---|---|---|
+| 1 Deployment | **Done (asset level)** | Live v1.1.1; icon/OG PNGs HTTP 200 at exact sizes; CI run #3 GREEN 1624/1624; compliance 79/8/0 | Record deployed SHA in the evidence folder (§9) |
+| 2 Visual matrix | Partial | Hero/CTAs/header/dock PASS; header PASS at 1920px; dock-overlap fix PASS; route scroll PASS | Viewport×theme matrix incl. 320px, both themes, full route set, screenshots |
+| 3 Keyboard + command | Partial | Ctrl+K open/filter PASS; first-Escape fix re-verified PASS | Full keyboard walkthrough (§5 steps 1–7), focus screenshots, a11y-tree snapshots |
+| 4 Per-studio synthetic | Not started | V11 estimator recalculation PASS (no file involved) | Fixtures (§3), one operation + download per studio, error sweep |
+| 5 Passport journey | Partial | Heading + create PASS; checklist bug fixed, re-verified PASS after SW update | Full §6 journey: assets, checks, exports, backup/import |
+| 6 SW/console/network | Partial | SW update delivered the checklist fix live | Console log (not yet read — no devtools), offline, network/local-only proof, install check |
+| 7 Browser matrix | Not started | — | Edge/Firefox/Safari smoke, reduced-motion/forced-colours/RTL/zoom |
+| 8 Closure | Not started | Static guards: `tests/round64-qa-static.test.mjs` (12 tests) | Rendered contrast spot checks, throttled timing, ledger re-score |
+
+Open defect carried into the next slice: SW update toast button
+wrap — fixed locally Round 61, **not yet live-reverified**.
+
+### Next slice (precise): mobile 320 × dark/light × keyboard journeys
+
+One sitting, live site, deployed SHA + browser/version recorded
+first (§9 filing). Static hooks for everything below are guarded
+by `tests/round64-qa-static.test.mjs`; this slice produces the
+rendered evidence those tests cannot.
+
+**A. 320×568 layout (light, then dark)** — routes `#/`, `#/tools`,
+one studio (`#/studio/video`), one tool (V11), `#/passport`,
+command center open. Per route, screenshot + check: no horizontal
+scrollbar; header on one row (theme label hidden, icon + name
+intact); dock shows all seven items, labels ellipsized not
+clipped mid-glyph, dock clear of footer/last control when scrolled
+to bottom; hero six studios represented, no label overlap; dialog
+fits with footer (hint + Close) visible. Include the toast
+re-verification here: trigger/observe the SW update toast (or
+offline banner) at 320px — buttons must not wrap letter-by-letter.
+Closes defect-log items 3 (footer half) and 5 (320px half).
+
+**B. Dark/light matrix** — desktop 1440×900 and 320×568, routes
+`#/`, `#/tools`, `#/passport`, V11: capture each in porcelain
+(light) and graphite (dark); toggle auto→light→dark and confirm
+the accessible name announces current/next state; reload and
+confirm persistence; one first-visit pass with OS dark + theme
+unset. Check: no light-only surface leaks into dark (cards, dock,
+dialog, toast), status colours distinguishable in both, focus
+ring visible in both. Rendered contrast spot pairs (§9, ≥20) may
+be sampled in this slice but ledger 14 still needs Session 8.
+
+**C. Keyboard journeys (mouse untouched)** — §5 steps 1–3 and 6
+in full, at desktop, then steps 2–3 repeated at 320px: skip link
+first and lands on main; tab order header → content → dock →
+footer recorded as a list; dock arrows/Home/End/type-ahead move
+focus with exactly one tab stop, Enter activates, active studio
+announced via `aria-current`; Ctrl+K from home/studio/tool, type
+"loudness", arrows + Enter navigate, Escape closes **and returns
+focus to the opener**; nonsense query shows honest empty state;
+theme toggle operable with state announced. Screenshot every
+focus state class (header, CTA, dock, command item). Capture
+accessibility-tree snapshots for home/tool/Passport. Screen-reader
+pass remains out of scope and unverified — say so in the notes.
+
+**Pass/fail:** any horizontal scroll, covered footer/control,
+invisible focus, lost focus (to body outside a dialog), or
+toast wrap recurrence is a slice failure filed per §10 with
+screenshot + SHA; ledger IDs it can move when complete and
+reviewed: 02, 05, 09 (partial), 13 (SR caveat noted), 14
+(partial). Nothing in this slice alone raises the score unless
+the §9 mapping for that ID is fully met.
 
 ## 1. Session sequence
 

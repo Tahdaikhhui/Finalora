@@ -5,6 +5,53 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (v1.1.1 live QA + CI; score unchanged)
+
+Actual evidence only, mapped to ledger IDs. **Score stays 20/100.**
+Why no check moves: this ledger awards a check only when its full
+criterion is evidenced at one deployed revision and reviewed
+(`docs/PHASE-A-QA-PLAN.md` §9); the 2026-12-19 pass is functional
+spot-checking plus targeted defect re-verification, not the
+Session 2 viewport×theme screenshot matrix, Session 3 keyboard
+walkthrough, Session 4–5 synthetic journeys, Session 6
+console/network proof, or Session 8 contrast/timing measurements
+those criteria require. Partial evidence below is recorded in the
+Evidence column at 0 points, per the rule at the top of this file.
+
+- **Live browser (functional, v1.1.1, 2026-12-19):** homepage
+  hero/CTAs/header/dock (six studios) and theme toggle PASS (01,
+  02, 08, 14 partial); studio tool counts 12/15/12/12/12/12 PASS
+  (02); All Tools 75 cards, search/filter PASS (02); Passport
+  heading + project create PASS, checklist `[object
+  HTMLDivElement]` bug found, fixed, re-verified PASS after
+  service-worker update (03 partial); V11 estimator recalculation
+  PASS (03/17 partial); Ctrl+K open/filter PASS, first-Escape fix
+  re-verified PASS (02/13 partial); dock-overlap fix PASS and
+  route-scroll PASS (02/05 partial, desktop); header PASS at
+  1920px (01/05 partial).
+- **Defect found, fix not yet live-reverified:** SW update toast
+  buttons wrapped letter-by-letter; fixed locally in Round 61
+  (`.toast` layout + regression tests) — not counted as fixed in
+  production until re-inspected live (04).
+- **Deployment (asset level):** icon/OG PNGs (`og.png` etc.)
+  HTTP 200 at exact expected sizes on the live origin (18/20
+  partial — serving proof, not rendered proof).
+- **CI:** run #3 GREEN, 1624/1624 tests; compliance sweep
+  79 Done / 8 Partial / 0 Missing. This strengthens 19–20, which
+  already PASS (documentary); no additional points exist there.
+- **Still NOT verified:** console errors (not directly read — no
+  devtools in that browser view; no clean-console claim), mobile
+  320px, full dark/light matrix, full keyboard journeys,
+  screen-reader behaviour, synthetic-file journeys/downloads,
+  reduced-motion/forced-colours/RTL/zoom, throttled-load and
+  interaction timings. Next slice is defined in
+  `docs/PHASE-A-QA-PLAN.md` (Round 64 status section);
+  `tests/round64-qa-static.test.mjs` adds static guards for that
+  slice (viewport/320px CSS, dark/light token pairs + numeric
+  contrast, focus-visible, dock roving tabindex, skip link,
+  dock/theme/search labels) — static evidence only, moves no
+  ledger check by itself.
+
 ## Evidence available as of 2026-12-18
 
 - **Deployment (asset level):** repository public, GitHub Pages `main`/root,
@@ -62,28 +109,31 @@ unchanged until re-inspection at one revision.
 
 | ID | Dimension | Criterion | Status | Evidence | Points |
 |---|---|---|---|---|---|
-| 01 | Task clarity | Purpose & first action | NOT VERIFIED | Live: homepage + both CTAs work. But hero defects (missing studios, label overlap) and no screenshot critique yet | 0 |
-| 02 | Task clarity | Navigation & IA | NOT VERIFIED | Live: dock reaches 6 studios/75 tools, All Tools search/filters work, Ctrl+K + Escape work. But dock overlaps content/footer | 0 |
-| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | Live: Passport page loads, V11 recalculation correct. No synthetic-file journeys or downloads verified | 0 |
-| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Tool-load flash observed; error/empty states not exercised live | 0 |
-| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Blank-area defect observed; no 320px/tablet/mobile matrix yet | 0 |
+| 01 | Task clarity | Purpose & first action | NOT VERIFIED | 2026-12-19 live v1.1.1: hero/CTAs/header/dock PASS, header PASS at 1920px. No Session 2 screenshot critique across viewports/themes yet | 0 |
+| 02 | Task clarity | Navigation & IA | NOT VERIFIED | 2026-12-19 live: six studios 12/15/12/12/12/12, All Tools 75 cards search/filter, Ctrl+K open/filter + Escape fix re-verified, dock-overlap fix and route scroll PASS. Sessions 2–3 matrix/walkthrough not complete | 0 |
+| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | 2026-12-19 live: Passport heading/create PASS, checklist bug fixed + re-verified after SW update, V11 recalculation PASS. No synthetic-file journeys or downloads verified | 0 |
+| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Toast button-wrap defect found live, fixed Round 61 locally, not yet live-reverified; error/empty states not exercised live | 0 |
+| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Header PASS at 1920px and dock-overlap fix PASS (desktop) 2026-12-19; no 320px/tablet/mobile matrix yet — next Phase A slice | 0 |
 | 06 | Originality | Concept divergence (3 concepts) | PASS (documentary) | docs/DESIGN.md three evaluated concepts + RESEARCH-NEXT-PHASE.md | 5 |
 | 07 | Originality | Design DNA | PASS (documentary) | docs/DESIGN.md DNA + per-studio material identities; tokens in css/styles.css | 5 |
-| 08 | Originality | Signature experience | NOT VERIFIED | Dock/Passport exist and function live; rendered quality pending re-inspection | 0 |
+| 08 | Originality | Signature experience | NOT VERIFIED | Dock/Passport function live (2026-12-19 PASS items above); rendered-quality critique pending Session 2/5 captures | 0 |
 | 09 | Originality | Cross-route coherence | NOT VERIFIED | Routes reachable live; coherence is a rendered judgement, not yet made | 0 |
 | 10 | Visual craft | Art direction & composition | NOT VERIFIED | Live defects in hero/composition recorded; fixes pending re-inspection | 0 |
 | 11 | Visual craft | Dimensional craft | NOT VERIFIED | Needs screenshot evidence at one revision | 0 |
 | 12 | Visual craft | Motion craft | NOT VERIFIED | Needs rendered/reduced-motion evidence | 0 |
-| 13 | Accessibility | Semantic & keyboard | NOT VERIFIED | Ctrl+K/Escape observed live; full keyboard walkthrough not done | 0 |
-| 14 | Accessibility | Visual accessibility | NOT VERIFIED | Theme toggle works both ways live; contrast not measured | 0 |
+| 13 | Accessibility | Semantic & keyboard | NOT VERIFIED | Ctrl+K open/filter + Escape fix re-verified live 2026-12-19; full keyboard walkthrough and screen-reader pass not done | 0 |
+| 14 | Accessibility | Visual accessibility | NOT VERIFIED | Theme toggle PASS live 2026-12-19; rendered contrast spot checks (Session 8) not done — token-numeric checks are supporting evidence only | 0 |
 | 15 | Accessibility | Motion/rendering alternatives | NOT VERIFIED | Fallbacks exist in code; not exercised live | 0 |
 | 16 | Performance | Loading budget | NOT VERIFIED | Asset-level HTTP 200 only; no throttled-load measurement | 0 |
-| 17 | Performance | Interaction budget | NOT VERIFIED | V11 recalculation correct live; no timing budget measured | 0 |
-| 18 | Performance | Failure resilience | NOT VERIFIED | Console not observable in live view; failure paths not exercised | 0 |
+| 17 | Performance | Interaction budget | NOT VERIFIED | V11 recalculation PASS live 2026-12-19; no interaction timing budget measured | 0 |
+| 18 | Performance | Failure resilience | NOT VERIFIED | Console errors not directly read 2026-12-19 (no devtools) — no clean-console claim; offline/failure paths not exercised | 0 |
 | 19 | Maintainability | Implementation quality | PASS (documentary) | Node tests incl. Passport integrity + 75-handler integrity; syntax checks; zero-build, no core dependencies | 5 |
-| 20 | Maintainability | Regression & reproducibility | PASS (documentary) | Reproducible commands in TESTING.md; limitations documented; CI file exists but is not yet pushed/active (workflows permission) | 5 |
+| 20 | Maintainability | Regression & reproducibility | PASS (documentary) | Reproducible commands in TESTING.md; limitations documented; CI run #3 GREEN 1624/1624 (2026-12-19), compliance 79/8/0 | 5 |
 
 **Verified points: 20/100 · Failed: 0 · Not verified: 16**
+(Re-scored 2026-12-19 after the v1.1.1 live QA + CI evidence
+above: unchanged, for the reasons stated there — functional
+spot-checks do not meet any remaining check's full criterion.)
 Release gates (functionality, security, privacy, accessibility, deployment)
 remain separate. Deployment is evidenced at asset level and functionally in
 a real browser for the journeys listed; visual excellence, accessibility

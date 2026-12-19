@@ -11,6 +11,11 @@ import {finite,round,numOrNull,strOrEmpty,PAGE_SIZES,metricCsv,reportExports} fr
 // are refused, rotation + actual canvas pixels are measured facts
 // when the handler supplies them. Page/render facts only — never
 // document text content.
+// Round 64 pass 59 (D07): caller size-name/orientation/position/
+// mm/inch/aspect/DPI/expected-pixel/area/diagonal/scale/MP/RGBA
+// copies that disagree and an extreme-strip page (over 100:1)
+// downgrade (previously Ready at usable DPI); forged/bidi name
+// and stamp stripped/capped. Render facts only, never text.
 // Round 47 pass 46 (D07): non-number page/render facts (string and
 // boolean facts previously Ready), a fractional or over-360
 // rotation, a sub-10pt page or over-10x scale (1x1pt at 7200 DPI
@@ -19,7 +24,19 @@ import {finite,round,numOrNull,strOrEmpty,PAGE_SIZES,metricCsv,reportExports} fr
 export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     requestedScale=null,scale,widthPx,heightPx,dpi,rotation=null,
     canvasWidthPx=null,canvasHeightPx=null,capped:callerCapped=null,
-    warnings=null}={}){
+    warnings=null,namedSize:callerNamed=null,
+    orientation:callerOrientation=null,
+    pagesBefore:callerBefore=null,pagesAfter:callerAfter=null,
+    pagePositionPct:callerPosition=null,widthMm:callerWidthMm=null,
+    heightMm:callerHeightMm=null,widthIn:callerWidthIn=null,
+    heightIn:callerHeightIn=null,aspectDecimal:callerAspect=null,
+    derivedDpi:callerDerivedDpi=null,
+    expectedWidthPx:callerExpW=null,expectedHeightPx:callerExpH=null,
+    tooLarge:callerTooLarge=null,renderPixels:callerRenderPx=null,
+    megapixels:callerMp=null,renderRgbaBytes:callerRgbaBytes=null,
+    renderRgbaMiB:callerRgbaMiB=null,pageAreaPt2:callerArea=null,
+    diagonalMm:callerDiagonal=null,scalePct:callerScalePct=null,
+    canvasPixels:callerCanvasPx=null}={}){
   const pgRaw=finite(page,'page'),tRaw=finite(total,'total'),
     wRaw=finite(widthPx,'widthPx'),hRaw=finite(heightPx,'heightPx');
   const pg=Math.floor(pgRaw),t=Math.floor(tRaw),
@@ -75,6 +92,39 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
   const match=PAGE_SIZES.find(([,a,b])=>
     (Math.abs(pw-a)<=3&&Math.abs(ph-b)<=3)
     ||(Math.abs(pw-b)<=3&&Math.abs(ph-a)<=3));
+  const extremeStrip=Math.max(pw,ph)/Math.min(pw,ph)>100;
+  const dis64=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=dis64(callerBefore,pg-1,0)
+    ||dis64(callerAfter,t-pg,0)
+    ||dis64(callerPosition,round(pg/t*100,1),0.11)
+    ||dis64(callerWidthMm,round(pw*25.4/72,1),0.11)
+    ||dis64(callerHeightMm,round(ph*25.4/72,1),0.11)
+    ||dis64(callerWidthIn,round(pw/72,2),0.011)
+    ||dis64(callerHeightIn,round(ph/72,2),0.011)
+    ||dis64(callerAspect,round(pw/ph,4),0.00011)
+    ||dis64(callerDerivedDpi,round(derivedDpi,1),0.11)
+    ||dis64(callerExpW,Math.round(expW),0)
+    ||dis64(callerExpH,Math.round(expH),0)
+    ||dis64(callerRenderPx,wpx*hpx,0)
+    ||dis64(callerMp,round(wpx*hpx/1e6,2),0.006)
+    ||dis64(callerRgbaBytes,wpx*hpx*4,0)
+    ||dis64(callerRgbaMiB,round(wpx*hpx*4/1048576,3),0.0011)
+    ||dis64(callerArea,round(pw*ph,1),0.11)
+    ||dis64(callerDiagonal,round(Math.hypot(pw,ph)*25.4/72,1),0.11)
+    ||dis64(callerScalePct,round(sc*100,1),0.11)
+    ||dis64(callerCanvasPx,canvasW!==null&&canvasH!==null
+      ?canvasW*canvasH:null,0)
+    ||(callerNamed!==null&&callerNamed!==undefined
+      &&callerNamed!==(match?match[0]:'Custom / unrecognised'))
+    ||(callerOrientation!==null&&callerOrientation!==undefined
+      &&callerOrientation!==(pw>ph?'landscape'
+        :pw<ph?'portrait':'square'))
+    ||(callerTooLarge!==null&&callerTooLarge!==undefined
+      &&(typeof callerTooLarge!=='boolean'
+        ||callerTooLarge!==tooLarge));
+  const inconsistent64=inconsistent||callerMismatch||extremeStrip;
   const reasons=[`Page ${pg} of ${t} is ${round(pw,1)}x${round(ph,1)} pt (${round(pw*25.4/72,1)}x${round(ph*25.4/72,1)} mm, ${match?match[0]:'custom size'}), rendered at ${wpx}x${hpx} px, about ${Math.round(d)} DPI.`];
   if(capped)reasons.push(`Scale was reduced from ${round(req,3)} to ${sc} to stay within the render-size guard for this page.`);
   else if(req!==null)reasons.push(`Requested scale ${round(req,3)} was used in full — the render-size guard did not reduce it.`);
@@ -87,11 +137,13 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     reasons.push(`Actual canvas is ${canvasW}x${canvasH} px (viewport rounding), versus the ${wpx}x${hpx} px plan.`);
   if(tooLarge)reasons.push('Render exceeds the 32 MP preview guard and cannot render here — reduce the scale.');
   if(callerTotalsDisagree)reasons.push('Caller capped/warnings facts disagree with the derived render cap; the derived cap above replaces them and warning text is not exported.');
-  if(inconsistent)reasons.push(`Some preview facts are inconsistent (DPI/pixels do not match scale ${sc} on this page: expected about ${Math.round(expW)}x${Math.round(expH)} px at ${Math.round(derivedDpi)} DPI, or non-number/fractional/absurd page facts).`);
+  if(extremeStrip)reasons.push('Page is an extreme strip (over 100:1) — check the page box before treating the preview as a usable page.');
+  if(callerMismatch)reasons.push('Caller preview summary copies disagree with the derived page/render facts; derived values above replace them.');
+  if(inconsistent64)reasons.push(`Some preview facts are inconsistent (DPI/pixels do not match scale ${sc} on this page: expected about ${Math.round(expW)}x${Math.round(expH)} px at ${Math.round(derivedDpi)} DPI, or non-number/fractional/absurd page facts).`);
   const verdict=capped?'Warning — render scale was capped'
       :tooLarge?'Failed — render exceeds the preview guard'
       :d<72?'Warning — below 72 DPI, screen-only preview'
-      :inconsistent?'Warning — inconsistent preview facts'
+      :inconsistent64?'Warning — inconsistent preview facts'
       :'Ready — preview render plan is sound';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: page ${pg} of ${t} renders at ${wpx}x${hpx} px matching scale ${sc} (about ${Math.round(derivedDpi)} DPI) within the preview guard.`);
@@ -108,7 +160,9 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     canvasWidthPx:canvasW,canvasHeightPx:canvasH,dpi:Math.round(d),
     derivedDpi:round(derivedDpi,1),
     expectedWidthPx:Math.round(expW),expectedHeightPx:Math.round(expH),
-    tooLarge,inconsistentFacts:inconsistent,callerTotalsDisagree,
+    tooLarge,inconsistentFacts:inconsistent64,callerTotalsDisagree,
+    callerMismatch,extremeStrip,
+    stripAspect:round(Math.max(pw,ph)/Math.min(pw,ph),2),
     renderPixels:wpx*hpx,renderRgbaMiB:round(wpx*hpx*4/1048576,3),
     pageAreaPt2:round(pw*ph,1),
     diagonalMm:round(Math.hypot(pw,ph)*25.4/72,1),
@@ -121,7 +175,9 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
 export function pagePreviewExports(input,{fileName='',generatedAt=null}={}){
   const a=pagePreviewAnalysis(input);
   const clean=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim().replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+      .slice(0,300):'';
   return reportExports({title:'Finalora D07 — Page Preview',
     tool:'Finalora D07 Page Preview',fileName:clean(fileName),
     generatedAt:clean(generatedAt)||null,
@@ -149,6 +205,9 @@ export function pagePreviewExports(input,{fileName='',generatedAt=null}={}){
       ['page_area_pt2',a.pageAreaPt2],['diagonal_mm',a.diagonalMm],
       ['scale_pct',a.scalePct],['canvas_pixels',a.canvasPixels],
       ['caller_totals_disagree',a.callerTotalsDisagree],
+      ['caller_mismatch',a.callerMismatch],
+      ['extreme_strip',a.extremeStrip],
+      ['strip_aspect',a.stripAspect],
       ['verdict',a.verdict]]),
     lines:[`Page ${a.page} of ${a.total}: ${a.namedSize} ${a.orientation}, ${a.pageWidthPt}x${a.pageHeightPt} pt (${a.widthMm}x${a.heightMm} mm)`,
       `Render: ${a.widthPx}x${a.heightPx} px (${a.megapixels} MP, ${a.renderRgbaBytes} RGBA bytes) at about ${a.dpi} DPI, scale ${a.scale}${a.capped?' (capped)':''}`,

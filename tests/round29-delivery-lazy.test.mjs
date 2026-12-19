@@ -79,8 +79,13 @@ test('round29 delivery lazy: analysis groups out of the studio graph',()=>{
   // Round 51 re-baseline: hostile-audit pass 5 guards in shared
   // zip/batch/text paths took the extra to 39,578;
   // target 39,500 -> 39,800, slack preserved, budget untouched.
-  assert.ok(total<=43_000,
-    `delivery lazy extra gz ${total} > 43000 Round-29 target re-baselined Rounds 33/42/47/51/54 (54: segment.js via text.js + E01 pass-53) (was 52394)`);
+  // Round 64 re-baseline: E09 provenance-checker handler wiring
+  // and +28 delivery catalogue keys took the extra to 43,706;
+  // target 43,000 -> 44,500, slack preserved, 55,000 budget
+  // untouched. (provenance.js itself is lazy-loaded, off this
+  // static graph.)
+  assert.ok(total<=44_500,
+    `delivery lazy extra gz ${total} > 44500 Round-29 target re-baselined Rounds 33/42/47/51/54/64 (64: E09 provenance + catalogue) (was 52394)`);
   const delivery=read('js/tools/delivery.js');
   for(const mod of ['delivery-analysis-package',
       'delivery-analysis-integrity','delivery-analysis-records',
@@ -117,7 +122,7 @@ test('round29 delivery lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
+test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (64: E07 pass-59; 59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -163,7 +168,7 @@ test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updat
     '71b9d1973eb9c3e0df40a92073ea064a1c9766b14f8956350130014b76c9537a');
   assert.equal(h(manifest.manifestReportExports(rows,
     {project:'Demo',version:'1.0',generatedAt:at})),
-    '2b38f7e450cbb05fb854e1c30afa0bcd6bbc0df14c513214ee6d49527ffc959b');
+    '0c08c8e3483948a7c50a70e7d0331388a676b17319f00241e16f61aaa7b56abc'); // Round 64 pass 59: E07 manifest deepening changed bytes on purpose
   assert.equal(h(manifest.manifestDiffExports(
     [{name:'a.txt',change:'Changed',oldSize:90,newSize:100,sizeDelta:10,
       oldHash:H2,newHash:H},

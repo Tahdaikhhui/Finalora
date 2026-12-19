@@ -20,6 +20,11 @@ const countOf=v=>Math.max(0,Math.floor(numOrNull(v)??0));
 // density/median derived. Counts only, never cue text.
 const strictLine49=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim():'';
+// Round 64 pass 59 (C05): caller cue/too-fast/bucket/average/
+// total/span/median/density copies that disagree and cue indexes
+// whose order contradicts their start times downgrade
+// (previously Ready); forged name/stamp labels stripped/capped.
+// Counts/timings only, never cue text (SECRET-asserted).
 export function readingSpeedAnalysis(rep){
   if(!rep||typeof rep!=='object'||!Array.isArray(rep.rows))
     throw new Error('A reading-speed report is required.');
@@ -100,7 +105,36 @@ export function readingSpeedAnalysis(rep){
     .sort((a,b)=>a-b);
   const medianCps=cpsVals.length?cpsVals[Math.floor(cpsVals.length/2)]
     :null;
+  const byIndex=[...timed].sort((a,b)=>a.index-b.index);
+  let orderMismatch=false;
+  for(let i=1;i<byIndex.length;i++)
+    if(byIndex[i].startMs<byIndex[i-1].startMs)orderMismatch=true;
+  const dis64=(v,d,tol=0.11)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=dis64(rep.cueCount,cueCount,0)
+    ||(dis64(rep.tooFast,tooFast,0)
+      &&dis64(rep.tooFast,tooFast+buckets.invalid,0))
+    ||dis64(rep.shortCueCount,shortCues.length,0)
+    ||(dis64(rep.avgCps,avgCps)&&rep.avgCps!==0)
+    ||dis64(rep.totalChars,measured.reduce((n,r)=>n+r.chars,0),0)
+    ||dis64(rep.totalDurationSec,round(totalDur,3),0.0011)
+    ||dis64(rep.spanSec,spanSec,0.0011)
+    ||dis64(rep.medianCps,medianCps)
+    ||dis64(rep.overlappingCues,overlappingCues,0)
+    ||dis64(rep.emptyCues,emptyCues,0)
+    ||dis64(rep.tooFastPct,cueCount
+      ?round(tooFast/cueCount*100,1):null)
+    ||dis64(rep.withinPct,cueCount
+      ?round(buckets.within/cueCount*100,1):null)
+    ||dis64(rep.cuesPerMinute,spanSec>0
+      ?round(cueCount/(spanSec/60),1):null)
+    ||(rep.buckets!==null&&rep.buckets!==undefined
+      &&(typeof rep.buckets!=='object'||Array.isArray(rep.buckets)
+        ||['within','over','wellOver','invalid'].some(k=>
+          dis64(rep.buckets[k],buckets[k],0))));
   const inconsistentFacts=limit===null||dupIdx>0||badType||
+    orderMismatch||callerMismatch||
     rows.some(r=>r.cpsMismatch||r.absurdFacts);
   const totalChars=measured.reduce((n,r)=>n+r.chars,0);
   const reasons=[];
@@ -109,6 +143,8 @@ export function readingSpeedAnalysis(rep){
   if(dupIdx)reasons.push(`${dupIdx} duplicate cue index value(s) make per-cue rows ambiguous.`);
   if(rows.some(r=>r.absurdFacts))reasons.push('A cue timing/character fact is absurd (over 1 h, 10000 chars, 7 days, or timestamps disagreeing with the supplied duration).');
   if(badType)reasons.push('Some reading-speed facts are non-numeric or fractional (index/timestamps/chars must be whole), or the row list is implausibly large, so the verdict is downgraded.');
+  if(orderMismatch)reasons.push('Cue indexes run against their start times, so the row order cannot be trusted as timed.');
+  if(callerMismatch)reasons.push('Caller reading-speed totals disagree with the per-cue rows; derived totals above replace them.');
   if(overlappingCues)reasons.push(`${overlappingCues} cue(s) start before an earlier cue ends — overlapping cues cannot all be read as timed (see C07).`);
   if(emptyCues)reasons.push(`${emptyCues} cue(s) contain no characters, so their reading speed is meaningless.`);
   if(!cueCount)reasons.push('No cues to measure.');
@@ -124,6 +160,7 @@ export function readingSpeedAnalysis(rep){
   return {cueCount,tooFast,buckets,shortCueCount:shortCues.length,
     shortCues,worst,avgCps,maxCps:limit,minDurationSec:minDur,rows,
     inconsistentFacts,duplicateIndexes:dupIdx,totalChars,
+    callerMismatch,orderMismatch,
     totalDurationSec:round(totalDur,3),
     tooFastPct:cueCount?round(tooFast/cueCount*100,1):null,
     withinPct:cueCount?round(buckets.within/cueCount*100,1):null,
@@ -139,8 +176,11 @@ export function readingSpeedAnalysis(rep){
       :'Ready — every cue within the guidance',reasons};
 }
 export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName);
-  generatedAt=strictLine49(generatedAt)||null;
+  const strip64=v=>strictLine49(v)
+    .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+    .slice(0,300);
+  fileName=strip64(fileName);
+  generatedAt=strip64(generatedAt)||null;
   const a=readingSpeedAnalysis(rep);
   const rows=a.rows.map(r=>({cue:r.index,start_ms:r.startMs??'',
     end_ms:r.endMs??'',duration_s:r.durationSec??'',chars:r.chars??'',
@@ -148,6 +188,11 @@ export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
     too_fast:a.maxCps!==null&&r.cps!==null&&r.cps>a.maxCps,
     cps_derived:r.cpsDerived,cps_mismatch:r.cpsMismatch,
     overlapping_cues:a.overlappingCues,empty_cues:a.emptyCues,
+    caller_mismatch:a.callerMismatch,order_mismatch:a.orderMismatch,
+    too_fast_count:a.tooFast,within_count:a.buckets.within,
+    over_count:a.buckets.over,well_over_count:a.buckets.wellOver,
+    invalid_count:a.buckets.invalid,avg_cps:a.avgCps??'',
+    total_chars:a.totalChars,total_duration_s:a.totalDurationSec,
     span_s:a.spanSec??'',median_cps:a.medianCps??'',
     cues_per_minute:a.cuesPerMinute??'',
     inconsistent_facts:a.inconsistentFacts,verdict:a.verdict}));
@@ -155,6 +200,9 @@ export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
     tool:'Finalora C05 Reading Speed',fileName,generatedAt,analysis:a,
     csv:toCsv(rows,['cue','start_ms','end_ms','duration_s','chars','cps','too_fast',
       'cps_derived','cps_mismatch','overlapping_cues','empty_cues',
+       'caller_mismatch','order_mismatch','too_fast_count',
+       'within_count','over_count','well_over_count','invalid_count',
+       'avg_cps','total_chars','total_duration_s',
        'span_s','median_cps','cues_per_minute',
        'inconsistent_facts','verdict']),
     lines:[`Cues: ${a.cueCount} · Over ${a.maxCps??'—'} chars/sec: ${a.tooFast} (${a.tooFastPct??'—'}%) · Average: ${a.avgCps??'—'} chars/sec`,

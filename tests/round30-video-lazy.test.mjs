@@ -73,8 +73,13 @@ test('round30 video lazy: analysis groups out of the studio graph',()=>{
   // homepage) grows by that accounting shift alone; route bytes
   // are unchanged. Target raised by the shift, slack preserved;
   // the 55,000 budget above is untouched.
-  assert.ok(total<=35_600,
-    `video lazy extra gz ${total} > 35600 Round-30 target re-baselined Rounds 33/54 (54: segment.js via text.js + V06 pass-53) (was 47651)`);
+  // Round 64 re-baseline: V01 metadata-strip handler wiring,
+  // V11 pass-59 deepening in the lazy encode group and +15
+  // video catalogue keys took the extra to 36,591; target
+  // 35,600 -> 37,000, slack preserved, 55,000 budget untouched.
+  // (media-clean.js itself is lazy-loaded, off this graph.)
+  assert.ok(total<=37_000,
+    `video lazy extra gz ${total} > 37000 Round-30 target re-baselined Rounds 33/54/64 (64: V01 feature + catalogue) (was 47651)`);
   assert.ok(55_000-total>15_000,
     `video lazy margin ${55_000-total} must exceed 15000`);
   const video=read('js/tools/video.js');
@@ -135,7 +140,7 @@ test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
      'thumbnailGenExports']);
 });
 
-test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -180,7 +185,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
   assert.equal(h(encode.sizeEstimateExports(
     {durationSec:600,videoMbps:16,audioKbps:192,
      targetBytes:500_000_000},{generatedAt:at})),
-    '67370671de4a26fe58498707b1253652f9b6e3ee31928f3da003c4d5970b1003');
+    '2cc66dfb51ccd5ba755d1d117248010426e40c16f80f4eaa2667d52217f6537e'); // Round 64 pass 59: V11 size-estimate deepening changed bytes on purpose
   // Round 41 pass 40: V10/V06 absurd-fact guards + fuller exports changed bytes on purpose.
   // Round 47 pass 46: V10 non-number/format/lying-total guards + fuller exports changed bytes on purpose.
   assert.equal(h(encode.segmentPlanExports(

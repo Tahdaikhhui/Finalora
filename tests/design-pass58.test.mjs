@@ -274,7 +274,7 @@ test('page-section tray: material, geometry radii, plinth, padding',()=>{
   must('.page-section','border-end-start-radius','var(--ge,var(--go))');
   // Margin-collapse guards: heading/last-child margins
   // no longer collapse through the bordered plate.
-  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section)>:first-child',
+  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section,.hero-copy)>:first-child',
     'margin-block-start','0');
   must('.page-section>:last-child','margin-block-end','0');
   must('h2','margin','1.6em 0 .5em');
@@ -287,7 +287,7 @@ test('page-section tray: material, geometry radii, plinth, padding',()=>{
     <css.indexOf('.related-tools{padding:1rem 1.1rem'),
     'related-tools padding after page-section padding');
   assert.ok(css.indexOf('caption,.command-group,.related-tools')
-    <css.indexOf('.breadcrumb,.card-grid,.page-section{border:1px solid var(--bs)'),
+    <css.indexOf('.breadcrumb,.card-grid,.page-section,.hero-copy{border:1px solid var(--bs)'),
     'grouped tray after caption-group wash');
   // No new tokens, motion, or physical inline geometry.
   for(const r of rules.filter(r=>splitTop(r.selector).includes('.page-section')
@@ -305,18 +305,20 @@ test('consolidation: shared tray triple grouped exactly once, eleven members',()
   const triple='border:1px solid var(--bs);background:linear-gradient(var(--fc,160deg),color-mix(in srgb,var(--mb)10%,var(--s)),var(--s));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 0 var(--el)';
   assert.equal(css.split(triple).length-1,1,
     'tray triple occurs once (grouped, not repeated)');
+  // Pin updated Round 64 design pass 59: .hero-copy
+  // joined as twelfth member; triple unchanged.
   assert.ok(css.includes(
-    '.palette,.drop-hint,.empty-title,.card-desc,.lede,.passport-head,.command-foot,.hero-actions,.breadcrumb,.card-grid,.page-section{'+triple+'}'),
+    '.palette,.drop-hint,.empty-title,.card-desc,.lede,.passport-head,.command-foot,.hero-actions,.breadcrumb,.card-grid,.page-section,.hero-copy{'+triple+'}'),
     'grouped tray rule present');
   // Grouped rule and geometry list precede the final
   // forced-colours/print resets so those still win.
-  assert.ok(css.indexOf('.card-grid,.page-section{'+triple)
+  assert.ok(css.indexOf('.card-grid,.page-section,.hero-copy{'+triple)
     <css.lastIndexOf('@media(forced-colors)'),
     'grouped tray before final forced-colours block');
-  assert.ok(css.indexOf('.card-grid,.page-section{'+triple)
+  assert.ok(css.indexOf('.card-grid,.page-section,.hero-copy{'+triple)
     <css.lastIndexOf('@media print'),
     'grouped tray before final print block');
-  assert.ok(css.indexOf('.card-grid,.page-section{border-start-start-radius')
+  assert.ok(css.indexOf('.card-grid,.page-section,.hero-copy{border-start-start-radius')
     <css.lastIndexOf('@media(forced-colors)'),
     'geometry list before final forced-colours block');
   for(const sel of ['.palette','.drop-hint','.empty-title','.card-desc',

@@ -188,7 +188,21 @@ const badStr49=v=>v!==undefined&&v!==null
 const labelBad53=v=>badStr49(v)
   ||(typeof v==='string'&&(v.length>255
     ||/^\s*-?\s*(passed|verdict)\s*:/i.test(v)));
-export function manifestAnalysis(rows,{project='',version=''}={}){
+// Round 64 pass 59 (E07): caller count/total/share/hash-count
+// copies that disagree and traversal/absolute/reserved file
+// names downgrade (previously Ready); forged project/version/
+// stamp labels stripped, duplicate/empty name lists bounded in
+// exports with true counts.
+export function manifestAnalysis(rows,{project='',version='',
+    fileCount:callerCount=null,totalBytes:callerTotal=null,
+    hashedCount:callerHashed=null,unhashedFiles:callerUnhashed=null,
+    unnamedFiles:callerUnnamed=null,
+    duplicateNames:callerDupNames=null,
+    identicalContentGroups:callerIdentical=null,
+    emptyFiles:callerEmpty=null,averageBytes:callerAverage=null,
+    medianBytes:callerMedian=null,totalMiB:callerMiB=null,
+    totalGiB:callerGiB=null,hashedPct:callerHashedPct=null,
+    emptyPct:callerEmptyPct=null,typeCount:callerTypeCount=null}={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('Rows must be a non-empty list.');
   if(rows.length>100000)
@@ -200,6 +214,13 @@ export function manifestAnalysis(rows,{project='',version=''}={}){
     if(!Number.isFinite(size)||size<0)
       throw new Error(`rows[${i}].size must be 0 or more.`);
     if(labelBad53(r?.name)||labelBad53(r?.type))labelIssueCount++;
+    const rawName=typeof r?.name==='string'?r.name:'';
+    if(/(^|[\\/])\.\.([\\/]|$)/.test(rawName)
+        ||/^[a-z]:[\\/]/i.test(rawName)||rawName.startsWith('/')
+        ||rawName.startsWith('\\\\')
+        ||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i
+          .test(rawName.split(/[\\/]/).pop()||'')){
+      inconsistent=true;labelIssueCount++;}
     if(size!==Math.floor(size)||typeof r?.size!=='number'
       ||size>8589934592||labelBad53(r?.name)||labelBad53(r?.type)
       ||badStr49(r?.sha256))inconsistent=true;
@@ -239,8 +260,37 @@ export function manifestAnalysis(rows,{project='',version=''}={}){
   const largest=[...clean].sort((a,b)=>b.size-a.size)[0];
   if(labelBad53(project)||labelBad53(version)){
     inconsistent=true;labelIssueCount++;}
-  const proj=clean49(project).slice(0,255),
-    ver=clean49(version).slice(0,255);
+  const strip64=v=>v
+    .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'');
+  const proj=strip64(clean49(project)).slice(0,255),
+    ver=strip64(clean49(version)).slice(0,255);
+  const median64=(()=>{const s=clean.map(r=>r.size)
+    .sort((a,b)=>a-b);return s[Math.floor(s.length/2)];})();
+  const typeCount64=new Set(clean.map(r=>r.type.toLowerCase())
+    .filter(Boolean)).size;
+  const dis64=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const listMismatch=(v,d)=>v!==null&&v!==undefined
+    &&(!Array.isArray(v)||v.length!==d);
+  const callerMismatch=dis64(callerCount,clean.length,0)
+    ||dis64(callerTotal,totalBytes,0)
+    ||dis64(callerHashed,clean.length-unhashed,0)
+    ||dis64(callerUnhashed,unhashed,0)
+    ||dis64(callerUnnamed,unnamed,0)
+    ||dis64(callerIdentical,identicalGroups,0)
+    ||dis64(callerAverage,round(totalBytes/clean.length,1),0.11)
+    ||dis64(callerMedian,median64,0)
+    ||dis64(callerMiB,round(totalBytes/1048576,3),0.0011)
+    ||dis64(callerGiB,round(totalBytes/1073741824,4),0.00011)
+    ||dis64(callerHashedPct,
+      round((clean.length-unhashed)/clean.length*100,1),0.11)
+    ||dis64(callerEmptyPct,
+      round(emptyFiles.length/clean.length*100,1),0.11)
+    ||dis64(callerTypeCount,typeCount64,0)
+    ||listMismatch(callerDupNames,dupNames.length)
+    ||listMismatch(callerEmpty,emptyFiles.length);
+  if(callerMismatch)inconsistent=true;
   const brief=list=>list.slice(0,5).join(', ')
     +(list.length>5?`, … (${list.length-5} more)`:'');
   const reasons=[`${clean.length} file(s), ${totalBytes} bytes total, hashed locally.`];
@@ -285,14 +335,19 @@ export function manifestAnalysis(rows,{project='',version=''}={}){
     emptyPct:round(emptyFiles.length/clean.length*100,1),
     typeCount:new Set(clean.map(r=>r.type.toLowerCase())
       .filter(Boolean)).size,
-    invalidHashCount,labelIssueCount,
+    invalidHashCount,labelIssueCount,callerMismatch,
+    duplicateNameCount:dupNames.length,
+    emptyFileCount:emptyFiles.length,
     totalGiB:round(totalBytes/1073741824,4),
     inconsistentFacts:inconsistent,verdict,reasons};
 }
 
 export function manifestReportExports(rows,{project='',version='',
-    generatedAt=null}={}){
-  const a=manifestAnalysis(rows,{project,version});
+    generatedAt=null,...caller}={}){
+  const a0=manifestAnalysis(rows,{project,version,...caller});
+  const a={...a0,
+    duplicateNames:a0.duplicateNames.slice(0,100),
+    emptyFiles:a0.emptyFiles.slice(0,100)};
   const dupKeys=new Set(a.duplicateNames.map(
     n=>n.normalize('NFC').trim().toLowerCase()));
   const identicalHashes=new Set(a.files
@@ -302,7 +357,9 @@ export function manifestReportExports(rows,{project='',version='',
   return reportExports({title:'Finalora E07 — Project Manifest Report',
     tool:'Finalora E07 Project Manifest',
     generatedAt:typeof generatedAt==='string'
-      ?clean49(generatedAt)||null:null,
+      ?clean49(generatedAt)
+        .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+        .slice(0,300)||null:null,
     analysis:a,
     csv:toCsv(a.files.map(r=>({name:r.name,size_bytes:r.size,
       type:r.type,sha256:r.sha256,
@@ -314,6 +371,13 @@ export function manifestReportExports(rows,{project='',version='',
       hashed_pct:a.hashedPct,empty_pct:a.emptyPct,
       type_count:a.typeCount,invalid_hash_count:a.invalidHashCount,
       label_issue_count:a.labelIssueCount,total_gib:a.totalGiB,
+      caller_mismatch:a.callerMismatch,
+      duplicate_name_count:a.duplicateNameCount,
+      empty_file_count:a.emptyFileCount,
+      hashed_count:a.hashedCount,unhashed_files:a.unhashedFiles,
+      unnamed_files:a.unnamedFiles,
+      identical_content_groups:a.identicalContentGroups,
+      average_bytes:a.averageBytes,smallest_bytes:a.smallestBytes,
       project:a.project,version:a.version,
       file_count:a.fileCount,total_bytes:a.totalBytes,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
@@ -321,11 +385,14 @@ export function manifestReportExports(rows,{project='',version='',
        'duplicate_name','identical_content','total_mib',
        'median_bytes','hashed_pct','empty_pct','type_count',
        'invalid_hash_count','label_issue_count','total_gib',
+       'caller_mismatch','duplicate_name_count','empty_file_count',
+       'hashed_count','unhashed_files','unnamed_files',
+       'identical_content_groups','average_bytes','smallest_bytes',
        'project','version',
        'file_count','total_bytes','inconsistent_facts','verdict']),
     lines:[`Project: ${a.project||'—'} · Version: ${a.version||'—'}`,
       `Files: ${a.fileCount} · Total: ${a.totalBytes} bytes · Largest: ${a.largest.name} (${a.largest.size} bytes, ${a.largest.sharePct??'—'}%)`,
-      `Hashed: ${a.hashedCount}/${a.fileCount} · Duplicate names: ${a.duplicateNames.length} · Identical-content groups: ${a.identicalContentGroups}`],
+      `Hashed: ${a.hashedCount}/${a.fileCount} · Duplicate names: ${a.duplicateNameCount} · Identical-content groups: ${a.identicalContentGroups}`],
     mdLines:['','| File | Size | SHA-256 |','|---|---|---|',
       ...a.files.map(r=>`| ${mdSafe(r.name)} | ${r.size} | \`${r.sha256}\` |`)],
     limitations:'Hashes verify file integrity against this manifest; they do not prove ownership or authenticity. Keep the manifest JSON with the delivery for E10 comparisons.'});

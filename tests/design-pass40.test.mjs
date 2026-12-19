@@ -263,8 +263,8 @@ test('tool-mount material: tint plate, frame, interior rhythm',()=>{
   must('.tool-mount','border','1px solid var(--bs)');
   must('.tool-mount','margin-block','1rem');
   must('.tool-mount','min-height','200px');
-  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section)>:first-child','margin-block-start','0');
-  must(':is(.tool-out,.passport,.tool-mount)>:last-child','margin-block-end','0');
+  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section,.hero-copy)>:first-child','margin-block-start','0');
+  must(':is(.tool-out,.passport,.tool-mount,.hero-copy)>:last-child','margin-block-end','0');
   for(const r of mountRules)
     for(const prop of Object.keys(r.decls)){
       assert.ok(!prop.startsWith('--'),`tool-mount defines token ${prop}`);

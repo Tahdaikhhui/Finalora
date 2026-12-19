@@ -268,6 +268,10 @@ export function bitrateExports(input,{fileName='',generatedAt=null}={}){
 // over 2 Mbps, video over 200 Mbps and caller estimated/total
 // copies that disagree with duration x bitrate downgrade
 // (previously Ready); stamp bidi-stripped in exports.
+// Round 64 pass 59 (V11): caller MiB/MB/GiB/rate/duration/target
+// copies that disagree, fractional audio kbps, over-precise video
+// Mbps and a sub-4-KiB estimate (container overhead alone exceeds
+// it) downgrade (previously Ready); tiny-estimate fact derived.
 // Round 57 pass 56 (V11): audio over 90% of a video estimate
 // (99.5% previously Ready, the old guard needed >2 Mbps audio)
 // and caller video/audio-byte, share and within-target copies
@@ -277,7 +281,16 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
     totalMbps:callerTotal=null,videoBytes:callerVideoBytes=null,
     audioBytes:callerAudioBytes=null,withinTarget:callerWithin=null,
     audioSharePct:callerAShare=null,videoSharePct:callerVShare=null,
-    headroomBytes:callerHeadroom=null}={}){
+    headroomBytes:callerHeadroom=null,estimatedMiB:callerMiB=null,
+    estimatedMB:callerMB=null,estimatedGiB:callerGiB=null,
+    bytesPerSecond:callerBps=null,bytesPerMinute:callerBpm=null,
+    estimatedBytesPerHour:callerBph=null,
+    durationMinutes:callerDurMin=null,durationHours:callerDurH=null,
+    targetMiB:callerTargetMiB=null,
+    targetUtilisationPct:callerUtil=null,headroomPct:callerHeadPct=null,
+    requiredTotalMbps:callerReqTotal=null,
+    requiredVideoMbps:callerReqVideo=null,
+    audioExceedsTarget:callerAudioExceeds=null}={}){
   const d=finite(durationSec,'durationSec'),v=finite(videoMbps,'videoMbps'),
     a=finite(audioKbps,'audioKbps');
   if(d<=0)throw new Error('durationSec must be more than 0.');
@@ -312,8 +325,29 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
       &&(typeof callerWithin!=='boolean'
         ||callerWithin!==withinTarget))
     ||(callerTotal!==null&&(typeof callerTotal!=='number'
-      ||Math.abs(callerTotal-totalMbps)>0.001));
-  const inconsistent=d>604800||v>1000||a>100000
+      ||Math.abs(callerTotal-totalMbps)>0.001))
+    ||dis(callerMiB,round(estimatedBytes/1048576,3),0.0011)
+    ||dis(callerMB,round(estimatedBytes/1e6,3),0.0011)
+    ||dis(callerGiB,round(estimatedBytes/1073741824,3),0.0011)
+    ||dis(callerBps,Math.round(estimatedBytes/d),0)
+    ||dis(callerBpm,Math.round(estimatedBytes/d*60),0)
+    ||dis(callerBph,Math.round(estimatedBytes/d*3600),0)
+    ||dis(callerDurMin,round(d/60,2),0.011)
+    ||dis(callerDurH,round(d/3600,3),0.0011)
+    ||dis(callerTargetMiB,target===null?null
+      :round(target/1048576,3),0.0011)
+    ||dis(callerUtil,target===null?null
+      :round(estimatedBytes/target*100,1),0.11)
+    ||dis(callerHeadPct,target===null?null
+      :round((target-estimatedBytes)/target*100,1),0.11)
+    ||dis(callerReqTotal,requiredTotalMbps,0.0011)
+    ||dis(callerReqVideo,requiredVideoMbps,0.0011)
+    ||(callerAudioExceeds!==null&&callerAudioExceeds!==undefined
+      &&(typeof callerAudioExceeds!=='boolean'
+        ||callerAudioExceeds!==audioExceedsTarget));
+  const tinyEstimate=estimatedBytes>0&&estimatedBytes<4096;
+  const inconsistent=d>604800||v>1000||a>100000||tinyEstimate
+    ||a!==Math.floor(a)||round(v,3)!==v
     ||d<1||v>200||(v===0&&a>2000)||callerMismatch
     ||(v>0&&v<0.01)||audioDominant
     ||targetRaw!==null&&targetRaw!==target
@@ -340,6 +374,7 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
     audioSharePct:estimatedBytes?round(audioBytes/estimatedBytes*100,1):null,
     videoSharePct:estimatedBytes?round(videoBytes/estimatedBytes*100,1):null,
     inconsistentFacts:inconsistent,callerMismatch,audioDominant,
+    tinyEstimate,
     videoMiB:round(videoBytes/1048576,3),
     audioMiB:round(audioBytes/1048576,3),
     durationMinutes:round(d/60,2),
@@ -396,6 +431,7 @@ export function sizeEstimateExports(input,{generatedAt=null}={}){
       ['inconsistent_facts',a.inconsistentFacts],
       ['caller_mismatch',a.callerMismatch],
       ['audio_dominant',a.audioDominant],
+      ['tiny_estimate',a.tinyEstimate],
       ['video_mib',a.videoMiB],['audio_mib',a.audioMiB],
       ['verdict',a.verdict]]),
     lines:[`Estimated size: ${a.estimatedBytes} bytes (${a.estimatedMiB} MiB, ${a.estimatedMB} MB)`,

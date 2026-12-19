@@ -445,6 +445,22 @@ export const VIDEO_MESSAGES_EN=Object.freeze({
   // V12 video technical report.
   'video.v12.reportDownloaded':'{label} report downloaded.',
   'video.v12.downloadReport':'Download {label} report',
+  // Round 64: V01 privacy cleaned copy.
+  'video.clean.heading':'Privacy: download a cleaned copy of your own video',
+  'video.clean.rights':'For your own files, before sharing: this removes container metadata such as tags, dates and location boxes from MP4/MOV files. It does not remove copyright ownership, watermarks or content ID, and must not be used to strip rights information from other people’s work.',
+  'video.clean.check':'Check metadata & prepare cleaned copy',
+  'video.clean.checking':'Reading your file locally…',
+  'video.clean.found':'Metadata found in your file',
+  'video.clean.noneFound':'No removable metadata found (checked: {checked}).',
+  'video.clean.afterNone':'Cleaned-copy check: no removable metadata found (checked: {checked}).',
+  'video.clean.afterFound':'Cleaned-copy check still finds: {kinds}. Do not share it as cleaned.',
+  'video.clean.download':'Download cleaned {format} (video unchanged)',
+  'video.clean.note':'The media data is preserved byte-for-byte; only metadata boxes are removed, timestamps zeroed and chunk offsets adjusted. Structural boxes (codecs, timing, dimensions) stay, because the file would not play without them. Your original file is untouched.',
+  'video.clean.sizeRow':'File size (before → cleaned)',
+  'video.clean.sizeValue':'{before} → {after}',
+  'video.clean.downloaded':'Cleaned copy downloaded ({size}). Removed: {removed}.',
+  'video.clean.removedNone':'nothing — the file was already clean',
+  'video.clean.findingValue':'{detail} ({size})',
 });
 
 export const registerVideoMessages=()=>

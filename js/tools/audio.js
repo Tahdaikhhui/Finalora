@@ -51,6 +51,9 @@ async function loadAnalysis(loader,out){
 // analysis job actually starts, not when any Audio Lab tool opens.
 // Successful load is cached; a failed load is not, so retrying works.
 const loadBatch=createLazyLoader(()=>import('../lib/batch.js'));
+// Round 64: privacy metadata cleaning + voice-enhancement DSP load only
+// when the user asks for them in A01/A07, not with the Audio Lab.
+const loadMediaClean=createLazyLoader(()=>import('../lib/media-clean.js'));
 
 async function decode(file){
   const Ctx=window.AudioContext||window.webkitAudioContext;
@@ -246,6 +249,76 @@ function previewPlayer(channels,sr,st,registerDisposer){
   return el('div',{class:'controls'},btn,holder);
 }
 const wavSizeNote=audio=>t('audio.common.wavSizeNote',{size:formatBytes(44+audio.channels[0].length*audio.channels.length*2)});
+// Round 64 A01: privacy cleaned copy of the user's own file. Inventory
+// first (tag kinds/sizes only, never values), then a same-format copy
+// with the audio byte-preserved when the container strip is safe
+// (MP3 ID3/APEv2, WAV chunks), plus an always-available metadata-free
+// WAV re-encode. The cleaned bytes are re-inventoried before download
+// is offered, so the before/after claim is measured, not assumed.
+function privacyCleanPanel(file,audio,st){
+  const result=el('div',{});
+  const btn=el('button',{class:'btn primary'},t('audio.clean.check'));
+  btn.onclick=async()=>{
+    if(btn.disabled)return;
+    const hadFocus=document.activeElement===btn;btn.disabled=true;
+    st.info(t('audio.clean.checking'));
+    try{
+      const m=await loadMediaClean();
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const inv=m.inventoryAudioMetadata(bytes);
+      let cleaned;
+      try{cleaned=m.stripAudioMetadata(bytes);}
+      catch(e){cleaned={supported:false,reason:e.message};}
+      const children=[];
+      children.push(inv.findings.length
+        ?resultTable([[t('audio.clean.found'),''],
+          ...inv.findings.map(f=>[f.kind,t('audio.clean.findingValue',
+            {detail:f.detail,size:formatBytes(f.bytes)})])])
+        :el('p',{},t('audio.clean.noneFound',{checked:inv.checked})));
+      children.push(el('p',{class:'hint'},inv.note));
+      const controls=el('div',{class:'controls'});
+      if(cleaned.supported){
+        const after=m.inventoryAudioMetadata(cleaned.bytes);
+        children.push(el('p',{},after.findings.length
+          ?t('audio.clean.afterFound',
+            {kinds:after.findings.map(f=>f.kind).join(', ')})
+          :t('audio.clean.afterNone',{checked:after.checked})),
+          resultTable([[t('audio.clean.sizeRow'),
+            t('audio.clean.sizeValue',{before:formatBytes(bytes.length),
+              after:formatBytes(cleaned.bytes.length)})]]));
+        const ext=cleaned.format;
+        controls.append(el('button',{class:'btn primary',onclick:()=>{
+          downloadBlob(new Blob([cleaned.bytes],
+            {type:ext==='mp3'?'audio/mpeg':'audio/wav'}),
+            `${fileStem(file.name)}-cleaned.${ext}`);
+          st.ok(t('audio.clean.downloaded',
+            {size:formatBytes(cleaned.bytes.length),
+             removed:cleaned.removed.length
+               ?cleaned.removed.map(r=>r.kind).join(', ')
+               :t('audio.clean.removedNone')}));
+        }},t('audio.clean.downloadSame',{format:ext.toUpperCase()})));
+      }else if(cleaned.reason&&cleaned.reason!==inv.note){
+        children.push(el('p',{role:'status',class:'status warn'},
+          cleaned.reason));
+      }
+      controls.append(el('button',{class:'btn',onclick:()=>
+        wavDownload(audio.channels,audio.sampleRate,
+          `${fileStem(file.name)}-cleaned.wav`,st,
+          t('audio.clean.wavDownloaded'))},
+        t('audio.clean.downloadWav')));
+      children.push(controls,
+        el('p',{class:'hint'},t('audio.clean.wavNote')));
+      result.replaceChildren(...children);
+      st.ok(inv.findings.length?t('audio.clean.found')
+        :t('audio.clean.noneFound',{checked:inv.checked}));
+    }catch(e){st.error(e.message);}
+    finally{btn.disabled=false;
+      if(hadFocus&&btn.isConnected)btn.focus({preventScroll:true});}
+  };
+  return el('div',{},el('h3',{},t('audio.clean.heading')),
+    el('p',{class:'hint'},t('audio.clean.rights')),
+    el('div',{class:'controls'},btn),result);
+}
 // Round 20 pass 19: live verdict panel + 4-format report downloads
 // shared by the deepened tools in this studio. build() returns
 // reportExports output; verdict/reasons come from the analysis lib.
@@ -400,7 +473,8 @@ A01:(r,tool)=>audioTool(r,tool,async({file,audio,out,st})=>{
     dl(()=>build().json,'json','application/json',t('audio.common.formatJson')),
     dl(()=>build().csv,'csv','text/csv',t('audio.common.formatCsv')),
     dl(()=>build().markdown,'md','text/markdown',t('audio.common.formatMarkdown')),
-    dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('audio.common.formatText'))));
+    dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('audio.common.formatText'))),
+  privacyCleanPanel(file,audio,st));
 }),
 A02:(r,tool)=>audioTool(r,tool,async({file,audio,out,st})=>{
   const m=await loadAnalysis(loadInspect,out);if(!m)return;
@@ -669,7 +743,76 @@ A07:(r,tool)=>audioTool(r,tool,async({file,audio,analysis,out,st,registerDispose
   const processed=()=>{const p=plan();
     if(p.silent)throw new Error(p.warning);
     return applyGain(audio.channels,p.gain);};
-  out.append(planBox,
+  // Round 64: voice-enhance / noise-reduction modes beside peak
+  // normalize. Classical DSP from lib/media-clean.js (lazy); the
+  // original player above is the "before", the processed preview
+  // below is the "after", and the report is measured from the result.
+  const mode=selectInput([['normalize',t('audio.a07.modeNormalize')],
+    ['voice',t('audio.a07.modeVoice')],
+    ['noise',t('audio.a07.modeNoise')]],'normalize');
+  const strength=selectInput([['gentle',t('audio.a07.strengthGentle')],
+    ['balanced',t('audio.a07.strengthBalanced')],
+    ['strong',t('audio.a07.strengthStrong')]],'balanced');
+  const enhanceResult=el('div',{});
+  let enhanceUrl=null;
+  registerDisposer(()=>{if(enhanceUrl)URL.revokeObjectURL(enhanceUrl);});
+  const runBtn=el('button',{class:'btn primary'},t('audio.a07.enhanceRun'));
+  runBtn.onclick=async()=>{
+    if(runBtn.disabled)return;
+    const hadFocus=document.activeElement===runBtn;runBtn.disabled=true;
+    st.info(t('audio.a07.enhanceProcessing'));
+    try{
+      const m=await loadMediaClean();
+      // Yield once so the processing status paints before the DSP
+      // blocks the main thread on long files.
+      await new Promise(resolve=>setTimeout(resolve,30));
+      const {channels,report}=m.enhanceVoice(audio.channels,
+        audio.sampleRate,{mode:mode.value,strength:strength.value,
+          targetDb:-1});
+      const blob=new Blob([encodeWav(channels,audio.sampleRate)],
+        {type:'audio/wav'});
+      if(enhanceUrl)URL.revokeObjectURL(enhanceUrl);
+      enhanceUrl=URL.createObjectURL(blob);
+      const rows=[[t('audio.a07.beforePeak'),fmtDb(report.beforePeakDb)],
+        [t('audio.a07.beforeRms'),fmtDb(report.beforeRmsDb)],
+        [t('audio.a07.afterPeak'),fmtDb(report.afterPeakDb)],
+        [t('audio.a07.afterRms'),fmtDb(report.afterRmsDb)],
+        ...(report.mode==='voice'
+          ?[[t('audio.a07.gainReduction'),
+             t('audio.a07.gainReductionValue',
+               {max:report.maxGainReductionDb.toFixed(1),
+                mean:report.meanGainReductionDb.toFixed(1)})]]:[]),
+        ...(Number.isFinite(report.noiseFloorDb)
+          ?[[t('audio.a07.noiseFloor'),
+             t('audio.a07.noiseFloorValue',
+               {value:report.noiseFloorDb.toFixed(1),
+                frames:report.noiseFrames})]]:[]),
+        [t('audio.a07.normalizeGain'),
+         t('audio.common.gainDbValue',
+           {gain:(report.normalizeGainDb>0?'+':'')
+             +report.normalizeGainDb.toFixed(1)})],
+        [t('audio.a07.exportSize'),wavSizeNote(audio)]];
+      enhanceResult.replaceChildren(resultTable(rows),
+        el('audio',{controls:true,src:enhanceUrl,class:'media-preview',
+          'aria-label':t('audio.a07.enhancePreviewAria')}),
+        el('div',{class:'controls'},
+          el('button',{class:'btn primary',onclick:()=>
+            wavDownload(channels,audio.sampleRate,
+              `${fileStem(file.name)}-${report.mode==='voice'
+                ?'voice-enhanced':'noise-reduced'}.wav`,st,
+              t('audio.a07.enhanceDone'))},
+            t('audio.a07.enhanceDownload'))));
+      st.ok(t('audio.a07.enhanceDone'));
+    }catch(e){st.error(e.message);}
+    finally{runBtn.disabled=false;
+      if(hadFocus&&runBtn.isConnected)runBtn.focus({preventScroll:true});}
+  };
+  const enhanceBox=el('div',{hidden:true},
+    el('div',{class:'controls'},
+      field(t('audio.a07.strengthField'),strength),runBtn),
+    enhanceResult,
+    el('p',{class:'hint'},t('audio.a07.enhanceLimits')));
+  const normalizeBox=el('div',{},planBox,
    el('div',{class:'controls'},field(t('audio.a07.ceilingPreset'),preset),
    field(t('audio.a07.targetPeakField'),target),
    el('button',{class:'btn primary',onclick:()=>{
@@ -691,6 +834,11 @@ A07:(r,tool)=>audioTool(r,tool,async({file,audio,analysis,out,st,registerDispose
    previewPlayer(()=>{try{return processed();}catch{return audio.channels;}},
      audio.sampleRate,st,registerDisposer),
    el('p',{class:'hint'},t('audio.a07.hint')));
+  mode.addEventListener('change',()=>{
+    const enhancing=mode.value!=='normalize';
+    normalizeBox.hidden=enhancing;enhanceBox.hidden=!enhancing;});
+  out.append(el('div',{class:'controls'},
+    field(t('audio.a07.modeField'),mode)),normalizeBox,enhanceBox);
 }),
 A08:(r,tool)=>audioTool(r,tool,async({file,audio,out,st,registerDisposer})=>{
   const m=await loadAnalysis(loadEdit,out);if(!m)return;

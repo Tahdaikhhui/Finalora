@@ -161,7 +161,12 @@ function unlabelledControls(file,src){
       const v=m[1];
       const stmt=line+'\n'+(lines[i+1]||'');
       if(/aria-label|aria-labelledby/.test(stmt))return;
-      const window=lines.slice(i,i+100).join('\n');
+      // Round 64: window 100 -> 130 lines. A07's preset select
+      // is field()-labelled in normalizeBox, but the new
+      // voice/noise enhance block sits between creation and
+      // wrapping (~105 lines); mode/strength are likewise
+      // field()-labelled. Still bounded to one tool body.
+      const window=lines.slice(i,i+130).join('\n');
       const wrapped=[...window.matchAll(/field\(|el\('label'/g)]
         .some(f=>new RegExp(`\\b${v}\\b`)
           .test(window.slice(f.index,f.index+200)));

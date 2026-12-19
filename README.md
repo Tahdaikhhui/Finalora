@@ -7,13 +7,14 @@
 head `0dd08bab`, browser-QA'd live; that QA found five defects
 (Passport checklist rendering, dock clearance, command-center
 Escape/footer, route scroll, header wrap) whose Round 60 fixes are
-local and pending push + live re-inspection; see
+local and pending push + live re-inspection, as are the
+Round 64 features below; see
 [docs/VERIFICATION.md](docs/VERIFICATION.md), the draft
 [release notes](docs/RELEASE-NOTES-v1.1-DRAFT.md) and
 [Phase A QA plan](docs/PHASE-A-QA-PLAN.md). Verify again after each
 deploy; do not assume live from a push alone. Counts below are the
-**Round-60 local state** (321 files in tree, 1619/1619 tests, compliance
-79 Done / 8 Partial / 0 Missing, ledger 20/100, service worker v45);
+**Round-64 local state** (329 files in tree, 1675/1675 tests, compliance
+79 Done / 8 Partial / 0 Missing, ledger 20/100, service worker v47);
 re-verify on the frozen tree before quoting any of them.)*
 
 Finalora is a privacy-first digital content preparation, quality control and
@@ -64,11 +65,35 @@ video, images, audio, captions and documents — locally in your browser.
   otherwise), and JPEG XL decode verification in Image Studio
   (decode-only; no JXL export claimed). All three are
   **real-browser UNVERIFIED** until Phase A QA.
+- **Privacy metadata cleaning + voice/noise + provenance** (local,
+  Round 64, pending push): A01/V01 inventory and strip container
+  metadata from your own files before sharing (MP3 ID3/APEv2 and
+  WAV chunks; MP4/MOV metadata boxes with media data preserved
+  byte-for-byte; anything that cannot be stripped safely is
+  refused with a stated reason) — this removes tags/location/date
+  metadata, not copyright ownership, watermarks or content ID,
+  and must not be used to strip rights information from other
+  people's work. A07 adds classical-DSP voice-enhance and
+  noise-reduction modes (spectral reduction with measured noise
+  floor, EQ/compression in voice mode, before/after preview;
+  not AI source separation). E09's provenance & prior-upload
+  checker inventories embedded provenance (EXIF/IPTC/XMP, C2PA,
+  ID3, MP4 boxes), computes local SHA-256/perceptual hashes and
+  offers reverse-image-search handoff links that act only on
+  your click (a local file must be uploaded by you on that site;
+  Finalora sends nothing). No tool can search all channels and
+  websites, and finding no embedded provenance does not prove a
+  file was never uploaded. Node/static-verified only until
+  Phase A browser QA.
 
 ## Privacy in one paragraph
 
 Files are processed on your device (Canvas, Web Audio, Web Crypto,
-IndexedDB). There are no external fetches: Document Lab's pdf-lib/pdf.js
+IndexedDB). There are no external fetches; the only external links
+the app builds are E09's reverse-image-search handoffs, which act
+only when you click them and carry only a public image URL you
+pasted (a local file is uploaded by you on that site, never by
+Finalora): Document Lab's pdf-lib/pdf.js
 **library code** is vendored in this repository (`vendor/`, hash-pinned)
 and served from this site, loaded only when a tool actually needs it.
 Document contents never leave the device. See [PRIVACY.md](PRIVACY.md).
@@ -180,6 +205,15 @@ instead of guessing.
   ZIP64), and a finished 2 GiB archive still occupies its full size
   in browser storage and as the download. Caption translation, Web
   Install and JPEG XL decode are likewise real-browser unverified.
+- Metadata stripping covers MP3/WAV (A01) and MP4/MOV (V01)
+  containers only; WebM/MKV/AVI and FLAC/Ogg/AIFF same-format
+  strips are refused honestly (A01 still offers a metadata-free
+  WAV re-encode). Voice/noise processing is classical DSP, not
+  AI separation, and can artefact on difficult recordings.
+  Provenance checking reads embedded evidence only: absence of
+  embedded provenance is not proof a file was never uploaded,
+  and there is no AcoustID/MusicBrainz audio lookup (it would
+  send a fingerprint to a third party).
 - Browser storage can be cleared — export project backups.
 
 ## Licence

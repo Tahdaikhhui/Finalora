@@ -20,6 +20,9 @@ const loadReport=createLazyLoader(()=>import('../lib/delivery-analysis-report.js
 // download / E08 packaging); a failed load is an honest error and
 // pressing the button again retries (busy() re-enables it).
 const loadZip=createLazyLoader(()=>import('../lib/zip.js'));
+// Round 64: provenance parsers load only when a file is picked in the
+// E09 checker section; a failed load is stated, never faked.
+const loadProvenance=createLazyLoader(()=>import('../lib/provenance.js'));
 // Loading state in the tool output while the group arrives; a load
 // failure is stated plainly with a working Retry and no verdict or
 // export is offered until the real module loaded. Returns null when
@@ -1267,6 +1270,15 @@ E09:(r,tool)=>{void (async()=>{
   // destroy the stored records before the user can recover them.
   render(!loadFailed);
   if(loadFailed)st.error(t('delivery.e09.loadFailed'));
+  // Round 64 provenance checker section: lazy lib renders it; a load
+  // failure is stated in place, never a fake checker.
+  const provWrap=el('div',{});
+  loadProvenance().then(m=>{if(provWrap.isConnected)provWrap.replaceChildren(
+    m.provenanceSection(st,{el,filePicker,resultTable,dataTable,
+      downloadText,field,textInput,formatBytes,t,sha256Hex}));})
+    .catch(()=>{if(provWrap.isConnected)provWrap.replaceChildren(
+      el('p',{role:'status',class:'status warn'},
+        t('delivery.e09.provLoadFailed')));});
   r.append(el('p',{class:'hint'},t('delivery.e09.hint')),
    el('div',{class:'controls'},field(t('delivery.e09.assetName'),asset),field(t('delivery.e09.originSource'),origin),
     field(t('delivery.e09.licence'),licence),field(t('delivery.e09.attributionRequired'),attribution),
@@ -1331,6 +1343,7 @@ E09:(r,tool)=>{void (async()=>{
         skippedPart:skipped?t('delivery.e09.skippedPart',{count:skipped}):''}));
      }catch(e){st.error(e.message);}
    }}),
+   provWrap,
    st.box,out);
   }catch(e){if(r.isConnected)r.append(el('p',
     {role:'status',class:'status error'},e?.message||t('tool.loadFailed')));}

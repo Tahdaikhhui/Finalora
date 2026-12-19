@@ -46,6 +46,50 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 64 pre-push audit (2026-12-19, supersedes Round 63 numbers)
+
+Round 64 adds, all local and pending push: A01/V01 privacy
+metadata stripper and A07 voice-enhance/noise-reduction
+(lazy `js/lib/media-clean.js`), E09 provenance &
+prior-upload checker (lazy `js/lib/provenance.js`;
+reverse-search handoff links act only on the user's
+click, nothing is sent by Finalora), tool deepening
+pass 59 (V11/I03/I09/A06/C05/D04/D07/E07), design
+pass 59 (`.hero-copy` tray), and static QA evidence
+for the next Phase A slice. Integration re-baselined
+documented pins only (design tray lists, catalogue
+counts 3,498 -> 3,581, six lazy export hashes, lazy
+targets audio/video 37,000 and delivery 44,500 gz
+with 55,000 budgets untouched, URL-inventory
+allowlist for the handoff origins) and fixed real
+defects the tests revealed (quadratic XMP tag regex
+in provenance.js made linear; no-fake wording).
+No push was made in Round 64 — the parent agent
+pushes, then the new features must be exercised in a
+real browser (synthetic files per studio, downloads,
+console, mobile) before they are called verified
+live. Quality ledger stays 20/100 verified;
+compliance 79 Done / 8 Partial / 0 Missing.
+
+| Measure | Value |
+|---|---|
+| Files in tree | 329 |
+| **Push set** | **323 files, 7,405,739 B** at audit time; re-run on frozen tree |
+| Limits | ≤ 2,000 files, ≤ 16,777,216 bytes / 16 MiB |
+| Binary exclusions | 5 PNGs, 294,897 B total (separate upload) |
+| `.github` exclusions | 1 file: `.github/workflows/ci.yml` (1,255 B, manual add) |
+| Invalid UTF-8 / symlinks | 0 / 0 |
+| References checked | 934; 0 missing, 7 pointing at binary-excluded PNGs |
+| Registry vs handlers | 75 tool ids, 75 handlers, 0 missing, 0 orphan |
+| Secret / local-path scan | 0 failures; 2 listed mentions (test fixtures) |
+| Tests | 1675/1675 (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,886 gzip-9 (guard ≤13,200, margin 314); lazy extras audio 36,470 / video 36,591 / delivery 43,706 gz vs 55,000 budgets; budgets not raised |
+| Service worker | `SW_VERSION` v47 (shell CSS/JS changed Round 64) |
+
+Suggested commit message: "Finalora Round 64: metadata
+stripper, voice/noise DSP, provenance checker, design
+pass 59, tool pass 59, QA evidence (1675/1675)".
+
 ## Round 63 CI secret-scan fix (2026-12-19)
 
 CI #2: unit tests 1624/1624 PASS, syntax/registry/

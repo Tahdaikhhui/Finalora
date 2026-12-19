@@ -264,12 +264,14 @@ test('consolidation: shared tray triple grouped exactly once, eight members',()=
     'tray triple occurs once (grouped, not repeated)');
   // Pin updated again in design pass 57: .card-grid
   // joined as tenth member; triple unchanged.
+  // Pin updated Round 64 design pass 59: .hero-copy
+  // joined as twelfth member; triple unchanged.
   assert.ok(css.includes(
-    '.palette,.drop-hint,.empty-title,.card-desc,.lede,.passport-head,.command-foot,.hero-actions,.breadcrumb,.card-grid,.page-section{'+triple+'}'),
+    '.palette,.drop-hint,.empty-title,.card-desc,.lede,.passport-head,.command-foot,.hero-actions,.breadcrumb,.card-grid,.page-section,.hero-copy{'+triple+'}'),
     'grouped tray rule present');
   // Grouped rule precedes the forced-colours/print
   // resets so those still win at equal specificity.
-  assert.ok(css.indexOf('.hero-actions,.breadcrumb,.card-grid,.page-section{'+triple)<css.lastIndexOf('@media(forced-colors)'),
+  assert.ok(css.indexOf('.hero-actions,.breadcrumb,.card-grid,.page-section,.hero-copy{'+triple)<css.lastIndexOf('@media(forced-colors)'),
     'grouped tray before final forced-colours block');
   for(const sel of ['.palette','.drop-hint','.empty-title','.card-desc',
       '.lede','.passport-head','.command-foot','.hero-actions']){

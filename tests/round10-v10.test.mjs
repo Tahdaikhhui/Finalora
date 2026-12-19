@@ -300,8 +300,10 @@ test('V10 panel: ladder, disclosure before disabled affordance, MR intact',()=>{
   // No dynamic import of any engine, nothing vendored by this round.
   // (Round 27 lazy v10-plan/capabilities; Round 30 lazy per-group
   // video-analysis-*/image-math modules — all local, asserted in
-  // tests/round30-video-lazy.test.mjs.)
-  assert.doesNotMatch(video,/import\('(?!\.\.\/lib\/(v10-plan|capabilities|video-analysis-[a-z]+|image-math)\.js')/);
+  // tests/round30-video-lazy.test.mjs. Round 64: media-clean.js
+  // joins the allowlist — local MP4/MOV metadata stripping for
+  // V01, lazy-loaded only when asked, not an export engine.)
+  assert.doesNotMatch(video,/import\('(?!\.\.\/lib\/(v10-plan|capabilities|video-analysis-[a-z]+|image-math|media-clean)\.js')/);
   assert.doesNotMatch(video,/mediabunny\.min/);
   // Current MediaRecorder export handler fully intact.
   assert.match(video,/new MediaRecorder\(video\.captureStream\(\),\{mimeType\}\)/);

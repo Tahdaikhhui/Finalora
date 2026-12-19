@@ -113,16 +113,19 @@ test('round25 bn: catalogue inventory (exact, measured Round 25)',()=>{
   // net.offline, net.online, router.loadFailed, locale.loadFailed);
   // shell 543 -> 549, bn inventory 3,492 -> 3,498. None carries a
   // placeholder or "(s)", so those counts below are unchanged.
-  assert.deepEqual(counts,{shell:549,caption:378,audio:325,delivery:379,
-    video:377,image:377,document:353,passport:518,longform:242}); // Round 55: shell 543->549 (+6 offline/slow-load/load-failed keys)
+  // Round 64: +40 audio (A01 metadata strip + A07 voice/noise),
+  // +15 video (V01 metadata strip), +28 delivery (E09 provenance
+  // checker); bn inventory 3,498 -> 3,581.
+  assert.deepEqual(counts,{shell:549,caption:378,audio:365,delivery:407,
+    video:392,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
   const all=Object.values(cats).flatMap(c=>Object.entries(c));
-  assert.equal(all.length,3498,'total keys a bn locale must translate'); // Round 55: +6 shell keys (above)
+  assert.equal(all.length,3581,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
   assert.equal(all.filter(([,v])=>typeof v==='object').length,8,
     'plural objects today (all in the shell)');
   assert.equal(all.filter(([,v])=>JSON.stringify(v).includes('{')).length,
-    825,'keys carrying placeholders'); // Round 52: +2 placeholder keys (sources.limitReached, translateEditedPart)
+    844,'keys carrying placeholders'); // Round 64: +19 placeholder keys among the +83 feature keys
   assert.equal(all.filter(([,v])=>typeof v==='string'&&v.includes('(s)'))
-    .length,151,'legacy "(s)" strings needing plural objects in bn'); // Round 52: +2 "(s)" keys (same two)
+    .length,152,'legacy "(s)" strings needing plural objects in bn'); // Round 64: +1 "(s)" key among the feature keys
   // Fixture shell is exactly as complete as English, placeholder-exact.
   assert.deepEqual(Object.keys(fx.MESSAGES.bn).sort(),
     Object.keys(shipped.MESSAGES.en).sort());

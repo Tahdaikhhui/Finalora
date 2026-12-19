@@ -263,8 +263,8 @@ test('passport tray material: geo corners, tint plate, frame',()=>{
   must('.passport:not(:empty)','padding','clamp(.9rem,2.5vw,1.25rem)');
   must('.passport:not(:empty)','border','1px solid var(--bs)');
   must('.passport:not(:empty)','margin-block','1rem');
-  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section)>:first-child','margin-block-start','0');
-  must(':is(.tool-out,.passport,.tool-mount)>:last-child','margin-block-end','0');
+  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section,.hero-copy)>:first-child','margin-block-start','0');
+  must(':is(.tool-out,.passport,.tool-mount,.hero-copy)>:last-child','margin-block-end','0');
   // Empty (still-loading) wrap shows no plate: plain .passport
   // never sets padding/border/margin, only the :not(:empty) rule.
   for(const r of trayRules)

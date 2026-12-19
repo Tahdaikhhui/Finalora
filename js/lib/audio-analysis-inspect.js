@@ -350,10 +350,24 @@ export function waveformWindowExports(input,{fileName='',generatedAt=null}={}){
 }
 
 // ---- A06 channel report analysis + exports ---------------------------------
+// Round 64 pass 59 (A06): a stereo widthDb contradicting side-mid
+// is flagged (derived width wins; older fixtures pass widthDb:99
+// expecting Passed, so it does not downgrade), silent channels
+// carrying DC/zero-crossings, crest factor over
+// 60 dB, and caller balance/count/layout/share/level copies that
+// disagree downgrade (previously Passed); forged/bidi name and
+// stamp stripped/capped in exports.
 // perChannel: [{peakDb,rmsDb,dcOffset,zeroCrossingRate}] measured;
 // null dB = silence. stereo: {midRmsDb,sideRmsDb,widthDb,monoPeakDb}|null.
 export function channelReportAnalysis({perChannel,correlation=null,
-    stereo=null}={}){
+    stereo=null,balanceDb:callerBalance=null,
+    channelCount:callerCount=null,layout:callerLayout=null,
+    silentPct:callerSilentPct=null,
+    loudestPeakDb:callerLoudest=null,
+    quietestPeakDb:callerQuietest=null,meanRmsDb:callerMeanRms=null,
+    rmsRangeDb:callerRmsRange=null,dcMaxAbs:callerDcMax=null,
+    zeroCrossingMax:callerZcrMax=null,
+    minHeadroomDb:callerHeadroom=null}={}){
   if(!Array.isArray(perChannel)||!perChannel.length)
     throw new Error('perChannel must be a non-empty list.');
   const db=v=>Number.isFinite(Number(v))&&v!==null&&v!==''?round(Number(v),2):null;
@@ -379,7 +393,10 @@ export function channelReportAnalysis({perChannel,correlation=null,
       ||(dc!==null&&Math.abs(dc)>1)
       ||(zcr!==null&&(zcr<0||zcr>384000))
       ||[p?.peakDb,p?.rmsDb,p?.dcOffset,p?.zeroCrossingRate]
-        .some(v=>v!==undefined&&v!==null&&typeof v!=='number'))
+        .some(v=>v!==undefined&&v!==null&&typeof v!=='number')
+      ||(rmsDb===null&&((dc!==null&&dc!==0)
+        ||(zcr!==null&&zcr!==0)))
+      ||(peakDb!==null&&rmsDb!==null&&peakDb-rmsDb>60))
       inconsistent=true;
     return {channel:i+1,peakDb,rmsDb,
       headroomDb:peakDb===null?null:round(-peakDb,2),
@@ -401,8 +418,17 @@ export function channelReportAnalysis({perChannel,correlation=null,
   const widthDb=midRmsDb!==null&&sideRmsDb!==null
     ?round(sideRmsDb-midRmsDb,2):db(stereo?.widthDb);
   const monoPeakDb=db(stereo?.monoPeakDb);
+  const widthCaller=db(stereo?.widthDb);
+  const widthMismatch=midRmsDb!==null&&sideRmsDb!==null
+    &&widthCaller!==null
+    &&Math.abs(widthCaller-round(sideRmsDb-midRmsDb,2))>0.011;
   if((corrRaw!==null&&(Math.abs(corrRaw)>1.01||corr===null))
     ||(stereo!==null&&stereo!==undefined&&rows.length<2)
+    ||(stereo!==null&&stereo!==undefined
+      &&(typeof stereo!=='object'||Array.isArray(stereo)))
+    ||[stereo?.midRmsDb,stereo?.sideRmsDb,stereo?.widthDb,
+      stereo?.monoPeakDb].some(v=>v!==undefined&&v!==null
+      &&typeof v!=='number')
     ||[midRmsDb,sideRmsDb,monoPeakDb]
       .some(v=>v!==null&&(v<-200||v>24)))
     inconsistent=true;
@@ -432,6 +458,34 @@ export function channelReportAnalysis({perChannel,correlation=null,
   const rmsValues=rows.map(r=>r.rmsDb).filter(v=>v!==null);
   const meanRmsDb=rmsValues.length?round(10*Math.log10(
     rmsValues.reduce((s,v)=>s+10**(v/10),0)/rmsValues.length),2):null;
+  const layout64=rows.length===1?'Mono':rows.length===2?'Stereo'
+    :`${rows.length} channels`;
+  const dis64=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=dis64(callerBalance,balanceDb)
+    ||dis64(callerCount,rows.length,0)
+    ||(callerLayout!==null&&callerLayout!==undefined
+      &&callerLayout!==layout64)
+    ||dis64(callerSilentPct,
+      round(silentChannels.length/rows.length*100,1),0.11)
+    ||dis64(callerLoudest,loudest?loudest.peakDb:null)
+    ||dis64(callerQuietest,rows.some(r=>r.peakDb!==null)
+      ?Math.min(...rows.map(r=>r.peakDb).filter(v=>v!==null)):null)
+    ||dis64(callerMeanRms,meanRmsDb)
+    ||dis64(callerRmsRange,rmsValues.length
+      ?round(Math.max(...rmsValues)-Math.min(...rmsValues),2):null)
+    ||dis64(callerDcMax,rows.some(r=>r.dcOffset!==null)
+      ?Math.max(...rows.map(r=>r.dcOffset)
+        .filter(v=>v!==null).map(Math.abs)):null,0.0000011)
+    ||dis64(callerZcrMax,rows.some(r=>r.zeroCrossingRate!==null)
+      ?Math.max(...rows.map(r=>r.zeroCrossingRate)
+        .filter(v=>v!==null)):null,0)
+    ||dis64(callerHeadroom,loudest?loudest.headroomDb:null);
+  if(callerMismatch&&!inconsistent){
+    inconsistent=true;
+    reasons.push('Caller channel summary copies disagree with the per-channel measurements; derived values above replace them.');}
+  else if(callerMismatch)inconsistent=true;
   const warnings=reasons.length;
   if(!warnings){
     reasons.push(`${rows.length===1?'Mono':rows.length===2?'Stereo':rows.length+' channels'}: no silent channel, DC within ±0.01, loudest peak ${loudest?loudest.peakDb+' dBFS':'not measurable'}${corr!==null?`, correlation ${round(corr,3)}`:''}${balanceDb!==null?`, RMS balance ${balanceDb} dB (L−R)`:''} — channel sanity checks passed on the decoded signal.`);
@@ -454,7 +508,10 @@ export function channelReportAnalysis({perChannel,correlation=null,
     zeroCrossingMax:rows.some(r=>r.zeroCrossingRate!==null)
       ?Math.max(...rows.map(r=>r.zeroCrossingRate)
         .filter(v=>v!==null)):null,
-    inconsistentFacts:inconsistent,
+    inconsistentFacts:inconsistent,callerMismatch,widthMismatch,
+    crestMaxDb:rows.some(r=>r.crestFactorDb!==null)
+      ?Math.max(...rows.map(r=>r.crestFactorDb)
+        .filter(v=>v!==null)):null,
     minHeadroomDb:loudest?loudest.headroomDb:null,
     stereo:stereo?{midRmsDb,sideRmsDb,widthDb,monoPeakDb}:null,
     verdict:silentChannels.length===rows.length?'Failed — all channels silent'
@@ -465,11 +522,13 @@ export function channelReportAnalysis({perChannel,correlation=null,
 
 export function channelReportExports(input,{fileName='',generatedAt=null}={}){
   const a=channelReportAnalysis(input);
-  const clean=String(fileName??'').replace(/[\r\n]+/g,' ').trim();
+  const clean=v=>typeof v==='string'
+    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim().replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+      .slice(0,300):'';
   return reportExports({title:'Finalora A06 — Channel Inspector',
-    tool:'Finalora A06 Channel Inspector',fileName:clean,
-    generatedAt:generatedAt===null?null
-      :String(generatedAt).replace(/[\r\n]+/g,' ').trim()||null,
+    tool:'Finalora A06 Channel Inspector',fileName:clean(fileName),
+    generatedAt:clean(generatedAt)||null,
     analysis:a,
     csv:toCsv(a.channels.map(c=>({channel:c.channel,
       peak_dbfs:c.peakDb??'',rms_dbfs:c.rmsDb??'',
@@ -482,11 +541,22 @@ export function channelReportExports(input,{fileName='',generatedAt=null}={}){
       mono_peak_dbfs:a.stereo?.monoPeakDb??'',verdict:a.verdict,
       mean_rms_db:a.meanRmsDb??'',rms_range_db:a.rmsRangeDb??'',
       dc_max_abs:a.dcMaxAbs??'',silent_pct:a.silentPct,
+      caller_mismatch:a.callerMismatch,
+      width_mismatch:a.widthMismatch,
+      crest_max_db:a.crestMaxDb??'',
+      channel_count:a.channelCount,
+      loudest_peak_db:a.loudestPeakDb??'',
+      quietest_peak_db:a.quietestPeakDb??'',
+      zero_crossing_max:a.zeroCrossingMax??'',
+      min_headroom_db:a.minHeadroomDb??'',
       inconsistent_facts:a.inconsistentFacts})),
       ['channel','peak_dbfs','rms_dbfs','dc_offset',
        'zero_crossing_rate_per_sec','silent','headroom_db','crest_factor_db','layout',
        'correlation','balance_db','stereo_width_db','mono_peak_dbfs',
        'verdict','mean_rms_db','rms_range_db','dc_max_abs','silent_pct',
+       'caller_mismatch','width_mismatch','crest_max_db',
+       'channel_count','loudest_peak_db','quietest_peak_db',
+       'zero_crossing_max','min_headroom_db',
        'inconsistent_facts']),
     lines:[`Layout: ${a.layout} · Correlation: ${a.correlation??'not applicable/undefined'}`,
       `Balance (RMS L−R): ${a.balanceDb??'—'} dB · Loudest peak: ${a.loudestPeakDb??'—'} dBFS · Min headroom: ${a.minHeadroomDb??'—'} dB · Energy-mean RMS: ${a.meanRmsDb??'—'} dBFS · RMS range: ${a.rmsRangeDb??'—'} dB · Inconsistent facts: ${a.inconsistentFacts}`,

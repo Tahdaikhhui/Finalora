@@ -114,8 +114,8 @@ test('design pass 14: result stage, progress, parity, guards',()=>{
     'color-mix(in srgb,var(--s2) 25%,var(--s))');
   must('.tool-out:not(:empty)','box-shadow',
     'inset 0 3px 0 var(--el)');
-  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section)>:first-child','margin-block-start','0');
-  must(':is(.tool-out,.passport,.tool-mount)>:last-child','margin-block-end','0');
+  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section,.hero-copy)>:first-child','margin-block-start','0');
+  must(':is(.tool-out,.passport,.tool-mount,.hero-copy)>:last-child','margin-block-end','0');
   must('.progress-wrap','margin-block','.8rem');
   assert.ok(rules.filter(r=>r.sels.includes('.progress-wrap'))
     .flatMap(r=>r.decls.filter(([p])=>p==='display'))

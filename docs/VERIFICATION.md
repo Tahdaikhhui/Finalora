@@ -2,6 +2,62 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (v1.1.1 live QA, CI, Round 64 static)
+
+Evidence levels stay separate: live-browser functional PASSes below
+are not screenshot-matrix, keyboard-walkthrough, console, or
+screen-reader evidence. Ledger stays 20/100 (see
+`docs/QUALITY-LEDGER.md` for the per-ID mapping and why).
+
+### Live browser (functional, v1.1.1)
+Observed PASS on the live site:
+- Homepage hero, CTAs, header and Creative Command Dock (six
+  studios); theme toggle.
+- Studio tool counts 12 / 15 / 12 / 12 / 12 / 12 = 75.
+- All Tools: 75 cards, search and filter.
+- Publishing Passport: heading present, project creation works.
+  Checklist rendered literal `[object HTMLDivElement],...` when
+  first found; fixed and re-verified PASS after the
+  service-worker update.
+- V11 Video Size Estimator recalculation.
+- Ctrl+K command center opens and filters; first-Escape-closes
+  fix re-verified PASS.
+- Dock-overlap fix PASS; route scroll PASS; header PASS at
+  1920px.
+
+Defect found live, fix **not yet live-reverified**:
+- SW update toast buttons wrapped letter-by-letter ("Later"
+  stacked). Fixed locally in Round 61 (`.toast` layout,
+  `tests/round61-toast.test.mjs`); production re-inspection is
+  still owed — do not describe as fixed live.
+
+Not covered by this pass (remain UNVERIFIED): console errors
+(not directly read — no devtools in that browser view; no
+clean-console claim), mobile 320px layouts, full dark/light
+matrix, full keyboard journeys, screen-reader behaviour,
+synthetic-file operations/downloads per studio, offline/SW
+lifecycle beyond the update above, reduced-motion/forced-colours.
+
+### Deployment (asset level) + CI
+- Icon/OG PNGs (`og.png` etc.) HTTP 200 at exact expected sizes
+  on https://tahdaikhhui.github.io/Finalora/ — serving proof,
+  not rendered proof.
+- CI run #3 GREEN: 1624/1624 tests. Compliance sweep
+  79 Done / 8 Partial / 0 Missing (`docs/COMPLIANCE.md`).
+
+### Automated (Round 64 static, local)
+- `tests/round64-qa-static.test.mjs` (12 tests): viewport meta
+  (zoom allowed), 320px CSS guards (≤380px breakpoint, no fixed
+  width >320px, dock flex/ellipsis/clearance, header
+  breakpoints), dark/light token completeness + numeric contrast
+  of core text/status/focus pairs, three-state theme accessible
+  name, skip link, focus-visible variants, dock roving-tabindex/
+  arrow/Home/End/type-ahead hooks, command dialog labels +
+  Escape hook. Static analysis only — it does not verify the
+  rendered 320px layout, either theme visually, or any keyboard
+  journey; those are the next Phase A slice
+  (`docs/PHASE-A-QA-PLAN.md`).
+
 ## Evidence recorded 2026-12-18
 
 ### Deployment (asset level)
@@ -67,7 +123,7 @@ Unit-tested: corrupt/hostile project normalisation; check-state invalidation on 
 | V08 | Video Safe Zone Visualizer | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V09 | Video Bitrate Estimator | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | V10 | Video Segment Exporter | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
-| V11 | Video Size Estimator | Implemented | No file needed (optional video) | 500 MB | Registry + handler tests; pure-logic tests; live-browser recalculation verified 2026-12-18 (no file operation involved) | Codec/fps not exposed; decode depends on browser |
+| V11 | Video Size Estimator | Implemented | No file needed (optional video) | 500 MB | Registry + handler tests; pure-logic tests; live-browser recalculation verified 2026-12-18, re-verified 2026-12-19 (no file operation involved) | Codec/fps not exposed; decode depends on browser |
 | V12 | Video Technical Report | Implemented | MP4, WebM, MOV | 500 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Codec/fps not exposed; decode depends on browser |
 | I01 | Image Compressor | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |
 | I02 | Image Format Converter | Implemented | PNG, JPEG, WebP, GIF, BMP, AVIF (where supported) | 50 MB | Registry + handler-integrity tests; pure-logic tests where applicable; browser file operation UNVERIFIED | Encoder support varies (WebP/AVIF); animation → still |

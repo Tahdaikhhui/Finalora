@@ -212,7 +212,7 @@ test('related-tools plate material: geo corners, tint, plinth, frame', () => {
     'inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 var(--el)');
   must('.related-tools', 'padding', '1rem 1.1rem');
   must('.related-tools', 'border', '1px solid var(--bs)');
-  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section)>:first-child', 'margin-block-start', '0');
+  must(':is(.tool-out,.related-tools,.passport,.tool-mount,.page-section,.hero-copy)>:first-child', 'margin-block-start', '0');
   assert.ok(!section46.includes('transform'), 'section 46 adds transform');
   assert.ok(!section46.includes('animation'), 'section 46 adds animation');
   assert.ok(!section46.includes('transition'), 'section 46 adds transition');

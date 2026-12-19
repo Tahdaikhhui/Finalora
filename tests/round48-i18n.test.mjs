@@ -227,7 +227,9 @@ test('round48 catalogues: no duplicates, keys used, placeholders sane',()=>{
   // caption.c09.translateEditedPart); bn inventory 3,490 -> 3,492.
   // Round 55: +6 shell keys (dismiss/loadingSlow/net.offline/
   // net.online/router.loadFailed/locale.loadFailed) -> 3,498.
-  assert.equal(total,3498,'bn inventory 3,492 + 6 Round-55 shell keys');
+  // Round 64: +83 feature keys (audio +40 A01/A07, video +15 V01,
+  // delivery +28 E09 provenance) -> 3,581.
+  assert.equal(total,3581,'bn inventory 3,498 + 83 Round-64 feature keys');
   // Every shell key is referenced literally in shipped JS/HTML, or is
   // a registry-dynamic studio/tool key (lib/registry.js builds
   // studio.<id>.<field> / tool.<ID>.<field>; app.js builds

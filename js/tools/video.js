@@ -26,6 +26,9 @@ const loadFrames=createLazyLoader(()=>import('../lib/video-analysis-frames.js'))
 const loadEncode=createLazyLoader(()=>import('../lib/video-analysis-encode.js'));
 const loadOverlay=createLazyLoader(()=>import('../lib/video-analysis-overlay.js'));
 const loadImageMath=createLazyLoader(()=>import('../lib/image-math.js'));
+// Round 64: privacy metadata cleaning (MP4/MOV box strip) loads only
+// when asked for in V01, not with the Video Studio.
+const loadMediaClean=createLazyLoader(()=>import('../lib/media-clean.js'));
 const mergeLoaders=(a,b)=>createLazyLoader(async()=>{
   const [x,y]=await Promise.all([a(),b()]);return {...x,...y};});
 const loadInspectMath=mergeLoaders(loadInspect,loadImageMath);
@@ -384,6 +387,71 @@ function exportEnginePanel(file,video,chosen,mimeRows,
   }
   return wrap;
 }
+// Round 64 V01: privacy cleaned copy of the user's own MP4/MOV.
+// Inventory first, then a copy with udta/meta/uuid boxes removed,
+// timestamps zeroed, free-box payloads zeroed and chunk offsets
+// adjusted; mdat is byte-preserved. The cleaned bytes are
+// re-inventoried before download is offered. Non-MP4 containers get
+// an honest unsupported note, never a fake button.
+function privacyCleanPanel(file,st){
+  const result=el('div',{});
+  const btn=el('button',{class:'btn primary'},t('video.clean.check'));
+  btn.onclick=async()=>{
+    if(btn.disabled)return;
+    const hadFocus=document.activeElement===btn;btn.disabled=true;
+    st.info(t('video.clean.checking'));
+    try{
+      const m=await loadMediaClean();
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const inv=m.inventoryVideoMetadata(bytes);
+      let cleaned;
+      try{cleaned=m.stripVideoMetadata(bytes);}
+      catch(e){cleaned={supported:false,reason:e.message};}
+      const children=[];
+      children.push(inv.findings.length
+        ?resultTable([[t('video.clean.found'),''],
+          ...inv.findings.map(f=>[f.kind,t('video.clean.findingValue',
+            {detail:f.detail,size:formatBytes(f.bytes)})])])
+        :el('p',{},t('video.clean.noneFound',{checked:inv.checked})));
+      children.push(el('p',{class:'hint'},inv.note));
+      if(cleaned.supported){
+        const after=m.inventoryVideoMetadata(cleaned.bytes);
+        const ext=(file.name.match(/\.(mp4|mov|m4v)$/i)?.[1]||'mp4')
+          .toLowerCase();
+        children.push(el('p',{},after.findings.length
+          ?t('video.clean.afterFound',
+            {kinds:after.findings.map(f=>f.kind).join(', ')})
+          :t('video.clean.afterNone',{checked:after.checked})),
+          resultTable([[t('video.clean.sizeRow'),
+            t('video.clean.sizeValue',{before:formatBytes(bytes.length),
+              after:formatBytes(cleaned.bytes.length)})]]),
+          el('div',{class:'controls'},
+            el('button',{class:'btn primary',onclick:()=>{
+              downloadBlob(new Blob([cleaned.bytes],
+                {type:ext==='mov'?'video/quicktime':'video/mp4'}),
+                `${fileStem(file.name)}-cleaned.${ext}`);
+              st.ok(t('video.clean.downloaded',
+                {size:formatBytes(cleaned.bytes.length),
+                 removed:cleaned.removed.length
+                   ?cleaned.removed.map(r=>r.kind).join(', ')
+                   :t('video.clean.removedNone')}));
+            }},t('video.clean.download',{format:ext.toUpperCase()}))),
+          el('p',{class:'hint'},t('video.clean.note')));
+      }else if(cleaned.reason&&cleaned.reason!==inv.note){
+        children.push(el('p',{role:'status',class:'status warn'},
+          cleaned.reason));
+      }
+      result.replaceChildren(...children);
+      st.ok(inv.findings.length?t('video.clean.found')
+        :t('video.clean.noneFound',{checked:inv.checked}));
+    }catch(e){st.error(e.message);}
+    finally{btn.disabled=false;
+      if(hadFocus&&btn.isConnected)btn.focus({preventScroll:true});}
+  };
+  return el('div',{},el('h3',{},t('video.clean.heading')),
+    el('p',{class:'hint'},t('video.clean.rights')),
+    el('div',{class:'controls'},btn),result);
+}
 export const videoTools={
 V01:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
   const analysis=await loadAnalysis(loadInspectMath,out);
@@ -407,7 +475,8 @@ V01:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
       dl(()=>build().json,'json','application/json',t('video.v01.metadataJsonDownloaded')),
       dl(()=>build().csv,'csv','text/csv',t('video.v01.metadataCsvDownloaded')),
       dl(()=>build().markdown,'md','text/markdown',t('video.v01.metadataMarkdownDownloaded')),
-      dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('video.v01.metadataTextDownloaded'))));
+      dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('video.v01.metadataTextDownloaded'))),
+    privacyCleanPanel(file,st));
 }),
 V02:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
   const analysis=await loadAnalysis(loadGeometryMath,out);

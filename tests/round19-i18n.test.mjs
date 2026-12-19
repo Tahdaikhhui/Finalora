@@ -20,6 +20,10 @@ import {DELIVERY_MESSAGES_EN,registerDeliveryMessages}
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const read=f=>readFileSync(resolve(root,f),'utf8');
 const deliverySrc=read('js/tools/delivery.js');
+// Round 64: the E09 provenance section renders from lazy
+// js/lib/provenance.js, so its delivery.* keys are referenced
+// there; scan both sources for completeness/orphans/placeholders.
+const provenanceSrc=read('js/lib/provenance.js');
 const placeholders=s=>[...String(s).matchAll(/\{(\w+)\}/g)]
   .map(m=>m[1]).sort();
 
@@ -58,15 +62,15 @@ function deliveryCalls(src){
 }
 
 test('round19 i18n: delivery catalogue complete, no orphans, placeholders exact',()=>{
-  const calls=deliveryCalls(deliverySrc);
+  const calls=deliveryCalls(deliverySrc+'\n'+provenanceSrc);
   assert.ok(calls.length>=400,`scan found ${calls.length} t() calls`);
   const referenced=new Set(calls.map(c=>c.key));
   const catalogue=new Set(Object.keys(DELIVERY_MESSAGES_EN));
   assert.ok(catalogue.size>=340,`catalogue has ${catalogue.size} keys`);
   assert.deepEqual([...referenced].filter(k=>!catalogue.has(k)),[],
-    'keys referenced in delivery.js but missing from en catalogue');
+    'keys referenced in delivery.js/provenance.js but missing from en catalogue');
   assert.deepEqual([...catalogue].filter(k=>!referenced.has(k)),[],
-    'orphan catalogue keys never referenced in delivery.js');
+    'orphan catalogue keys never referenced in delivery.js/provenance.js');
   for(const [key,value] of Object.entries(DELIVERY_MESSAGES_EN)){
     assert.match(key,/^delivery\.[\w.]+$/,key);
     assert.equal(typeof value,'string',key);

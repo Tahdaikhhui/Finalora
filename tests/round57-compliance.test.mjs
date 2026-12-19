@@ -46,9 +46,12 @@ test('round57: registry 75 tools / 6 studios / gigabyte limits',()=>{
 });
 
 test('round57: catalogue counts cited in COMPLIANCE §23',()=>{
+  // Round 64: audio 325->365 (+40 A01/A07), delivery 379->407
+  // (+28 E09 provenance), video 377->392 (+15 V01); total
+  // 3,498 -> 3,581. COMPLIANCE §23 counts updated in step.
   const expected={'js/lib/i18n.js':549,'js/lib/i18n-caption.js':378,
-    'js/lib/i18n-audio.js':325,'js/lib/i18n-delivery.js':379,
-    'js/lib/i18n-video.js':377,'js/lib/i18n-image.js':377,
+    'js/lib/i18n-audio.js':365,'js/lib/i18n-delivery.js':407,
+    'js/lib/i18n-video.js':392,'js/lib/i18n-image.js':377,
     'js/lib/i18n-document.js':353,'js/lib/i18n-passport.js':518,
     'js/lib/i18n-longform.js':242};
   let total=0;
@@ -59,7 +62,7 @@ test('round57: catalogue counts cited in COMPLIANCE §23',()=>{
     assert.equal(new Set(keys).size,keys.length,`${file} duplicates`);
     total+=keys.length;
   }
-  assert.equal(total,3498,'total catalogue keys (was 3,369 at R26)');
+  assert.equal(total,3581,'total catalogue keys (was 3,369 at R26; 3,498 at R57)');
   assert.equal(Object.keys(MESSAGES.en).length,549,'shell keys');
   // §23 Partials stay partial: English is the only complete locale.
   assert.deepEqual(Object.keys(LOCALES),['en']);

@@ -174,8 +174,13 @@ test('audio.js: every createObjectURL has a revoke path (replace/reset/teardown)
   const code=src(TOOLS.audio);
   const creates=(code.match(/URL\.createObjectURL/g)||[]).length;
   const revokes=(code.match(/URL\.revokeObjectURL/g)||[]).length;
-  assert.equal(creates,2); // main player + processed preview
-  assert.ok(revokes>=3,`expected revoke sites for replace/reset/dispose, saw ${revokes}`);
+  // Round 64: third site is the A07 voice/noise enhance preview.
+  assert.equal(creates,3); // main player + processed preview + A07 enhance preview
+  assert.ok(revokes>=5,`expected revoke sites for replace/reset/dispose, saw ${revokes}`);
+  // A07 enhance preview: previous URL revoked on re-run and the
+  // live URL revoked via the registered disposer (Reset/teardown).
+  assert.match(code,/registerDisposer\(\(\)=>\{if\(enhanceUrl\)URL\.revokeObjectURL\(enhanceUrl\);\}\);/);
+  assert.match(code,/if\(enhanceUrl\)URL\.revokeObjectURL\(enhanceUrl\);\s*\n\s*enhanceUrl=URL\.createObjectURL\(blob\);/);
   // Main player: revoked on replace, Reset and route teardown.
   assert.match(code,/disposePlayer\(\);disposePreviews\(\);/);
   assert.match(code,/generation\+\+;disposePlayer\(\);disposePreviews\(\);out\.replaceChildren\(\)/);

@@ -397,8 +397,21 @@ export function organizePlanExports(order,{fileName='',
 // Page counts only — document text never exported.
 const strictLine49=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim():'';
+// Round 64 pass 59 (D04): caller share/count/order/run copies and
+// a duplicated list contradicting the pages sequence downgrade,
+// a descending (reverse-order) selection warns instead of
+// Passing as whole/in-order, forged label/name/stamp stripped,
+// omitted-page CSV list bounded with its true count. Page
+// counts only, never document text (SECRET-asserted).
 export function extractAnalysis({total,pageCount=null,uniquePages=null,
-    duplicatedPages=[],omittedCount=null,label='',pages=null}={}){
+    duplicatedPages=[],omittedCount=null,label='',pages=null,
+    keptPct:callerKept=null,omittedPct:callerOmittedPct=null,
+    outputPct:callerOutputPct=null,
+    duplicatedCount:callerDupCount=null,
+    extraCopies:callerExtra=null,wholeDocument:callerWhole=null,
+    runs:callerRuns=null,inOrder:callerInOrder=null,
+    firstPage:callerFirst=null,lastPage:callerLast=null,
+    maxCopies:callerMaxCopies=null}={}){
   let badType=[total,pageCount,uniquePages,omittedCount].some(x=>
       x!==null&&x!==undefined&&typeof x!=='number')
     ||[total,pageCount,uniquePages,omittedCount].some(x=>
@@ -478,6 +491,32 @@ export function extractAnalysis({total,pageCount=null,uniquePages=null,
     if(badType)inconsistent=true;
   }
   const extra=n-u,omitted=t-u;
+  const dupListMismatch=pages!==null&&pages!==undefined
+    &&Array.isArray(duplicatedPages)&&duplicatedPages.length>0
+    &&([...new Set(duplicatedPages.map(Number))]
+      .sort((a,b)=>a-b).join(',')!==dup.join(','));
+  if(dupListMismatch)inconsistent=true;
+  const descending=inOrder===false&&n>1&&firstPage>lastPage
+    &&runs===n;
+  const dis64=(v,d,tol=0.11)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=dis64(callerKept,round(u/t*100,1))
+    ||dis64(callerOmittedPct,round(omitted/t*100,1))
+    ||dis64(callerOutputPct,round(n/t*100,1))
+    ||dis64(callerDupCount,dup.length,0)
+    ||dis64(callerExtra,extra,0)
+    ||dis64(callerRuns,runs,0)
+    ||dis64(callerFirst,firstPage,0)
+    ||dis64(callerLast,lastPage,0)
+    ||dis64(callerMaxCopies,maxCopies,0)
+    ||(callerWhole!==null&&callerWhole!==undefined
+      &&(typeof callerWhole!=='boolean'
+        ||callerWhole!==(omitted===0&&!extra)))
+    ||(callerInOrder!==null&&callerInOrder!==undefined
+      &&(typeof callerInOrder!=='boolean'
+        ||callerInOrder!==inOrder));
+  if(callerMismatch)inconsistent=true;
   const callerOmittedDisagrees=omittedCount!==null
     &&omittedCount!==undefined&&Number(omittedCount)!==omitted;
   if(callerOmittedDisagrees)inconsistent=true;
@@ -487,9 +526,12 @@ export function extractAnalysis({total,pageCount=null,uniquePages=null,
     :`${extra} extra cop${extra===1?'y':'ies'} in the output, but the duplicated pages were not named.`);
   if(inconsistent)
     reasons.push('Some supplied page facts contradicted the derived selection (out-of-range pages, caller counts that disagree, or a duplicated list the extra copies cannot explain); derived values above replace the caller copies.');
-  if(omitted===0&&!extra&&!inconsistent)reasons.push('Passed: whole document, in order — extraction only re-saves it (plus any title set).');
+  if(descending)reasons.push('Pages run in reverse document order — check this is intentional before extracting.');
+  if(callerMismatch||dupListMismatch)
+    reasons.push('Caller selection copies disagree with the derived page sequence; derived values above replace them.');
+  if(omitted===0&&!extra&&!inconsistent&&!descending)reasons.push('Passed: whole document, in order — extraction only re-saves it (plus any title set).');
   else if(omitted>t/2)reasons.push('More than half the document is omitted — check the ranges cover every intended page.');
-  else if(!extra&&!inconsistent)reasons.push('Passed: no page is duplicated; every output page appears once, within the document page range.');
+  else if(!extra&&!inconsistent&&!descending)reasons.push('Passed: no page is duplicated; every output page appears once, within the document page range.');
   return {total:t,pageCount:n,uniquePages:u,duplicatedPages:dup,
     duplicatedCount:dup.length,extraCopies:extra,
     omittedCount:omitted,omittedPct:round(omitted/t*100,1),
@@ -499,23 +541,30 @@ export function extractAnalysis({total,pageCount=null,uniquePages=null,
     invalidPages,countsMismatch,inconsistentFacts:inconsistent,
     runs,inOrder,firstPage,lastPage,maxCopies,
     omittedPages,omittedListTruncated,
-    callerOmittedDisagrees,
+    callerOmittedDisagrees,callerMismatch,dupListMismatch,
+    descending,
     duplicatedPct:u?round(dup.length/u*100,1):null,
     meanRunLength:runs?round(n/runs,2):null,
     label:(typeof label==='string'?strictLine49(label)
-      :String(label??'').replace(/[\r\n]+/g,' ').trim()).slice(0,200),
+      :String(label??'').replace(/[\r\n]+/g,' ').trim())
+      .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+      .slice(0,200),
     verdict:extra?'Warning — duplicated pages in output'
       :inconsistent?'Warning — inconsistent page facts'
+      :descending?'Warning — pages in reverse document order'
       :omitted===0?'Passed — whole document extracted'
       :omitted>t/2?'Warning — most of the document is omitted'
       :'Ready — page selection set',reasons};
 }
 export function extractExports(input,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName);
+  const strip64=v=>strictLine49(v)
+    .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
+    .slice(0,300);
+  fileName=strip64(fileName);
   const a=extractAnalysis(input);
   return reportExports({title:'Finalora D04 — Extract Pages Plan',
     tool:'Finalora D04 Extract Pages',fileName,
-    generatedAt:strictLine49(generatedAt)||null,
+    generatedAt:strip64(generatedAt)||null,
     analysis:a,
     csv:metricCsv([['total_pages',a.total],['output_pages',a.pageCount],
       ['unique_source_pages',a.uniquePages],['omitted_pages',a.omittedCount],
@@ -523,7 +572,15 @@ export function extractExports(input,{fileName='',generatedAt=null}={}){
       ['output_pct',a.outputPct],
       ['extra_copies',a.extraCopies],
       ['duplicated_pages',a.duplicatedPages.join(' ')],
-      ['omitted_page_list',a.omittedPages?a.omittedPages.join(' '):null],
+      ['omitted_page_list',a.omittedPages
+        ?a.omittedPages.slice(0,100).join(' ')
+          +(a.omittedPages.length>100
+            ?` … (${a.omittedPages.length} omitted)`:''):null],
+      ['omitted_list_shown',a.omittedPages
+        ?Math.min(100,a.omittedPages.length):null],
+      ['caller_mismatch',a.callerMismatch],
+      ['dup_list_mismatch',a.dupListMismatch],
+      ['descending',a.descending],
       ['runs',a.runs],['in_order',a.inOrder],
       ['first_page',a.firstPage],['last_page',a.lastPage],
       ['max_copies',a.maxCopies],['invalid_pages',a.invalidPages],

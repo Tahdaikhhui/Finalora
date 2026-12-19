@@ -78,7 +78,7 @@ test('CSP: inline pre-paint script hash matches the shipped script',()=>{
     `script-src must pin ${hash}`);
 });
 
-test('URL inventory: no CDN, only one static GitHub link in js/',()=>{
+test('URL inventory: no CDN; GitHub + Round-64 reverse-search handoffs only',()=>{
   const urls=new Set();
   const walk=dir=>{for(const e of readdirSync(dir,{withFileTypes:true})){
     const p=new URL(e.name,dir);
@@ -87,8 +87,24 @@ test('URL inventory: no CDN, only one static GitHub link in js/',()=>{
       for(const m of readFileSync(p,'utf8').matchAll(/https:\/\/[^\s"'`)\\]+/g))
         urls.add(m[0]);}};
   walk(new URL('../js/',import.meta.url));
+  // Round 64 allowlist, with justification: the E09 provenance
+  // checker builds reverse-image-search handoff URLs (Google
+  // Lens / TinEye / Yandex Images) as strings only — nothing is
+  // fetched, sent or uploaded by Finalora; a link acts only on
+  // the user's click, carries only a public image URL the user
+  // pasted (upload-page links otherwise), and opens with
+  // rel=noopener noreferrer. The example.com entry is the E09
+  // public-URL field placeholder text, never requested. No CDN,
+  // no other external origin may appear in shipped JS.
   assert.deepEqual([...urls].sort(),[
+    'https://example.com/your-image.jpg',
     'https://github.com/Vanilagy/mediabunny',
+    'https://lens.google.com/',
+    'https://lens.google.com/uploadbyurl?url=${enc}',
+    'https://tineye.com/',
+    'https://tineye.com/search?url=${enc}',
+    'https://yandex.com/images/',
+    'https://yandex.com/images/search?rpt=imageview&url=${enc}',
   ]);
   // No cdnjs (or any CDN) reference may return to shipped code/shell.
   const docSrc=readFileSync(new URL('../js/tools/document.js',import.meta.url),'utf8');
