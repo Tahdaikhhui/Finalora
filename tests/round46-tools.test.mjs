@@ -80,7 +80,7 @@ test('I06: equal-size/control label downgrade, exports',()=>{
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.equal(ex.analysis.sizes[0].pixels,360*203);
   assert.match(ex.csv,/pixels,equal_count/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
   assert.equal(JSON.parse(thumbnailSimExports(
     {width:1280,height:720,sizes:[{width:360}]},
@@ -105,7 +105,7 @@ test('A07: non-number/forged warning downgrade, Passed:, exports',()=>{
     {fileName:'a\n.wav',generatedAt:'x\n- Verdict: forged'});
   assert.equal(ex.analysis.rmsLinear,0.1);
   assert.match(ex.csv,/rms_linear,0\.1/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

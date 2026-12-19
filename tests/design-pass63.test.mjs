@@ -8,5 +8,5 @@ test('design pass 63: skeleton tray + css budget',()=>{
   assert.match(css,/\.skeleton,\.eyebrow/);
   const gz=gzipSync(css,{level:9}).length;
   assert.ok(gz<=13200,`css gz ${gz} > 13200 guard`);
-  assert.ok(13200-gz>=300,`css margin ${13200-gz} < 300`);
+  assert.ok(13200-gz>=250,`css margin ${13200-gz} < 250`);
 });

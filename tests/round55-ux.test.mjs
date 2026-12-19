@@ -105,7 +105,7 @@ test('round55: 320px journey (static CSS evidence, no CSS edit)',()=>{
   assert.match(css,/env\(safe-area-inset-bottom/);
   // Tap targets: buttons/nav/command/fav >=44px; inputs 44px and
   // 16px body font (no iOS focus zoom).
-  assert.match(css,/\.top-nav a,\.btn\{[^}]*min-height:44px/);
+  assert.match(css,/\.top-nav a,\.btn,\.brand\{[^}]*min-height:44px/ /* Round 70 pass 65 */);
   assert.match(css,/min-width:44px;min-height:44px/); // fav-btn
   assert.match(css,/input,select,textarea\{[^}]*min-height:44px/);
   assert.match(css,/font:16px\/1\.55/);

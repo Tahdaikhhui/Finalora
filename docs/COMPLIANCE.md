@@ -69,6 +69,33 @@ round and now reads "1.1.x — live through Round 68; Round 69
 pending deployment" (`js/lib/i18n-longform.js`, same keys, no
 new catalogue keys), matching the `CHANGELOG.md` head, so
 the Changelog row stays Done with no lag outstanding.
+Round 70 re-check (2026-12-19): table rows re-counted
+programmatically (status cell of every table row parsed),
+exactly 79 Done / 8 Partial / 0 Missing of 87, **count
+unchanged, no row changed status**, and the 8 Partials are
+the same eight listed above, each limit still true: CSS-3D
+hero with no WebGL (§11), Accessibility with no
+screen-reader pass (§12), Video Lab with no vendored
+WebCodecs engine (§13), Audio Lab WAV-only with no MP3/AAC
+encoder (§15), Document Lab with no OCR (§17), Complete
+English with English the only complete locale (§23),
+Unicode filenames with no embedded Unicode PDF font (§23),
+RTL readiness unverified rendered (§23). Round 69 is live
+(SW v52, tests 1749/1749, both per parent; parent live QA
+all PASS: SW toast, homepage, A01 pre-file playground hint
++ metadata panel, dock clear of footer; short-viewport
+~845×403 dock, playground file auto-load hand-off per
+studio and A01/V01/A07 file operations/downloads still
+unverified — none of that moves a compliance row, and the
+ledger stays 20/100). One lag re-opened by deployment, not
+hidden: the in-app Changelog copy re-synced in Round 69
+still reads "1.1.x — live through Round 68; Round 69
+pending deployment" (`js/lib/i18n-longform.js`) now that
+Round 69/v52 is live — it understates what is deployed by
+one round and does not overclaim unshipped work, so the
+Changelog row stays Done this round with a coordinator
+re-sync owed; downgrade to Partial at the next sweep if it
+still lags then, per the Round 38/57 precedent.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
@@ -105,13 +132,13 @@ limitations) are swept in `docs/MASTER-REQUIREMENTS-SWEEP.md`
 
 Verification for this map is Node/static plus the live-browser
 spot-checks recorded in `docs/VERIFICATION.md` — most recently
-the Round 65 live re-QA (SW v48, 2026-12-19): A01/V01
-metadata-removal panels + honest disclaimer visible pre-file
-with disabled button PASS, A07 mode selector visible pre-file
-(exactly 3 modes, disabled) PASS, SW toast single-line PASS,
-homepage PASS. Short-viewport (~845×403) dock compactness was
-**not** verified in that pass (browser could not resize) and
-remains pending — first item of the next Phase A slice. The
+the Round 69 live QA (SW v52, 2026-12-19, per parent): SW
+toast, homepage, A01 pre-file playground hint + metadata
+panel and dock–footer clearance PASS. Still unverified live:
+short-viewport (~845×403) dock compactness, playground file
+auto-load hand-off per studio, and A01/V01/A07 file
+operations/downloads — the next Phase A slice
+(`docs/PHASE-A-QA-PLAN.md`, Round 70 status section). The
 quality ledger stays at an honest 20/100 until Phase A
 rendered evidence exists at one revision; none of the above
 moves a compliance row by itself.
@@ -156,7 +183,7 @@ placeholder/lorem/“coming soon” pages exist.
 | Terms | Done | As-is, acceptable use, guidance ≠ platform policy |
 | Accessibility | Partial | WCAG 2.2 AA target and known gaps stated; canvas previews have text equivalents, but screen-reader passes across every tool are unverified and the page says so |
 | Open-source | Done *(Round 57 re-synced)* | Repository document list names all 23 documents on disk (9 root + 14 docs/, drafts labelled as drafts in their filenames); honest licence status (none chosen yet; vendored libs keep theirs) |
-| Changelog | Done *(Round 57 re-synced; Round 69 re-synced — see summary)* | Page summarises 1.0.0 + 1.1.x live (in-app copy currently "1.1.x — live through Round 68; Round 69 pending deployment", "Rounds 2–68, now live", Phase H + gigabyte + lazy-split + playground headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. The Round 66/67 lag (copy understating the deployed round) is closed by the Round 69 re-sync; no downgrade owed |
+| Changelog | Done *(Round 57 re-synced; Round 69 re-synced; Round 70 lag flagged — see summary)* | Page summarises 1.0.0 + 1.1.x live (in-app copy currently "1.1.x — live through Round 68; Round 69 pending deployment", "Rounds 2–68, now live", Phase H + gigabyte + lazy-split + playground headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. Round 69/v52 has since gone live, so that copy again understates the deployed round by one (no overclaim); row stays Done this round with a coordinator re-sync owed, downgrade to Partial at the next sweep if it still lags, per the Round 38/57 precedent |
 | Roadmap | Done *(Round 38 re-synced; Round 57 re-verified)* | Page mirrors `ROADMAP.md` Phases A–H (still the current phase set) incl. Phase H caption translation/Web Install/JPEG XL with honest per-phase status/limits/done-when + explicitly-not-planned; Phase G states extraction complete, no second locale yet |
 | Navigation | Done | Header nav, Creative Command Dock (studios + Passport, roving tabindex), footer, breadcrumbs on tool pages, command center |
 | Metadata | Done *(Round 15)* | Per-route title/description/og/twitter in `js/app.js`; canonical honestly stays on the base URL (hash routes are not indexable). Long-form/workspace/passport/projects/favorites/recent/settings previously got a generic description — each now has its own `desc.*` catalogue entry |
@@ -303,7 +330,12 @@ A01–A12, C01–C12, D01–D12, E01–E12 (75 total; also locked by
   pin, so the Changelog row stays Done (no 78/9/0 downgrade).
   Exact-string pins of the old heading in other test files
   (round15/round24/round67-names) are outside this slice's
-  ownership and must be updated at integration. Roadmap copy re-verified
+  ownership and must be updated at integration. **Round 70:** Round 69/v52
+  is now live, so the in-app copy again lags by one round
+  ("live through Round 68; Round 69 pending deployment");
+  coordinator re-sync owed (with its test pins), downgrade
+  the Changelog row to Partial at the next sweep if it
+  still lags then. Roadmap copy re-verified
   current (Phases A–H). Screen-reader passes remain the
   Accessibility page's stated open gap.
 - Service-worker precache: this file is documentation only (not

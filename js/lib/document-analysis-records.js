@@ -12,7 +12,17 @@ import {finite,round,numOrNull,mdSafe,metricCsv,reportExports} from './analysis-
 // duplicates; missing hashes mean duplicates are unknown, not
 // absent), passed-reason on Ready.
 const oneLine35=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
-export function documentInventoryAnalysis(rows){
+// Round 70 pass 65 (D11): caller verdict/reasons/flag and
+// total/median/share/duplicate/extension copies (top-level and
+// per-row) that disagree, forged/bidi/control/over-long names
+// and types, path-traversal and Windows-reserved names and
+// invalid/future modified stamps downgrade (previously Ready,
+// forged/traversal text exported raw); forged/bidi name/type
+// drop whole, traversal exports as basename only, invalid
+// stamps drop, file/extension/duplicate/zero-byte lists bound
+// with true counts, forged/bidi stamp drops whole. Document
+// text fields are never exported.
+export function documentInventoryAnalysis(rows,caller={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('rows must be a non-empty list.');
   if(rows.length>100000)
@@ -23,45 +33,71 @@ export function documentInventoryAnalysis(rows){
   // duplicate (NFC/case-insensitive) names and unnamed files
   // downgrade Ready; GiB/median/hashed-share facts are derived.
   // Document text is never accepted or exported — names only.
-  const ctrl=/[\u0000-\u0008\u000b-\u001f\u007f]/;
-  const strip=v=>oneLine35(v)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const ctrl=/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+  const forged65=v=>typeof v==='string'
+    &&/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(v);
+  const strip=v=>typeof v==='string'?v.trim():'';
   const EMPTY='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   let inconsistent=false;
+  let pathTraversalCount=0,reservedNameCount=0,nameIssueCount=0,
+    typeIssueCount=0,invalidModifiedCount=0;
   const clean=rows.map((r,i)=>{
     const sizeRaw=finite(r?.size,`rows[${i}].size`);
     if(sizeRaw<0)throw new Error(`rows[${i}].size must be 0 or more.`);
     if(typeof r?.size!=='number'||sizeRaw!==Math.floor(sizeRaw)
       ||sizeRaw>8589934592)inconsistent=true;
-    const hashRaw=strip(r?.sha256).toLowerCase();
-    const hash=/^[^\s`|]+$/.test(hashRaw)?hashRaw:'';
-    if((hashRaw&&!hash)||hash.length>64
+    const hashRaw=typeof r?.sha256==='string'
+      ?r.sha256.trim().toLowerCase():'';
+    const hashBad=hashRaw.length>64||ctrl.test(hashRaw)
+      ||/[\s`|]/.test(hashRaw);
+    const hash=hashRaw&&!hashBad?hashRaw:'';
+    if(hashBad
       ||(r?.sha256!==null&&r?.sha256!==undefined&&r?.sha256!==''
-        &&(typeof r.sha256!=='string'
-          ||ctrl.test(String(r.sha256))))
+        &&typeof r.sha256!=='string')
       ||(/^[0-9a-f]{64}$/.test(hash)
         &&((sizeRaw===0&&hash!==EMPTY)
           ||(sizeRaw>0&&hash===EMPTY))))
       inconsistent=true;
-    const modified=strip(r?.modified);
-    if((modified&&(Number.isNaN(Date.parse(modified))
+    let modified=strip(r?.modified);
+    if(modified&&(typeof r.modified!=='string'||ctrl.test(modified)
+        ||forged65(modified)||Number.isNaN(Date.parse(modified))
         // 7-day clock-skew tolerance; far-future dates are facts
         // no real file clock can produce.
-        ||Date.parse(modified)>Date.now()+7*86400000))
-      ||(r?.modified!==null&&r?.modified!==undefined
-        &&r?.modified!==''&&typeof r.modified!=='string'))
-      inconsistent=true;
-    if([r?.name,r?.type].some(v=>v!==null&&v!==undefined&&v!==''
-        &&(typeof v!=='string'||ctrl.test(String(v)))))
-      inconsistent=true;
-    return {name:strip(r?.name)||'(unnamed)',
+        ||Date.parse(modified)>Date.now()+7*86400000)){
+      inconsistent=true;invalidModifiedCount++;modified='';}
+    if(r?.modified!==null&&r?.modified!==undefined
+      &&r?.modified!==''&&typeof r.modified!=='string'){
+      inconsistent=true;invalidModifiedCount++;modified='';}
+    let name=strip(r?.name);
+    if(name&&(typeof r.name!=='string'||ctrl.test(name)
+        ||forged65(name))){
+      inconsistent=true;nameIssueCount++;name='';}
+    if(r?.name!==null&&r?.name!==undefined&&r?.name!==''
+      &&typeof r.name!=='string'){
+      inconsistent=true;nameIssueCount++;name='';}
+    if(name.length>255){
+      inconsistent=true;nameIssueCount++;name=name.slice(0,255);}
+    if(/[/\\]/.test(name)){pathTraversalCount++;inconsistent=true;
+      name=name.split(/[/\\]/).filter(Boolean).pop()||'';}
+    if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)){
+      reservedNameCount++;inconsistent=true;}
+    let type=strip(r?.type);
+    if(type&&(typeof r.type!=='string'||ctrl.test(type)
+        ||forged65(type)||type.length>255)){
+      inconsistent=true;typeIssueCount++;type='';}
+    if(r?.type!==null&&r?.type!==undefined&&r?.type!==''
+      &&typeof r.type!=='string'){
+      inconsistent=true;typeIssueCount++;type='';}
+    return {name:name||'(unnamed)',
       size:Math.floor(sizeRaw),
-      type:strip(r?.type)||'unknown',modified,sha256:hash};});
+      type:type||'unknown',modified,sha256:hash};});
   const totalBytes=clean.reduce((s,r)=>s+r.size,0);
   const byExt=new Map(),byHash=new Map();
   for(const r of clean){
     const dot=r.name.lastIndexOf('.');
-    const ext=dot>0?r.name.slice(dot+1).toLowerCase()||'(none)':'(none)';
+    let ext=dot>0?r.name.slice(dot+1).toLowerCase()||'(none)':'(none)';
+    if(ext!=='(none)'&&(ext.length>20||!/^[a-z0-9][a-z0-9+-]*$/.test(ext))){
+      ext='(other)';inconsistent=true;}
     const e=byExt.get(ext)||{extension:ext,count:0,bytes:0};
     e.count++;e.bytes+=r.size;byExt.set(ext,e);
     if(r.sha256){if(!byHash.has(r.sha256))byHash.set(r.sha256,[]);
@@ -71,12 +107,16 @@ export function documentInventoryAnalysis(rows){
   const contradictory=dupRows.filter(([,n])=>
     new Set(n.map(r=>r.size)).size>1);
   if(contradictory.length)inconsistent=true;
-  const duplicateGroups=dupRows
+  const duplicateGroupsFull=dupRows
     .filter(([,n])=>new Set(n.map(r=>r.size)).size===1)
     .map(([sha256,n])=>({sha256,names:n.map(r=>r.name)}));
-  const duplicateBytes=duplicateGroups.reduce((s,g)=>{
+  const duplicateGroups=duplicateGroupsFull.slice(0,100)
+    .map(g=>({sha256:g.sha256,names:g.names.slice(0,50)}));
+  const duplicateBytes=duplicateGroupsFull.reduce((s,g)=>{
     const one=clean.find(r=>r.sha256===g.sha256)?.size||0;
     return s+one*(g.names.length-1);},0);
+  const duplicateFileCount=duplicateGroupsFull
+    .reduce((s,g)=>s+g.names.length,0);
   const zeroByte=clean.filter(r=>r.size===0).map(r=>r.name);
   const unknownType=clean.filter(r=>r.type==='unknown').length;
   const unhashed=clean.filter(r=>!r.sha256).length;
@@ -95,21 +135,70 @@ export function documentInventoryAnalysis(rows){
     ?sizes[(sizes.length-1)/2]
     :(sizes[sizes.length/2-1]+sizes[sizes.length/2])/2;
   const largest=[...clean].sort((a,b)=>b.size-a.size)[0];
+  const c=caller&&typeof caller==='object'?caller:{};
+  const dis65=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const dupNameSet=new Set(duplicateGroupsFull
+    .flatMap(g=>g.names));
+  const callerMismatch=['verdict','reasons','inconsistentFacts',
+      'callerMismatch'].some(k=>k in c)
+    ||dis65(c.fileCount,clean.length,0)
+    ||dis65(c.totalBytes,totalBytes,0)
+    ||dis65(c.totalMiB,round(totalBytes/1048576,3),0.0011)
+    ||dis65(c.totalGiB,round(totalBytes/1073741824,3),0.0011)
+    ||dis65(c.hashedCount,clean.length-unhashed,0)
+    ||dis65(c.unhashedCount,unhashed,0)
+    ||dis65(c.hashedPct,
+      round((clean.length-unhashed)/clean.length*100,1),0.11)
+    ||dis65(c.medianBytes,medianBytes,0)
+    ||dis65(c.smallestBytes,sizes[0],0)
+    ||dis65(c.averageBytes,round(totalBytes/clean.length,1),0.11)
+    ||dis65(c.duplicateBytes,duplicateBytes,0)
+    ||dis65(c.duplicateFileCount,duplicateFileCount,0)
+    ||dis65(c.duplicateGroupCount,duplicateGroupsFull.length,0)
+    ||dis65(c.duplicateNameCount,duplicateNameCount,0)
+    ||dis65(c.unknownTypeCount,unknownType,0)
+    ||dis65(c.unnamedCount,unnamed,0)
+    ||dis65(c.zeroByteCount,zeroByte.length,0)
+    ||dis65(c.contradictoryHashGroups,contradictory.length,0)
+    ||dis65(c.extensionCount,byExt.size,0)
+    ||dis65(c.pathTraversalCount,pathTraversalCount,0)
+    ||dis65(c.reservedNameCount,reservedNameCount,0)
+    ||dis65(c.nameIssueCount,nameIssueCount,0)
+    ||dis65(c.typeIssueCount,typeIssueCount,0)
+    ||dis65(c.invalidModifiedCount,invalidModifiedCount,0)
+    ||dis65(c.filesTruncated,Math.max(0,clean.length-200),0)
+    ||dis65(c.largestSharePct,totalBytes
+      ?round(largest.size/totalBytes*100,1):null,0.11)
+    ||dis65(c.reclaimablePct,totalBytes
+      ?round(duplicateBytes/totalBytes*100,1):null,0.11)
+    ||rows.some((r,i)=>dis65(r?.sharePct,totalBytes
+        ?round(clean[i].size/totalBytes*100,1):null,0.11)
+      ||[['exactDuplicate',dupNameSet.has(clean[i].name)],
+        ['empty',clean[i].size===0],
+        ['zeroByte',clean[i].size===0],
+        ['hashed',!!clean[i].sha256]]
+        .some(([k,v])=>r?.[k]!==undefined&&r?.[k]!==null
+          &&r[k]!==v));
+  if(callerMismatch)inconsistent=true;
   const reasons=[`${clean.length} file(s), ${totalBytes} bytes total, ${byExt.size} extension group(s); largest is ${largest.name} (${largest.size} bytes${totalBytes?`, ${round(largest.size/totalBytes*100,1)}% of the total`:''}).`];
-  if(duplicateGroups.length)reasons.push(`${duplicateGroups.length} exact duplicate group(s) by SHA-256; keeping one copy of each would save ${duplicateBytes} bytes. Nothing is deleted for you.`);
+  if(duplicateGroupsFull.length)reasons.push(`${duplicateGroupsFull.length} exact duplicate group(s) by SHA-256; keeping one copy of each would save ${duplicateBytes} bytes. Nothing is deleted for you.`);
   else if(!unhashed&&!contradictory.length)reasons.push('No exact duplicates: every SHA-256 hash is distinct (same content under different names would still match).');
   if(contradictory.length)
     reasons.push(`${contradictory.length} hash(es) are recorded at different file sizes, which identical bytes cannot do; those rows are not counted as duplicates.`);
   if(unhashed)
     reasons.push(`${unhashed} file(s) have no usable SHA-256 recorded, so exact duplicates involving them cannot be ruled out.`);
-  if(zeroByte.length)reasons.push(`${zeroByte.length} zero-byte file(s): ${zeroByte.join(', ')}.`);
+  const bounded65=(list,cap)=>list.slice(0,cap).join(', ')
+    +(list.length>cap?`, and ${list.length-cap} more`:'');
+  if(zeroByte.length)reasons.push(`${zeroByte.length} zero-byte file(s): ${bounded65(zeroByte,10)}.`);
   if(unnamed)reasons.push(`${unnamed} file(s) have no name.`);
   if(duplicateNameCount)
-    reasons.push(`${duplicateNameCount} duplicate file name(s) (case/Unicode-insensitive): ${duplicateNames.join(', ')} — rows with the same name are ambiguous in this inventory.`);
+    reasons.push(`${duplicateNameCount} duplicate file name(s) (case/Unicode-insensitive): ${bounded65(duplicateNames,10)} — rows with the same name are ambiguous in this inventory.`);
   if(inconsistent&&!contradictory.length)
     reasons.push('Some supplied inventory facts were non-number, fractional, absurd or malformed; whole single-line values above replace the caller copies.');
   if(unknownType)reasons.push(`${unknownType} file(s) have no browser-reported type; the extension grouping still applies.`);
-  const verdict=duplicateGroups.length?'Warning — exact duplicates present'
+  const verdict=duplicateGroupsFull.length?'Warning — exact duplicates present'
       :inconsistent?'Warning — inconsistent inventory facts'
       :unhashed?'Warning — duplicates unknown without hashes'
       :zeroByte.length?'Warning — zero-byte files present'
@@ -118,18 +207,32 @@ export function documentInventoryAnalysis(rows){
       :'Ready — inventory complete, no duplicates';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: all ${clean.length} file(s) hashed, no duplicate or zero-byte entries, ${totalBytes} bytes inventoried.`);
-  return {fileCount:clean.length,totalBytes,files:clean,
-    byExtension:[...byExt.values()].sort((a,b)=>b.bytes-a.bytes
-      ||a.extension.localeCompare(b.extension)),
-    duplicateGroups,duplicateBytes,
-    duplicateFileCount:duplicateGroups
-      .reduce((s,g)=>s+g.names.length,0),
+  const byExtensionFull=[...byExt.values()]
+    .sort((a,b)=>b.bytes-a.bytes
+      ||a.extension.localeCompare(b.extension));
+  return {fileCount:clean.length,totalBytes,
+    files:clean.slice(0,200).map(r=>({...r,
+      sharePct:totalBytes?round(r.size/totalBytes*100,1):null,
+      exactDuplicate:dupNameSet.has(r.name)})),
+    filesShown:Math.min(clean.length,200),
+    filesTruncated:Math.max(0,clean.length-200),
+    byExtension:byExtensionFull.slice(0,100),
+    extensionCount:byExt.size,
+    byExtensionTruncated:Math.max(0,byExtensionFull.length-100),
+    duplicateGroups,duplicateBytes,duplicateFileCount,
+    duplicateGroupCount:duplicateGroupsFull.length,
+    duplicateGroupsTruncated:
+      Math.max(0,duplicateGroupsFull.length-100),
     contradictoryHashGroups:contradictory.length,
     hashedCount:clean.length-unhashed,unhashedCount:unhashed,
-    unnamedCount:unnamed,zeroByteFiles:zeroByte,
+    unnamedCount:unnamed,zeroByteFiles:zeroByte.slice(0,100),
     zeroByteCount:zeroByte.length,
-    duplicateNames,duplicateNameCount,
+    duplicateNames:duplicateNames.slice(0,100),duplicateNameCount,
     unknownTypeCount:unknownType,
+    pathTraversalCount,reservedNameCount,nameIssueCount,
+    typeIssueCount,invalidModifiedCount,callerMismatch,
+    largestSharePct:totalBytes
+      ?round(largest.size/totalBytes*100,1):null,
     totalMiB:round(totalBytes/1048576,3),
     totalGiB:round(totalBytes/1073741824,3),
     hashedPct:round((clean.length-unhashed)/clean.length*100,1),
@@ -141,33 +244,66 @@ export function documentInventoryAnalysis(rows){
       sharePct:totalBytes?round(largest.size/totalBytes*100,1):null},
     inconsistentFacts:inconsistent,verdict,reasons};
 }
-export function documentInventoryExports(rows,{generatedAt=null}={}){
-  const a=documentInventoryAnalysis(rows);
-  const dupNames=new Set(a.duplicateGroups.flatMap(g=>g.names));
+export function documentInventoryExports(rows,
+    {generatedAt=null,...caller}={}){
+  const a=documentInventoryAnalysis(rows,caller);
+  const clean65=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/[\r\n\t]+/g,' ').trim().slice(0,80);};
   return reportExports({title:'Finalora D11 — Document Inventory',
     tool:'Finalora D11 Document Inventory',
-    generatedAt:generatedAt===null?null:oneLine35(generatedAt)
-      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim()||null,
+    generatedAt:clean65(generatedAt)||null,
     analysis:a,
     csv:toCsv(a.files.map(r=>({name:r.name,size_bytes:r.size,
         type:r.type,modified:r.modified,sha256:r.sha256,
-        share_pct:a.totalBytes?round(r.size/a.totalBytes*100,1):'',
-        exact_duplicate:dupNames.has(r.name),
+        share_pct:r.sharePct??'',
+        exact_duplicate:r.exactDuplicate,
         file_count:a.fileCount,total_bytes:a.totalBytes,
-        duplicate_groups:a.duplicateGroups.length,
+        duplicate_groups:a.duplicateGroupCount,
         unhashed_count:a.unhashedCount,
         inconsistent_facts:a.inconsistentFacts,verdict:a.verdict,
         total_gib:a.totalGiB,hashed_pct:a.hashedPct,
         duplicate_name_count:a.duplicateNameCount,
-        median_bytes:a.medianBytes})),
+        median_bytes:a.medianBytes,
+        rows_shown:a.filesShown,rows_truncated:a.filesTruncated,
+        extension_count:a.extensionCount,
+        duplicate_file_count:a.duplicateFileCount,
+        zero_byte_count:a.zeroByteCount,
+        unnamed_count:a.unnamedCount,
+        unknown_type_count:a.unknownTypeCount,
+        path_traversal_count:a.pathTraversalCount,
+        reserved_name_count:a.reservedNameCount,
+        name_issue_count:a.nameIssueCount,
+        type_issue_count:a.typeIssueCount,
+        invalid_modified_count:a.invalidModifiedCount,
+        caller_mismatch:a.callerMismatch,
+        average_bytes:a.averageBytes,
+        smallest_bytes:a.smallestBytes,
+        reclaimable_pct:a.reclaimablePct??'',
+        hashed_count:a.hashedCount,
+        largest_share_pct:a.largestSharePct??''})),
       ['name','size_bytes','type','modified','sha256','share_pct',
        'exact_duplicate','file_count','total_bytes','duplicate_groups',
        'unhashed_count','inconsistent_facts','verdict','total_gib',
-       'hashed_pct','duplicate_name_count','median_bytes']),
+       'hashed_pct','duplicate_name_count','median_bytes',
+       'rows_shown','rows_truncated','extension_count',
+       'duplicate_file_count','zero_byte_count','unnamed_count',
+       'unknown_type_count','path_traversal_count',
+       'reserved_name_count','name_issue_count','type_issue_count',
+       'invalid_modified_count','caller_mismatch','average_bytes',
+       'smallest_bytes','reclaimable_pct','hashed_count',
+       'largest_share_pct']),
     lines:[`Files: ${a.fileCount}; total ${a.totalBytes} bytes (${a.totalGiB} GiB, median ${a.medianBytes}); hashed ${a.hashedCount}/${a.fileCount} (${a.hashedPct}%)`,
-      `Duplicate groups: ${a.duplicateGroups.length} (${a.duplicateBytes} bytes reclaimable, ${a.reclaimablePct??'—'}%) · Zero-byte: ${a.zeroByteFiles.length} · Duplicate names: ${a.duplicateNameCount}`],
+      `Duplicate groups: ${a.duplicateGroupCount} (${a.duplicateBytes} bytes reclaimable, ${a.reclaimablePct??'—'}%) · Zero-byte: ${a.zeroByteCount} · Duplicate names: ${a.duplicateNameCount}`,
+      ...(a.filesTruncated
+        ?[`File list bounded: showing ${a.filesShown} of ${a.fileCount} file(s); ${a.filesTruncated} not listed.`]:[])],
     mdLines:['','| File | Size | Type | SHA-256 |','|---|---|---|---|',
-      ...a.files.map(r=>`| ${mdSafe(r.name)} | ${r.size} | ${mdSafe(r.type)} | \`${r.sha256}\` |`)],
+      ...a.files.map(r=>`| ${mdSafe(r.name)} | ${r.size} | ${mdSafe(r.type)} | \`${r.sha256}\` |`),
+      ...(a.filesTruncated
+        ?['',`Showing ${a.filesShown} of ${a.fileCount} file(s); ${a.filesTruncated} not listed.`]:[])],
     limitations:'Hashes and sizes were measured locally from the chosen files. Identical SHA-256 means identical bytes; near-duplicates with different bytes are not detected, and nothing is deleted or moved.'});
 }
 // ---- Round 20 pass 19: D09 text analysis verdict + exports --------------

@@ -235,7 +235,8 @@ test('I06: clean Ready + Passed:, derived copies, stamp',()=>{
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).fileName,'a .png');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 70 pass 65 forged/bidi dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(thumbnailSimExports(
     {width:1280,height:720,sizes},
     {fileName:42,generatedAt:9}).json).generatedAt,null);

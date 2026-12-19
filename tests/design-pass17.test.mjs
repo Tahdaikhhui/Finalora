@@ -148,7 +148,7 @@ test('design pass 17: chrome/well depth, guards',()=>{
     must(sel,'box-shadow','none','print');
   must('html:not(.reduce-motion) .footer-materials span','transition',
     'transform .3s var(--es)','hover');
-  must('html:not(.reduce-motion) :is(.swatch,.footer-materials span):hover',
+  must('html:not(.reduce-motion) :is(.swatch,.footer-materials span):is(:hover,:focus-visible)',
     'transform','translateY(-3px)','hover');
   must('html.reduce-motion *','transition','none!important');
   must('*','animation','none!important','prefers-reduced-motion:reduce');

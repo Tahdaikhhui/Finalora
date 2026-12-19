@@ -174,7 +174,7 @@ test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins update
     overlaps:[{a:1,b:2,overlapMs:500}],
     unresolved:[{index:3,reason:'too short'}]},
     {fileName:'a.srt',generatedAt:at})),
-    'd84d7e963acfb3e5f34668dc170bd204b24b128c6a576716b964467a19251eca');
+    'dc7f8b290fc49abf8a1e886bedf75e8c143f619cc5bedbafb134f4154c125f21');
   assert.equal(h(edit.cueEditorExports(cues,{originalCount:2,editCap:500,
     format:'srt',fileName:'a.srt',generatedAt:at})),
     '69488d558c4372c934948bf90e2cae9c08a0757c411c68282a7479c6041529de');

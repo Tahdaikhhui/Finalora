@@ -202,12 +202,18 @@ export function thumbnailCheckExports(input,{fileName='',generatedAt=null}={}){
 // Round 37 pass 36 (I06): whole-pixel floor (fractional source/size
 // widths flagged, never rounded up), absurd source refused, duplicate
 // labels flagged; upscale/downscale counts derived from the rows.
+// Round 70 pass 65 (I06): caller verdict/reasons/flag and
+// aspect/scale-range/height/pixel/orientation copies that
+// disagree, a sub-16px source side downgrade (previously only
+// an upscale warning); forged/bidi/control/over-long labels
+// drop whole to "size N" (their text previously exported), and
+// forged/bidi name/stamp drop whole in exports.
 export function thumbnailSimAnalysis({width,height,sizes=[],
     sizeCount:callerSizeCount=null,
     downscaleCount:callerDown=null,upscaleCount:callerUp=null,
     equalCount:callerEqual=null,sourcePixels:callerPixels=null,
     megapixels:callerMp=null,smallestWidth:callerSmall=null,
-    largestWidth:callerLarge=null}={}){
+    largestWidth:callerLarge=null,...caller}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
   if(w<1||h<1)throw new Error('width and height must be positive.');
@@ -243,17 +249,20 @@ export function thumbnailSimAnalysis({width,height,sizes=[],
       ||dis(s?.areaPct,round(sw*sh/(w*h)*100,2),0.011)
       ||dis(s?.downscaleFactor,round(w/sw,2),0.011)
       ||(s?.upscale!==undefined&&s.upscale!==(sw>w))
-      ||(s?.equal!==undefined&&s.equal!==(sw===w))){
+      ||(s?.equal!==undefined&&s.equal!==(sw===w))
+      ||(s&&typeof s==='object'
+        &&('verdict' in s||'reasons' in s))){
       callerMismatchCount++;inconsistent=true;}
-    if(typeof s?.label==='string'&&/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s.label))
-      inconsistent=true;
-    if(typeof s?.label==='string'&&(s.label.length>80
-      ||/[\u202a-\u202e\u2066-\u2069]/.test(s.label)
-      ||/^\s*-?\s*(passed|verdict)\s*:/i.test(s.label))){
-      labelIssueCount++;inconsistent=true;}
-    const label=oneLine(s?.label)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().slice(0,80)||`size ${i+1}`;
+    const labelBad=typeof s?.label==='string'
+      &&(s.label.length>80
+        ||/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+          .test(s.label)
+        ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(s.label)
+        ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(s.label));
+    if(labelBad){labelIssueCount++;inconsistent=true;}
+    const label=labelBad?`size ${i+1}`
+      :oneLine(s?.label).trim().slice(0,80)||`size ${i+1}`;
     if(labels.has(label.toLowerCase()))inconsistent=true;
     labels.add(label.toLowerCase());
     rows.push({label,
@@ -267,6 +276,8 @@ export function thumbnailSimAnalysis({width,height,sizes=[],
   const disTop=(v,d,tol=0)=>v!==null&&v!==undefined
     &&(typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
+  const orientation=w>h?'landscape':w<h?'portrait':'square';
+  const tinySource=Math.min(w,h)<16;
   const callerMismatch=callerMismatchCount>0
     ||disTop(callerSizeCount,rows.length)
     ||disTop(callerDown,rows.filter(r=>r.width<w).length)
@@ -274,9 +285,31 @@ export function thumbnailSimAnalysis({width,height,sizes=[],
     ||disTop(callerEqual,rows.filter(r=>r.equal).length)
     ||disTop(callerPixels,w*h)||disTop(callerMp,round(w*h/1e6,2),0.011)
     ||disTop(callerSmall,smallest.width)
-    ||disTop(callerLarge,largest.width);
+    ||disTop(callerLarge,largest.width)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller)
+    ||disTop(caller.aspect,aspect,0.0011)
+    ||disTop(caller.smallestScalePct,smallest.scalePct,0.11)
+    ||disTop(caller.largestScalePct,largest.scalePct,0.11)
+    ||disTop(caller.smallestHeight,smallest.height)
+    ||disTop(caller.largestHeight,largest.height)
+    ||disTop(caller.smallestPixels,smallest.pixels)
+    ||disTop(caller.largestPixels,largest.pixels)
+    ||disTop(caller.smallestAreaPct,smallest.areaPct,0.011)
+    ||disTop(caller.largestAreaPct,largest.areaPct,0.011)
+    ||disTop(caller.widthRangePx,largest.width-smallest.width)
+    ||disTop(caller.duplicatesRemoved,duplicatesRemoved)
+    ||disTop(caller.labelIssueCount,labelIssueCount)
+    ||disTop(caller.callerMismatchCount,callerMismatchCount)
+    ||[['anyUpscale',rows.some(r=>r.upscale)],
+      ['extremeAspect',aspect>2.4||aspect<0.5],
+      ['tinySource',tinySource]]
+      .some(([k,v])=>caller[k]!==undefined&&caller[k]!==null
+        &&caller[k]!==v)
+    ||(caller.orientation!==undefined&&caller.orientation!==null
+      &&caller.orientation!==orientation);
   if(callerMismatch)inconsistent=true;
-  if(w/h>32||h/w>32||w>32768||h>32768)inconsistent=true;
+  if(w/h>32||h/w>32||w>32768||h>32768||tinySource)inconsistent=true;
   const reasons=[`Source is ${w}x${h} (${aspect}:1); simulated widths run ${smallest.width}-${largest.width}px.`,
     `Smallest simulation (${smallest.label}, ${smallest.width}x${smallest.height}) is ${smallest.scalePct}% of the source width — check text and faces there first.`];
   const equalCount=rows.filter(r=>r.equal).length;
@@ -307,6 +340,9 @@ export function thumbnailSimAnalysis({width,height,sizes=[],
     smallestHeight:smallest.height,largestHeight:largest.height,
     smallestPixels:smallest.width*smallest.height,
     largestPixels:largest.width*largest.height,
+    smallestAreaPct:smallest.areaPct,largestAreaPct:largest.areaPct,
+    widthRangePx:largest.width-smallest.width,
+    orientation,tinySource,
     anyUpscale:rows.some(r=>r.upscale),
     verdict:largest.upscale?'Warning — a simulation upscales the source'
       :equalCount?'Warning — a simulation matches the source size'
@@ -315,10 +351,12 @@ export function thumbnailSimAnalysis({width,height,sizes=[],
       :'Ready — all simulations downscale the source',reasons};
 }
 export function thumbnailSimExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?oneLine(v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-      .slice(0,255):'';
+  const clean=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/[\r\n\t]+/g,' ').trim().slice(0,255);};
   fileName=clean(fileName);
   generatedAt=clean(generatedAt).slice(0,80)||null;
   const a=thumbnailSimAnalysis(input);
@@ -339,15 +377,24 @@ export function thumbnailSimExports(input,{fileName='',generatedAt=null}={}){
       label_issue_count:a.labelIssueCount,
       caller_mismatch:a.callerMismatch,
       caller_mismatch_count:a.callerMismatchCount,
-      extreme_aspect:a.extremeAspect})),
+      extreme_aspect:a.extremeAspect,
+      upscale_count:a.upscaleCount,
+      duplicates_removed:a.duplicatesRemoved,
+      orientation:a.orientation,tiny_source:a.tinySource,
+      smallest_area_pct:a.smallestAreaPct,
+      largest_area_pct:a.largestAreaPct,
+      width_range_px:a.widthRangePx})),
       ['label','width','height','scale_pct','area_pct','pixels',
        'equal_count','downscale_factor','upscale','source_width',
        'source_height','source_pixels','inconsistent_facts','verdict',
        'aspect','megapixels','size_count','downscale_count',
        'smallest_scale_pct','largest_scale_pct','label_issue_count',
-       'caller_mismatch','caller_mismatch_count','extreme_aspect']),
-    lines:[`Source: ${a.width}x${a.height} (${a.aspect}:1)`,
-      `Simulated widths: ${a.smallestWidth}-${a.largestWidth}px · ${a.downscaleCount} downscale(s), ${a.upscaleCount} upscale(s)`,
+       'caller_mismatch','caller_mismatch_count','extreme_aspect',
+       'upscale_count','duplicates_removed','orientation',
+       'tiny_source','smallest_area_pct','largest_area_pct',
+       'width_range_px']),
+    lines:[`Source: ${a.width}x${a.height} (${a.aspect}:1, ${a.orientation})`,
+      `Simulated widths: ${a.smallestWidth}-${a.largestWidth}px · ${a.downscaleCount} downscale(s), ${a.upscaleCount} upscale(s), ${a.equalCount} equal`,
       `Scale range: ${a.smallestScalePct}-${a.largestScalePct}% · Label issues: ${a.labelIssueCount} · Caller geometry mismatches: ${a.callerMismatchCount}`],
     limitations:'Sizes approximate common placements; platforms change layouts and may crop. Geometry only — legibility of text and faces at each size is a human judgement.'});
 }

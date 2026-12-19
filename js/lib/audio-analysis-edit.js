@@ -25,6 +25,13 @@ const countOrNull=v=>{const n=numOrNull(v);return n===null||n<0?null:Math.floor(
 // Round 59 pass 58 (A07): caller amplitude/noise-floor/linear
 // peak-RMS copies that disagree and a forged/over-long warning
 // downgrade (previously Ready); forged name/stamp stripped.
+// Round 70 pass 65 (A07): caller verdict/reasons/flag copies and
+// peak-headroom/gain-abs/boost-cut/result-crest/RMS-share copies
+// that disagree downgrade (previously Ready); a forged/bidi/
+// over-long warning is dropped whole, never quoted in reasons
+// (its text previously exported), a peak/RMS at or below
+// -120 dBFS is inconsistent, silent reasons no longer quote a
+// null peak/gain, and forged/bidi name/stamp drop whole.
 export function normalizeAnalysis({peakDb=null,rmsDb=null,silent=null,
     targetDb,gainDb=null,resultPeakDb=null,resultRmsDb=null,
     direction=null,warning=null,crestFactorDb=null,headroomDb=null,
@@ -33,7 +40,7 @@ export function normalizeAnalysis({peakDb=null,rmsDb=null,silent=null,
     noiseFloorRiseDb:callerNoise=null,peakLinear:callerPeakLin=null,
     resultPeakLinear:callerResPeakLin=null,
     rmsLinear:callerRmsLin=null,
-    resultRmsLinear:callerResRmsLin=null}={}){
+    resultRmsLinear:callerResRmsLin=null,...caller}={}){
   const target=finite(targetDb,'targetDb');
   const typeBad=typeof targetDb!=='number'
     ||(peakDb!==null&&peakDb!==undefined&&typeof peakDb!=='number')
@@ -84,27 +91,47 @@ export function normalizeAnalysis({peakDb=null,rmsDb=null,silent=null,
     ||!nearVal(callerResPeakLin,linOf(isSilent?null:target),0.0011)
     ||!nearVal(callerRmsLin,crestOk?linOf(rms):null,0.0011)
     ||!nearVal(callerResRmsLin,linOf(resultRms),0.0011);
+  const peakHeadroomDb=isSilent?null:round(-peak,2);
+  const gainAbsDb=gain===null?null:round(Math.abs(gain),2);
+  const rmsToPeakPct=crestOk?round(10**((rms-peak)/20)*100,2):null;
+  const dis65=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerCopyBad=['verdict','reasons','inconsistentFacts',
+      'callerMismatch','callerDerivedMismatch','warningSanitized',
+      'measurementsInconsistent','callerFactsConsistent']
+      .some(k=>k in caller)
+    ||dis65(caller.peakHeadroomDb,peakHeadroomDb)
+    ||dis65(caller.gainAbsDb,gainAbsDb)
+    ||dis65(caller.resultCrestFactorDb,
+      crestOk?round(peak-rms,2):null)
+    ||dis65(caller.rmsToPeakPct,rmsToPeakPct)
+    ||(caller.isBoost!==undefined&&caller.isBoost!==null
+      &&caller.isBoost!==(dir==='up'))
+    ||(caller.isCut!==undefined&&caller.isCut!==null
+      &&caller.isCut!==(dir==='down'));
   const callerBad=!near(gainDb,gain)||!near(resultPeakDb,resultPeak)
-    ||!near(resultRmsDb,resultRms)||derivedBad
+    ||!near(resultRmsDb,resultRms)||derivedBad||callerCopyBad
     ||(direction!==null&&direction!==undefined&&direction!==dir)
     ||(silent!==null&&silent!==undefined
       &&(silent===true)!==isSilent);
   const warnBad=typeof warning==='string'
     &&(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(warning)
-      ||/^\s*(Passed|Verdict):/i.test(warning)
+      ||/^\s*-?\s*(Passed|Verdict|Warning|Failed|Ready)\s*[:\u2014-]/i
+        .test(warning)
       ||warning.length>240);
   const inconsistent=typeBad||callerBad||warnBad||(isSilent&&rms!==null)
-    ||(!isSilent&&(peak>0||peak<-120
-      ||(rms!==null&&(rms>0||rms>peak||rms<-120))));
+    ||(!isSilent&&(peak>0||peak<=-120
+      ||(rms!==null&&(rms>0||rms>peak||rms<=-120))));
   const reasons=[];
   if(isSilent)reasons.push('The decoded file is silent — there is no peak to normalize.');
   if(inconsistent&&isSilent)
     reasons.push('Caller facts contradict the silent measurement (RMS or plan values supplied for a file with no peak).');
-  else{
+  else if(!isSilent){
     reasons.push(`Peak moves from ${peak} dBFS to ${target} dBFS (gain ${gain>0?'+':''}${gain} dB, ${dir}).`);
     if(peak>0)reasons.push('Measured peak is above 0 dBFS — the source already exceeds full scale (float overs or a measurement error); gain still lands the peak on target.');
     if(callerBad)reasons.push('Caller gain/result/direction facts contradict the derived plan and were not trusted.');
-    if(peak<-120||(rms!==null&&rms<-120))reasons.push('Peak/RMS below -120 dBFS is implausible for a decoded file; the derived gain is reported but the measurement is inconsistent.');
+    if(peak<=-120||(rms!==null&&rms<=-120))reasons.push('Peak/RMS at or below -120 dBFS is implausible for a decoded file; the derived gain is reported but the measurement is inconsistent.');
     if(resultRms!==null)
       reasons.push(`Loudest-channel RMS after gain: ${resultRms} dBFS (from ${rms} dBFS); crest factor ${round(peak-rms,2)} dB is unchanged by plain gain.`);
     else if(rms!==null)
@@ -114,12 +141,12 @@ export function normalizeAnalysis({peakDb=null,rmsDb=null,silent=null,
     reasons.push(`Headroom after gain is ${round(-target,2)} dB.`);
     if(target>-0.3)reasons.push('Ceiling above -0.3 dBFS leaves almost no headroom — intersample peaks on playback can clip.');
     if(gain>12)reasons.push('Gain over +12 dB also raises the noise floor audibly — check quiet passages.');
-    let warn=typeof warning==='string'
-      ?oneLine(warning)
-        .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-        .trim().slice(0,240):'';
-    if(/^(-\s*)?(passed:|verdict:)/i.test(warn))
-      warn=`Caller warning: ${warn.replace(/^-\s*/,'')}`;
+    // A forged/bidi/over-long warning is dropped whole: quoting
+    // it (even re-labelled) would export caller text as a reason.
+    const warn=!warnBad&&typeof warning==='string'
+      ?oneLine(warning).trim().slice(0,240):'';
+    if(warnBad)
+      reasons.push('Caller warning: dropped (forged verdict wording, control/bidi characters or excess length); its text is not quoted.');
     if(warn&&!reasons.some(r=>warn.includes(r.slice(0,24))))
       reasons.push(warn);
   }
@@ -145,16 +172,22 @@ export function normalizeAnalysis({peakDb=null,rmsDb=null,silent=null,
     resultPeakDb:resultPeak,resultRmsDb:resultRms,direction:dir,
     headroomDb:isSilent?null:round(-target,2),
     crestFactorDb:crestOk?round(peak-rms,2):null,
+    resultCrestFactorDb:crestOk?round(peak-rms,2):null,
+    peakHeadroomDb,gainAbsDb,isBoost:dir==='up',isCut:dir==='down',
+    rmsToPeakPct,
     rmsLinear:crestOk?round(10**(rms/20),4):null,
     resultRmsLinear:resultRms===null?null:round(10**(resultRms/20),4),
     verdict,reasons};
 }
 export function normalizeExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?oneLine(v)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
-  fileName=clean(fileName);generatedAt=clean(generatedAt)||null;
+  const clean=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/[\r\n\t]+/g,' ').trim().slice(0,255);};
+  fileName=clean(fileName);
+  generatedAt=clean(generatedAt).slice(0,80)||null;
   const a=normalizeAnalysis(input);
   return reportExports({title:'Finalora A07 — Peak Normalize Plan',
     tool:'Finalora A07 Normalize',fileName,
@@ -175,10 +208,14 @@ export function normalizeExports(input,{fileName='',generatedAt=null}={}){
       ['inconsistent_facts',a.inconsistentFacts],
       ['result_peak_dbfs',a.resultPeakDb],['result_rms_dbfs',a.resultRmsDb],
       ['headroom_db',a.headroomDb],['crest_factor_db',a.crestFactorDb],
+      ['result_crest_factor_db',a.resultCrestFactorDb],
+      ['peak_headroom_db',a.peakHeadroomDb],
+      ['gain_abs_db',a.gainAbsDb],['is_boost',a.isBoost],
+      ['is_cut',a.isCut],['rms_to_peak_pct',a.rmsToPeakPct],
       ['direction',a.direction],['verdict',a.verdict]]),
-    lines:[`Peak: ${a.peakDb??'silent'} dBFS -> ${a.resultPeakDb??'—'} dBFS`,
+    lines:[`Peak: ${a.peakDb??'silent'} dBFS -> ${a.resultPeakDb??'—'} dBFS · Peak headroom before: ${a.peakHeadroomDb??'—'} dB`,
       `Gain: ${a.gainDb??'—'} dB (${a.direction}, amplitude ${a.amplitudeChangePct??'—'}%) · Headroom after: ${a.headroomDb??'—'} dB`,
-      `Loudest-channel RMS: ${a.rmsDb??'—'} dBFS -> ${a.resultRmsDb??'—'} dBFS · Crest: ${a.crestFactorDb??'—'} dB`],
+      `Loudest-channel RMS: ${a.rmsDb??'—'} dBFS -> ${a.resultRmsDb??'—'} dBFS · Crest: ${a.crestFactorDb??'—'} dB · RMS/peak: ${a.rmsToPeakPct??'—'}%`],
     limitations:'Peak normalization only — it does not measure or match loudness (LUFS), change dynamics, or remove clipping already in the source. Use A11 to measure loudness.'});
 }
 // Round 59 pass 58 (A08): caller removed/start/end percent,

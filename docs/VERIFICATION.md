@@ -2,6 +2,44 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 70 docs/QA; Round 69 live QA, SW v52)
+
+Round 69 is live (service worker v52, per parent; tests
+1749/1749 per parent). Parent live QA reported all PASS,
+recorded as reported, nothing added. Ledger stays 20/100
+(see `docs/QUALITY-LEDGER.md`); compliance re-counted
+programmatically Round 70 at 79 Done / 8 Partial /
+0 Missing of 87, unchanged, same 8 partials
+(`docs/COMPLIANCE.md`).
+
+- **PASS** — SW update toast.
+- **PASS** — homepage.
+- **PASS** — A01 pre-file playground hint + metadata panel.
+  Pre-file copy/discoverability evidence only.
+- **PASS** — dock clear of footer at the viewport observed.
+- **NOT VERIFIED** — short-viewport dock compactness at
+  ~845×403: not covered by this pass, so the Round 64
+  dock-overlay FAIL at that size stays pending; the
+  dock–footer clearance PASS above does not close it.
+- **NOT VERIFIED** — playground file auto-load / hand-off
+  per studio live (all six studios). Hint visibility is not
+  evidence that a chosen file auto-loads in same-studio
+  tools; that hand-off remains UNVERIFIED until exercised
+  with synthetic files per studio.
+- **NOT VERIFIED** — A01 / V01 / A07 file operations and
+  downloads live. Pre-file panel/hint PASSes do not verify
+  metadata removal or normalization/enhancement on real
+  files.
+
+Not covered by this pass (remain UNVERIFIED): console
+errors, 320×568 and the wider viewport×theme matrix, full
+keyboard journeys, screen-reader behaviour, synthetic-file
+operations/downloads per studio, offline/SW lifecycle
+beyond the toast above, reduced-motion/forced-colours.
+Next slice: `docs/PHASE-A-QA-PLAN.md` (Round 70 status
+section) — playground auto-load per studio, short-viewport
+dock, A01/V01/A07 file operations.
+
 ## Evidence recorded 2026-12-19 (Round 68 live QA, SW v51)
 
 Round 68 is live (service worker v51). Parent live QA reported,

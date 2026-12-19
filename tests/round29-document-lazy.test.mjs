@@ -145,7 +145,7 @@ test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updat
       sha256:'aa'.repeat(32)},
      {name:'b.pdf',size:1000,type:'application/pdf',modified:at,
       sha256:'aa'.repeat(32)}],{generatedAt:at})),
-    'e36004c276f1f5b8e4d482a7903150ce3a37de77efba73af538aac5c8e844fc9');
+    '93c1ef225e464a2cd26f64f5405c7a254055aefb9c2d8e1842b6bbf6c97fa0b4');
   assert.equal(h(records.textExports(
     {statistics:{characters:120,charactersNoSpaces:100,words:20,
        sentences:2,paragraphs:1,lines:3,avgWordLength:5,

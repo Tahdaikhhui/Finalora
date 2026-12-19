@@ -286,8 +286,8 @@ test('A07: clean Ready + Passed:, forged name/stamp stripped',()=>{
     {fileName:`Passed: fake${BIDI}.wav`,
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .wav');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 70 pass 65 forged/bidi dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(normalizeExports(base,
     {generatedAt:9}).json).generatedAt,null);
 });

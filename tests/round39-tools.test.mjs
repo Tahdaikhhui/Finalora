@@ -257,7 +257,7 @@ test('E11: derived label facts, passed reason, fuller exports',()=>{
   assert.equal(ex.analysis.longestLabelChars,11);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65: forged stamp dropped whole
   assert.ok(oneLine(JSON.parse(ex.json).title));
 });
 

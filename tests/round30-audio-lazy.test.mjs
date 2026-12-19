@@ -152,7 +152,7 @@ test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated 
   // found while updating the A09 pass-46 pin below).
   assert.equal(h(edit.normalizeExports(
     {peakDb:-6,rmsDb:-20,targetDb:-1},{fileName:'ep.wav',generatedAt:at})),
-    '172feed820c0a8dccd2e454e1009810b6d8b69118837cc59bdf9b91200c966a4');
+    '2d20744ddc0283a18af95bca9446e2bd70b68364521dfe5c0aa244b9760e5cbf');
   assert.equal(h(edit.trimExports(
     {durationSec:60,start:10,end:40,channels:2,sampleRate:48000,
      requestedFadeSec:0.01},{fileName:'ep.wav',generatedAt:at})),

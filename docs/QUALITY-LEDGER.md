@@ -5,6 +5,49 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 70 docs/QA; Round 69 live QA, SW v52; score unchanged)
+
+Round 69 is live (service worker v52, per parent; tests
+1749/1749 per parent). Parent live QA of that deployed
+revision (2026-12-19) reported all PASS:
+
+- **PASS:** SW update toast.
+- **PASS:** homepage.
+- **PASS:** A01 pre-file playground hint + metadata panel.
+  Pre-file copy/discoverability evidence only; it does not
+  verify a metadata-removal operation or download on a file.
+- **PASS:** dock clear of footer (end-of-page content clear
+  of the fixed dock at the viewport observed).
+- **NOT VERIFIED:** short-viewport dock compactness at
+  ~845×403. Dock–footer clearance PASS above does not close
+  it; the Round 64 dock-overlay FAIL at that size is neither
+  confirmed fixed nor re-observed in this pass and stays
+  pending in the next Phase A slice.
+- **NOT VERIFIED:** playground file auto-load / hand-off per
+  studio live (choose a file in one tool, confirm it
+  auto-loads across that studio's tools, for each of the six
+  studios). Hint visibility above is not hand-off evidence.
+- **NOT VERIFIED:** A01 / V01 / A07 file operations and
+  downloads live (metadata removal, normalization/
+  enhancement). Pre-file panel/hint PASSes do not verify
+  operations on real files.
+
+**Score stays 20/100.** No check moves and none is inflated:
+these are targeted spot-checks, not the Session 2
+viewport×theme screenshot matrix, Session 3 keyboard
+walkthrough, Session 4–5 synthetic journeys, Session 6
+console/network proof or Session 8 contrast/timing
+measurements the remaining criteria require, and the
+short-viewport dock, playground auto-load hand-off and
+A01/V01/A07 file operations are still unverified.
+Compliance re-check Round 70: table rows re-counted
+programmatically, 79 Done / 8 Partial / 0 Missing of 87,
+count unchanged, same 8 partials (see `docs/COMPLIANCE.md`).
+Next slice: `docs/PHASE-A-QA-PLAN.md` (Round 70 status
+section) — playground auto-load per studio, short-viewport
+dock, and A01/V01/A07 file operations with synthetic files,
+then 320×568 dark/light and keyboard journeys.
+
 ## Evidence added 2026-12-19 (Round 68 live QA, SW v51; score unchanged)
 
 Round 68 is live (service worker v51). Parent live QA of that

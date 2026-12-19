@@ -29,10 +29,13 @@ with evidence that feeds the 20-check quality ledger
   a tool that guesses, hangs, or fails silently fails it.
 - Numbers inherited from build rounds move every round — do not
   score against a stale baseline. Latest recorded live state
-  (2026-12-19): SW v51 live (Round 68), compliance 79/8/0
-  (re-checked Round 69), ledger 20/100; the last CI figure
-  recorded here is run #3 GREEN 1624/1624 at the Round 64 push
-  (`c0b87de`, SW v47). QA records the frozen values (deployed
+  (2026-12-19): SW v52 live (Round 69, per parent), tests
+  1749/1749 per parent, compliance 79/8/0 (re-counted
+  programmatically Round 70), ledger 20/100; the last CI
+  figure recorded here is run #3 GREEN 1624/1624 at the
+  Round 64 push (`c0b87de`, SW v47) — the 1749/1749 figure
+  is the parent-reported Round 69 test count, not a CI run
+  recorded here. QA records the frozen values (deployed
   SHA, SW version, test/CI counts) in Session 0 for the
   revision actually under test. Never score evidence against
   baseline numbers if the deployed SHA differs.
@@ -88,6 +91,72 @@ the first item of the next slice.
    (SW v48) PASS — A01/V01 metadata-removal panels + honest
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
+
+## Status update 2026-12-19 (Round 70; Round 69 live QA, SW v52)
+
+Round 69 is live (service worker v52, per parent; tests
+1749/1749 per parent); parent live QA of that revision
+reported all PASS: SW update toast, homepage, A01 pre-file
+playground hint + metadata panel, dock clear of footer.
+Recorded as reported — no further results are claimed. In
+particular:
+
+- The A01 PASS is pre-file copy/discoverability evidence
+  only, and dock–footer clearance at the viewport observed
+  does not close item 7.
+- **Playground file auto-load / hand-off per studio is
+  still NOT VERIFIED live** — hint visibility is not
+  hand-off evidence.
+- Item 7 (dock overlay at 845×403 short viewport) is
+  **still pending / NOT VERIFIED**: the Round 69 pass did
+  not cover that viewport.
+- A01 / V01 / A07 **file operations and downloads remain
+  UNVERIFIED** live; pre-file panel/hint PASSes are
+  discoverability/copy evidence only. Session 4 synthetic
+  journeys still owe these.
+- Compliance re-check Round 70: table rows re-counted
+  programmatically, 79 Done / 8 Partial / 0 Missing of 87,
+  unchanged, same 8 partials. Ledger stays 20/100 — no
+  check moves on spot-check evidence.
+- Session 0 for the next pass must freeze the then-deployed
+  SHA + SW version (v52 is the Round 69 baseline) before
+  scoring anything.
+
+### Next slice (Round 70, supersedes the Round 66 ordering below)
+
+One sitting, live site, synthetic files only (§3),
+deployed SHA + browser/version recorded first (§9 filing):
+
+1. **Playground auto-load per studio** — for each of the
+   six studios: choose a synthetic file in one tool,
+   confirm it auto-loads in a same-studio tool, banner
+   name/size/studio correct, Switch/Remove work, cap gate
+   and studio isolation hold (a file chosen in one studio
+   does not leak into another). Record pass/fail per
+   studio; one studio passing does not verify the others.
+2. **Short-viewport dock (item 7)** — in a browser/viewport
+   that can actually be sized to ~845×403 (record the exact
+   viewport achieved): homepage and one tool page, scrolled
+   to bottom; dock compact, footer and last control fully
+   visible and clickable above the dock, screenshot both.
+   Closes item 7 only on PASS at that size; dock–footer
+   clearance at a larger viewport does not close it.
+3. **A01 / V01 / A07 file operations + downloads** —
+   synthetic files (§3): A01/V01 metadata removal produces
+   a downloadable output with metadata actually removed
+   (verify outside the browser) and the honest disclaimer
+   still shown; A07 each of the 3 modes produces a
+   downloadable WAV whose re-inspection shows the stated
+   effect. A download that merely starts is not a pass.
+4. Then, if time remains in the sitting: 320×568
+   dark/light (slice A/B below) and keyboard journeys
+   (slice C below), unchanged.
+
+Any FAIL is filed per §10 against the deployed SHA; ledger
+IDs this slice can move only when complete and reviewed:
+02, 03, 05 (partial evidence at 0 points until the §9
+mapping for an ID is fully met). Nothing here alone raises
+the 20/100 score.
 
 ## Status update 2026-12-19 (Round 69; Round 68 live QA, SW v51)
 

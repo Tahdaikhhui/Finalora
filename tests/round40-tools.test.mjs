@@ -110,7 +110,7 @@ test('V05: derived pixel/RGBA facts, format case, exports',()=>{
   assert.equal(ex.analysis.remainingFrames,1375);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65: forged stamp dropped whole
 });
 
 test('V05 hostile: canvas guard fails, absurd time downgrades',()=>{
@@ -296,7 +296,7 @@ test('C07: derived clean/seconds facts, no cue text exported',()=>{
   for(const body of [ex.json,ex.csv,ex.markdown,ex.txt])
     assert.ok(!body.includes('SECRET'),'cue text must not leak');
   assert.match(ex.csv,/clean_cues/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65: forged stamp dropped whole
   const ok=overlapAnalysis({cueCount:2,coveragePct:50,overlaps:[]});
   assert.match(ok.verdict,/^Passed/);
   assert.ok(ok.reasons.some(r=>/^Passed:/.test(r)));

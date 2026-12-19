@@ -77,11 +77,11 @@ test('C07 overlap verdict: reasons, clean CSV, no cue text',()=>{
   const ex=overlapExports(overlapReport(cues),{fileName:'x.srt'});
   for(const body of [ex.json,ex.csv,ex.markdown,ex.txt])
     assert.ok(!body.includes('SECRET'),'cue text must not leak');
-  assert.match(ex.csv,/cue,next_cue,overlap_ms,cue_count,clean_cues,total_overlap_sec,inconsistent_rows,verdict,overlap_pairs,cues_involved,cues_involved_pct,mean_overlap_ms,max_overlap_ms,auto_trimmable,unresolved_count,invalid_ranges,coverage_pct,caller_mismatch\r?\n1,2,200,3,1,0\.2,0,Failed/); // Round 55 pass 54 fuller CSV
+  assert.match(ex.csv,/cue,next_cue,overlap_ms,cue_count,clean_cues,total_overlap_sec,inconsistent_rows,verdict,overlap_pairs,cues_involved,cues_involved_pct,mean_overlap_ms,max_overlap_ms,auto_trimmable,unresolved_count,invalid_ranges,coverage_pct,caller_mismatch,clean_pct,max_overlap_sec,mean_overlap_sec,auto_trimmable_pct,unresolved_pct,pairs_per_100_cues,rows_shown,rows_truncated\r?\n1,2,200,3,1,0\.2,0,Failed/); // Round 55 pass 54 fuller CSV
   assert.match(ex.txt,/never cue text/);
   const cleanEx=overlapExports(overlapReport(
     [{index:1,start:0,end:1000,text:'hi'}]));
-  assert.equal(cleanEx.csv.trim(),'cue,next_cue,overlap_ms,cue_count,clean_cues,total_overlap_sec,inconsistent_rows,verdict,overlap_pairs,cues_involved,cues_involved_pct,mean_overlap_ms,max_overlap_ms,auto_trimmable,unresolved_count,invalid_ranges,coverage_pct,caller_mismatch'); // Round 55 pass 54 fuller CSV
+  assert.equal(cleanEx.csv.trim(),'cue,next_cue,overlap_ms,cue_count,clean_cues,total_overlap_sec,inconsistent_rows,verdict,overlap_pairs,cues_involved,cues_involved_pct,mean_overlap_ms,max_overlap_ms,auto_trimmable,unresolved_count,invalid_ranges,coverage_pct,caller_mismatch,clean_pct,max_overlap_sec,mean_overlap_sec,auto_trimmable_pct,unresolved_pct,pairs_per_100_cues,rows_shown,rows_truncated'); // Round 70 pass 65 fuller CSV pass 54 fuller CSV
   assert.throws(()=>overlapAnalysis(null),/overlap report/);
   const hostile=overlapAnalysis({cueCount:'x',
     overlaps:[null,{a:'x',b:2,overlapMs:5},{a:1,b:2,overlapMs:-3}],

@@ -165,7 +165,7 @@ test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updat
   assert.equal(h(records.checklistExports(
     [{label:'Files ready',done:true},{label:'Hashes recorded',done:false}],
     {generatedAt:at})),
-    '71b9d1973eb9c3e0df40a92073ea064a1c9766b14f8956350130014b76c9537a');
+    '95307fc79ed47f6b92644018b8a76bad01a150cf30d8d791f81920a5fcf44d34');
   assert.equal(h(manifest.manifestReportExports(rows,
     {project:'Demo',version:'1.0',generatedAt:at})),
     '0c08c8e3483948a7c50a70e7d0331388a676b17319f00241e16f61aaa7b56abc'); // Round 64 pass 59: E07 manifest deepening changed bytes on purpose

@@ -246,7 +246,7 @@ const edgeLight=pctCss(/body,\.result-table,\.controls,fieldset\{--el:color-mix\
 const edgeDark=pctCss(/html\[data-theme=dark\] :is\(body,\.result-table,\.controls,fieldset\)\{--el:color-mix\(in srgb,var\(--me\)(\d+)%/,'edge dark %');
 const stagePct=pct(/\.tool-out:not\(:empty\)\{[^}]*color-mix\(in srgb,var\(--s2\) (\d+)%,var\(--s\)\)/,'stage %');
 const dropPct=pct(/\.dropzone:hover:not\(\.drag\)\{\s*background-color:color-mix\(in srgb,var\(--accent\)(\d+)%/,'dropzone %');
-const summaryPct=pct(/summary:is\(:hover,:focus-visible\)\{background:color-mix\(in srgb,var\(--accent\)(\d+)%/,'summary %');
+const summaryPct=pct(/(?:summary|\.site-footer nav a):is\(:hover,:focus-visible\)(?:,[^{]*)?\{background:color-mix\(in srgb,var\(--accent\)(\d+)%/,'summary %');
 const favPct=pct(/\.fav-btn\[aria-pressed=true\]\{\s*background:color-mix\(in srgb,var\(--warn\)(\d+)%/,'fav %');
 const favRingPct=pct(/inset 0 0 0 1\.5px color-mix\(in srgb,var\(--warn\)(\d+)%/,'fav ring %');
 const statusInsetM=css.match(

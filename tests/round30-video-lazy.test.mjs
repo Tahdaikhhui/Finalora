@@ -179,7 +179,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
     {timestampSec:65,durationSec:120,width:1920,height:1080,
      scalePct:50,format:'image/jpeg',qualityPct:92,fps:25},
     {fileName:'clip.mp4',generatedAt:at})),
-    '7e4697c1d43741a89d5a8faacad4d028bd8d619615e8b9dd4ac2bdeeb66c1c80');
+    '2f2e88b62c9dd1b6eb982aaa3799f301312f60364ea655995c98e9282dd10908');
   assert.equal(h(frames.contactSheetExports(
     {durationSec:120,count:12,cols:4,startPct:0,endPct:100,
      width:1920,height:1080,labelMode:'index-timestamp',

@@ -234,6 +234,13 @@ export function sourceRegisterExports(entries,{generatedAt=null}={}){
 // unique/duplicate/label-size copies that disagree and bidi
 // labels (previously Passed, exported raw) downgrade; forged/
 // bidi title and stamp stripped in exports.
+// Round 70 pass 65 (E11): caller verdict/reasons/flag and
+// label-issue/all-checked copies that disagree downgrade
+// (previously Passed); forged/bidi/control labels drop whole
+// to an "item N (label dropped)" placeholder (their text
+// previously exported), forged/bidi title/stamp drop whole,
+// and txt/Markdown item lists bound at 200 with true counts
+// (CSV/JSON keep every item: they are the checklist record).
 export function checklistAnalysis(items,caller={}){
   if(!Array.isArray(items))throw new Error('Items must be a list.');
   if(items.length>10000)
@@ -254,9 +261,20 @@ export function checklistAnalysis(items,caller={}){
       .replace(/\s+/g,' ').trim();
     if(!raw){droppedBlank++;continue;}
     if(raw.length>300)truncatedLabels++;
-    if(/^(Passed|Verdict):/i.test(raw))forgedLabels++;
+    const forged=typeof i?.label==='string'
+      &&(/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(i.label)
+        ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(i.label));
+    if(forged)forgedLabels++;
     if(i?.done!==undefined&&typeof i.done!=='boolean')nonBooleanDone++;
-    rows.push({label:raw.slice(0,300),done:i?.done===true});
+    const labelBad=forged
+      ||(typeof i?.label==='string'
+        &&/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/
+          .test(i.label));
+    rows.push({label:labelBad
+        ?`item ${rows.length+1} (label dropped)`
+        :raw.slice(0,300),
+      done:i?.done===true});
   }
   const seen=new Set(),duplicateLabels=[],dupKeys=new Set();
   let duplicates=0;
@@ -278,13 +296,13 @@ export function checklistAnalysis(items,caller={}){
   if(truncatedLabels)
     reasons.push(`${truncatedLabels} label(s) exceeded 300 characters and are truncated in this report.`);
   if(controlLabels)
-    reasons.push(`${controlLabels} label(s) contained control characters, stripped in this report.`);
+    reasons.push(`${controlLabels} label(s) contained control characters and were dropped whole in this report.`);
   if(nonStringLabels)
     reasons.push(`${nonStringLabels} item(s) had a non-string label and cannot be attested as written.`);
   if(forgedLabels)
     reasons.push(`${forgedLabels} label(s) start with a Passed:/Verdict: claim; a label is attestation text, not a measured verdict.`);
   if(bidiLabels)
-    reasons.push(`${bidiLabels} label(s) contained bidirectional text controls, stripped in this report.`);
+    reasons.push(`${bidiLabels} label(s) contained bidirectional text controls and were dropped whole in this report.`);
   if(!rows.length)reasons.push('The checklist is empty — nothing has been attested.');
   else if(done===rows.length)
     reasons.push(`All ${rows.length} item(s) are checked — your own attestation, not a measured verification.`);
@@ -292,6 +310,10 @@ export function checklistAnalysis(items,caller={}){
   const totalChars=rows.reduce((n,r)=>n+r.label.length,0);
   const longestChars=rows.length
     ?Math.max(...rows.map(r=>r.label.length)):null;
+  const shortestChars=rows.length
+    ?Math.min(...rows.map(r=>r.label.length)):null;
+  const allChecked=rows.length>0&&done===rows.length;
+  const noneChecked=rows.length>0&&done===0;
   const dis=(v,d,tol=0.011)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
@@ -308,7 +330,20 @@ export function checklistAnalysis(items,caller={}){
     ||dis(c.totalLabelChars,totalChars,0)
     ||dis(c.longestLabelChars,longestChars,0)
     ||dis(c.averageLabelChars,rows.length
-      ?round(totalChars/rows.length,1):null,0.11);
+      ?round(totalChars/rows.length,1):null,0.11)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in c)
+    ||dis(c.nonBooleanDone,nonBooleanDone,0)
+    ||dis(c.truncatedLabels,truncatedLabels,0)
+    ||dis(c.controlLabels,controlLabels,0)
+    ||dis(c.nonStringLabels,nonStringLabels,0)
+    ||dis(c.forgedLabels,forgedLabels,0)
+    ||dis(c.bidiLabels,bidiLabels,0)
+    ||dis(c.shortestLabelChars,shortestChars,0)
+    ||dis(c.txtMdItemsShown,Math.min(rows.length,200),0)
+    ||dis(c.txtMdItemsTruncated,Math.max(0,rows.length-200),0)
+    ||[['allChecked',allChecked],['noneChecked',noneChecked]]
+      .some(([k,v])=>c[k]!==undefined&&c[k]!==null&&c[k]!==v);
   if(callerMismatch)
     reasons.push('Caller checklist count/percent copies disagreed with the derived rows; derived values above replace them.');
   // Pass 38: a truncated label previously still Passed (the report
@@ -335,6 +370,10 @@ export function checklistAnalysis(items,caller={}){
     totalLabelChars:totalChars,
     inconsistentFacts,
     longestLabelChars:longestChars,
+    shortestLabelChars:shortestChars,
+    allChecked,noneChecked,
+    txtMdItemsShown:Math.min(rows.length,200),
+    txtMdItemsTruncated:Math.max(0,rows.length-200),
     averageLabelChars:rows.length
       ?round(totalChars/rows.length,1):null,
     verdict,reasons};
@@ -343,24 +382,34 @@ export function checklistAnalysis(items,caller={}){
 export function checklistExports(items,{title='Delivery Checklist',
     generatedAt=null,...caller}={}){
   const a=checklistAnalysis(items,caller);
-  const clean=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .replace(/\s+/g,' ').trim()
-      .replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+  const clean=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/
+        .test(v)
+      ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/\s+/g,' ').trim().slice(0,300);};
   title=(clean(title)||'Delivery Checklist').slice(0,200);
-  generatedAt=clean(generatedAt)||null;
+  generatedAt=clean(generatedAt).slice(0,80)||null;
+  const shown=a.items.slice(0,200);
+  const truncNote=a.txtMdItemsTruncated
+    ?`\nShowing ${a.txtMdItemsShown} of ${a.total} item(s); `
+      +`${a.txtMdItemsTruncated} not listed here `
+      +`(CSV/JSON carry every item).` :'';
   const limitations='Checklist state is your own record; ticking an item does not verify the underlying work. Run Publishing Passport checks for measured facts.';
   // Round 24 pass 23: txt/Markdown carry verdict + reasons +
   // limitations like the JSON (they were bare tick lists).
   return {analysis:a,
     txt:`${title}\n${generatedAt||''}\n\n`
-      +a.items.map(i=>`[${i.done?'x':' '}] ${i.label}`).join('\n')
+      +shown.map(i=>`[${i.done?'x':' '}] ${i.label}`).join('\n')
+      +truncNote
       +`\n\n${a.done}/${a.total} complete (${a.pct??0}%; ${a.remaining} remaining, ${a.uniqueLabels} unique, ${a.duplicates} duplicate, ${a.droppedBlank} blank dropped).\n`
       +`Verdict: ${a.verdict}\n`
       +a.reasons.map(r=>`- ${r}`).join('\n')
       +`\n\n${limitations}\n`,
     markdown:`# ${mdSafe(title)}\n\nGenerated ${generatedAt||'—'}\n\n`
-      +a.items.map(i=>`- [${i.done?'x':' '}] ${mdSafe(i.label)}`).join('\n')
+      +shown.map(i=>`- [${i.done?'x':' '}] ${mdSafe(i.label)}`).join('\n')
+      +truncNote
       +`\n\n${a.done}/${a.total} complete (${a.pct??0}%; ${a.remaining} remaining, ${a.uniqueLabels} unique, ${a.duplicates} duplicate, ${a.droppedBlank} blank dropped).\n\n`
       +`- Verdict: ${a.verdict}\n`
       +a.reasons.map(r=>`- ${mdSafe(r)}`).join('\n')
@@ -381,6 +430,10 @@ export function checklistExports(items,{title='Delivery Checklist',
       longest_label_chars:a.longestLabelChars??'',
       average_label_chars:a.averageLabelChars??'',
       total_label_chars:a.totalLabelChars,
+      shortest_label_chars:a.shortestLabelChars??'',
+      all_checked:a.allChecked,none_checked:a.noneChecked,
+      txt_md_items_shown:a.txtMdItemsShown,
+      txt_md_items_truncated:a.txtMdItemsTruncated,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['index','label','done','status','complete','total','pct',
        'remaining','unique_labels','duplicates','dropped_blank',
@@ -388,7 +441,9 @@ export function checklistExports(items,{title='Delivery Checklist',
        'non_string_labels','forged_labels','bidi_labels',
       'caller_mismatch','duplicate_label_count',
        'remaining_pct','longest_label_chars','average_label_chars',
-       'total_label_chars','inconsistent_facts','verdict']),
+       'total_label_chars','shortest_label_chars','all_checked',
+       'none_checked','txt_md_items_shown',
+       'txt_md_items_truncated','inconsistent_facts','verdict']),
     json:JSON.stringify({tool:'Finalora E11 Delivery Checklist',generatedAt,
       title,complete:a.done,total:a.total,remaining:a.remainingLabels,
       remainingCount:a.remaining,pct:a.pct,remainingPct:a.remainingPct,
@@ -401,6 +456,10 @@ export function checklistExports(items,{title='Delivery Checklist',
       duplicateLabelCount:a.duplicateLabelCount,
       remainingLabelsTruncated:a.remainingLabelsTruncated,
       totalLabelChars:a.totalLabelChars,
+      shortestLabelChars:a.shortestLabelChars,
+      allChecked:a.allChecked,noneChecked:a.noneChecked,
+      txtMdItemsShown:a.txtMdItemsShown,
+      txtMdItemsTruncated:a.txtMdItemsTruncated,
       inconsistentFacts:a.inconsistentFacts,
       longestLabelChars:a.longestLabelChars,
       averageLabelChars:a.averageLabelChars,

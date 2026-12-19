@@ -440,6 +440,13 @@ export function transcriptExports(rep,{fileName='',generatedAt=null}={}){
 // text (caller text, dropped — index only), and caller pair/
 // total/clean copies that disagree with the pair rows downgrade
 // (previously Passed); name/stamp string-only bidi-free.
+// Round 70 pass 65 (C07): caller reasons/flag and clean/share/
+// second/density copies that disagree, a string coverage, pairs
+// claimed for zero cues and a forged/bidi caller verdict/note
+// downgrade (previously Passed; the handler's own verdict/note
+// stay legitimate and are never exported); pair/unresolved
+// lists bound at 200 with true counts in every export, and
+// forged/bidi name/stamp drop whole. Cue text never exported.
 export function overlapAnalysis(rep){
   if(!rep||typeof rep!=='object'||!Array.isArray(rep.overlaps))
     throw new Error('An overlap report is required.');
@@ -447,12 +454,19 @@ export function overlapAnalysis(rep){
   const badCount=v=>{const n=numOrNull(v);
     return v!==undefined&&v!==null
       &&(typeof v!=='number'||n===null||n<0||n!==Math.floor(n));};
+  const badText=v=>v!==undefined&&v!==null
+    &&(typeof v!=='string'||v.length>500
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*(passed|verdict)\s*:/i.test(v));
   let inconsistent=(badCount(rep.cueCount)||cueCount>1_000_000
     ||rep.overlaps.length>100000
     ||(rep.unresolved!==undefined&&rep.unresolved!==null
       &&!Array.isArray(rep.unresolved))
     ||badCount(rep.invalidRanges)||badCount(rep.autoTrimmable)
-    ||badCount(rep.cuesInvolved))?1:0;
+    ||badCount(rep.cuesInvolved)
+    ||(rep.coveragePct!==undefined&&rep.coveragePct!==null
+      &&typeof rep.coveragePct!=='number')
+    ||badText(rep.verdict)||badText(rep.note))?1:0;
   const overlaps=[];
   const pairKeys=new Set();
   for(const o of rep.overlaps){
@@ -491,6 +505,8 @@ export function overlapAnalysis(rep){
   if(invalidRaw>cueCount||autoRaw>overlaps.length
     ||unresolved.length>overlaps.length
     ||autoRaw+unresolved.length>overlaps.length)inconsistent++;
+  if(!cueCount&&(overlaps.length||unresolved.length
+    ||invalidRaw||autoRaw))inconsistent++;
   const coverageRaw=numOrNull(rep.coveragePct);
   if(coverageRaw!==null&&(coverageRaw<0||coverageRaw>100))inconsistent++;
   const totalOverlapMs=overlaps.reduce((n,o)=>n+o.overlapMs,0);
@@ -509,7 +525,26 @@ export function overlapAnalysis(rep){
     ||(rep.cuesInvolvedPct!==undefined&&rep.cuesInvolvedPct!==null
       &&!(cueCount===0&&rep.cuesInvolvedPct===0)
       &&disagree(rep.cuesInvolvedPct,
-        cueCount?round(cuesInvolved/cueCount*100,1):0,0.11));
+        cueCount?round(cuesInvolved/cueCount*100,1):0,0.11))
+    ||['reasons','inconsistentFacts','callerMismatch',
+      'inconsistentRows'].some(k=>k in rep)
+    ||disagree(rep.cleanPct,cueCount
+      ?round(Math.max(0,cueCount-cuesInvolved)/cueCount*100,1):null,0.11)
+    ||disagree(rep.totalOverlapSec,round(totalOverlapMs/1000,3),0.0011)
+    ||disagree(rep.maxOverlapSec,round(maxOverlapMs/1000,3),0.0011)
+    ||disagree(rep.meanOverlapSec,overlaps.length
+      ?round(totalOverlapMs/overlaps.length/1000,3):0,0.0011)
+    ||disagree(rep.autoTrimmablePct,overlaps.length
+      ?round(Math.min(autoRaw,overlaps.length)
+        /overlaps.length*100,1):null,0.11)
+    ||disagree(rep.unresolvedPct,overlaps.length
+      ?round(unresolved.length/overlaps.length*100,1):null,0.11)
+    ||disagree(rep.pairsPer100Cues,cueCount
+      ?round(overlaps.length/cueCount*100,1):null,0.11)
+    ||disagree(rep.overlapsTruncated,
+      Math.max(0,overlaps.length-200),0)
+    ||disagree(rep.unresolvedTruncated,
+      Math.max(0,unresolved.length-200),0);
   if(callerMismatch)inconsistent++;
   const a={cueCount,overlapPairs:overlaps.length,
     cuesInvolved,
@@ -532,9 +567,19 @@ export function overlapAnalysis(rep){
         /overlaps.length*100,1):null,
     unresolvedPct:overlaps.length
       ?round(unresolved.length/overlaps.length*100,1):null,
+    meanOverlapSec:overlaps.length
+      ?round(totalOverlapMs/overlaps.length/1000,3):0,
+    pairsPer100Cues:cueCount
+      ?round(overlaps.length/cueCount*100,1):null,
+    overlapsShown:Math.min(overlaps.length,200),
+    overlapsTruncated:Math.max(0,overlaps.length-200),
+    unresolvedShown:Math.min(unresolved.length,200),
+    unresolvedTruncated:Math.max(0,unresolved.length-200),
     inconsistentRows:inconsistent,
     inconsistentFacts:inconsistent>0,
-    unresolvedCount:unresolved.length,overlaps,unresolved};
+    unresolvedCount:unresolved.length,
+    overlaps:overlaps.slice(0,200),
+    unresolved:unresolved.slice(0,200)};
   const reasons=[];
   if(!a.cueCount)reasons.push('No cues were measured.');
   if(a.invalidRanges)
@@ -559,11 +604,17 @@ export function overlapAnalysis(rep){
     :'Passed — no overlaps',reasons};
 }
 export function overlapExports(rep,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName).slice(0,300);
+  const clean65=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/[\r\n\t]+/g,' ').trim().slice(0,255);};
+  fileName=clean65(fileName);
   const a=overlapAnalysis(rep);
   return reportExports({title:'Finalora C07 — Overlap Report',
     tool:'Finalora C07 Overlap Checker',fileName,
-    generatedAt:strictLine49(generatedAt).slice(0,300)||null,
+    generatedAt:clean65(generatedAt).slice(0,80)||null,
     analysis:a,
     csv:toCsv(a.overlaps.map(o=>({cue:o.a,next_cue:o.b,
       overlap_ms:o.overlapMs,cue_count:a.cueCount,
@@ -577,18 +628,31 @@ export function overlapExports(rep,{fileName='',generatedAt=null}={}){
       unresolved_count:a.unresolvedCount,
       invalid_ranges:a.invalidRanges,
       coverage_pct:a.coveragePct??'',
-      caller_mismatch:a.callerMismatch})),
+      caller_mismatch:a.callerMismatch,
+      clean_pct:a.cleanPct??'',max_overlap_sec:a.maxOverlapSec,
+      mean_overlap_sec:a.meanOverlapSec,
+      auto_trimmable_pct:a.autoTrimmablePct??'',
+      unresolved_pct:a.unresolvedPct??'',
+      pairs_per_100_cues:a.pairsPer100Cues??'',
+      rows_shown:a.overlapsShown,
+      rows_truncated:a.overlapsTruncated})),
       ['cue','next_cue','overlap_ms','cue_count','clean_cues',
        'total_overlap_sec','inconsistent_rows','verdict',
        'overlap_pairs','cues_involved','cues_involved_pct',
        'mean_overlap_ms','max_overlap_ms','auto_trimmable',
        'unresolved_count','invalid_ranges','coverage_pct',
-       'caller_mismatch']),
+       'caller_mismatch','clean_pct','max_overlap_sec',
+       'mean_overlap_sec','auto_trimmable_pct','unresolved_pct',
+       'pairs_per_100_cues','rows_shown','rows_truncated']),
     lines:[`Cues: ${a.cueCount} · Overlapping pairs: ${a.overlapPairs} involving ${a.cuesInvolved} cue(s) (${a.cuesInvolvedPct??'—'}%) · Clean cues: ${a.cleanCues} (${a.cleanPct??'—'}%) · Coverage: ${a.coveragePct??'—'}%`,
-      `Overlap: ${a.totalOverlapMs} ms (${a.totalOverlapSec} s) total · ${a.meanOverlapMs} ms mean · ${a.maxOverlapMs} ms largest`,
-      `Auto-trimmable: ${a.autoTrimmable} · Unresolved: ${a.unresolvedCount} · Invalid ranges: ${a.invalidRanges} · Inconsistent facts: ${a.inconsistentRows}`],
+      `Overlap: ${a.totalOverlapMs} ms (${a.totalOverlapSec} s) total · ${a.meanOverlapMs} ms mean · ${a.maxOverlapMs} ms largest · ${a.pairsPer100Cues??'—'} pair(s) per 100 cues`,
+      `Auto-trimmable: ${a.autoTrimmable} · Unresolved: ${a.unresolvedCount} · Invalid ranges: ${a.invalidRanges} · Inconsistent facts: ${a.inconsistentRows}`,
+      ...(a.overlapsTruncated
+        ?[`Pair list bounded: showing ${a.overlapsShown} of ${a.overlapPairs} pair(s); ${a.overlapsTruncated} not listed.`]:[])],
     mdLines:a.overlaps.length?['','| Cue | Next cue | Overlap (ms) |',
       '|---|---|---|',
-      ...a.overlaps.map(o=>`| ${o.a} | ${o.b} | ${o.overlapMs} |`)]:[],
+      ...a.overlaps.map(o=>`| ${o.a} | ${o.b} | ${o.overlapMs} |`),
+      ...(a.overlapsTruncated
+        ?['',`Showing ${a.overlapsShown} of ${a.overlapPairs} pair(s); ${a.overlapsTruncated} not listed.`]:[])]:[],
     limitations:'Counts, cue numbers and timings only — never cue text. Total overlap sums overlapping pairs. Auto-trim only shortens end times; an empty overlap CSV (header only) means no overlaps were measured.'});
 }

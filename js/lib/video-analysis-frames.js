@@ -21,6 +21,13 @@ const cleanLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 // sub-16px source side and caller output/pct/frame-index copies
 // that disagree with the derived plan downgrade (previously
 // Ready); orientation/diagonal facts derived.
+// Round 70 pass 65 (V05): caller verdict/reasons/flag and
+// megapixel/aspect/area/remaining/total-frame/diagonal/step
+// copies that disagree and fractional JPEG quality downgrade
+// (previously Ready; fractional dimensions still round, as
+// pinned); a timestamp exactly at
+// the duration is flagged distinctly (no frame exists there),
+// and forged/bidi name/stamp drop whole in exports.
 const strictLine49=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim():'';
 export function frameExtractAnalysis({timestampSec,durationSec=null,
@@ -29,7 +36,7 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
     outputPixels:callerOutPixels,pctThrough:callerPct,
     remainingSec:callerRemaining,approxFrameIndex:callerFrame,
     beyondDuration:callerBeyond,upscale:callerUpscale,
-    sourcePixels:callerSourcePixels}={}){
+    sourcePixels:callerSourcePixels,...caller}={}){
   const badType=[timestampSec,durationSec,width,height,scalePct,
       qualityPct,fps].some(x=>x!==null&&x!==undefined
       &&typeof x!=='number')
@@ -37,9 +44,11 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
     ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(format);
   format=strictLine49(format).toLowerCase();
   const t=finite(timestampSec,'timestampSec'),
-    w=Math.round(finite(width,'width')),
-    h=Math.round(finite(height,'height')),s=finite(scalePct,'scalePct'),
+    wRaw=finite(width,'width'),hRaw=finite(height,'height'),
+    w=Math.round(wRaw),h=Math.round(hRaw),
+    s=finite(scalePct,'scalePct'),
     q=finite(qualityPct,'qualityPct'),f=finite(fps,'fps');
+  const fractionalFacts=q!==Math.floor(q);
   if(t<0)throw new Error('timestampSec must be 0 or more.');
   if(w<=0||h<=0)throw new Error('width and height must be positive.');
   if(s<5||s>200)throw new Error('scalePct must be between 5 and 200.');
@@ -53,6 +62,7 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
   const outW=Math.max(1,Math.round(w*s/100)),
     outH=Math.max(1,Math.round(h*s/100));
   const beyond=dur!==null&&t>dur;
+  const atDuration=dur!==null&&t===dur;
   const nearEnd=dur!==null&&!beyond&&t>dur-0.1;
   const tooLarge=outW*outH>64*1024*1024;
   const absurdFrame=w>16384||h>16384||w*h>268435456;
@@ -73,15 +83,47 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
     ||(callerBeyond!==undefined&&callerBeyond!==null
       &&callerBeyond!==beyond)
     ||(callerUpscale!==undefined&&callerUpscale!==null
-      &&callerUpscale!==(s>100));
+      &&callerUpscale!==(s>100))
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller)
+    ||disagree(caller.outputMegapixels,round(outW*outH/1e6,2),0.011)
+    ||disagree(caller.sourceMegapixels,round(w*h/1e6,2),0.011)
+    ||disagree(caller.aspectRatio,round(w/h,3),0.0011)
+    ||disagree(caller.outputAspectRatio,round(outW/outH,3),0.0011)
+    ||disagree(caller.outputRgbaBytes,outW*outH*4,0)
+    ||disagree(caller.outputRgbaMiB,round(outW*outH*4/1048576,3),0.0011)
+    ||disagree(caller.sourceRgbaMiB,round(w*h*4/1048576,3),0.0011)
+    ||disagree(caller.areaScalePct,round(outW*outH/(w*h)*100,1))
+    ||disagree(caller.remainingFrames,
+      dur===null?null:Math.round((dur-t)*f),0)
+    ||disagree(caller.totalFramesApprox,
+      dur===null?null:Math.round(dur*f),0)
+    ||disagree(caller.timestampMs,Math.round(t*1000),0)
+    ||disagree(caller.remainingPct,
+      dur===null?null:round((dur-t)/dur*100,1))
+    ||disagree(caller.outputDiagonalPx,round(Math.hypot(outW,outH),1))
+    ||disagree(caller.sourceDiagonalPx,round(Math.hypot(w,h),1))
+    ||disagree(caller.stepSec,round(1/f,4),0.00011)
+    ||disagree(caller.scaleFactor,round(s/100,4),0.00011)
+    ||[['nearEnd',nearEnd],['atDuration',atDuration],
+      ['tooLarge',tooLarge],['absurdFrame',absurdFrame],
+      ['absurdTime',absurdTime],['stripAspect',stripAspect],
+      ['tinySource',tinySource],['badQuality',badQuality],
+      ['durationKnown',dur!==null],['isDownscale',s<100],
+      ['isSameSize',s===100],['fractionalFacts',fractionalFacts]]
+      .some(([k,v])=>caller[k]!==undefined&&caller[k]!==null
+        &&caller[k]!==v)
+    ||(caller.orientation!==undefined&&caller.orientation!==null
+      &&caller.orientation!==(w>h?'landscape':w<h?'portrait':'square'));
   const inconsistent=absurdFrame||absurdTime||badType||stripAspect
-    ||tinySource||badQuality||callerMismatch;
+    ||tinySource||badQuality||callerMismatch||fractionalFacts;
   const reasons=[`Output frame is ${outW}x${outH} (${s}% of the measured ${w}x${h} source).`,
     `At the declared ${f} fps this timestamp is about frame ${Math.round(t*f)}; one step is ${round(1/f,4)}s of media time.`];
   if(dur===null)reasons.push('The container does not declare a duration, so the timestamp cannot be checked against the end of the video.');
   else reasons.push(`Timestamp is ${round(t/dur*100,1)}% through the ${round(dur,2)}s video.`);
   if(beyond)reasons.push(`Timestamp ${t}s is beyond the ${round(dur,2)}s duration — extraction will be refused.`);
-  if(nearEnd)reasons.push('Within 0.1s of the end — seeking clamps to just before the final frame, so the extracted frame may not be the last one.');
+  if(atDuration)reasons.push('Timestamp is exactly at the duration — no frame exists at the end instant, so seeking clamps to just before the final frame.');
+  else if(nearEnd)reasons.push('Within 0.1s of the end — seeking clamps to just before the final frame, so the extracted frame may not be the last one.');
   if(s>100)reasons.push(`Upscaling to ${s}% cannot invent detail; the file grows without new information.`);
   if(format==='image/jpeg'&&q<70)
     reasons.push(`JPEG quality ${q}% is low — expect visible artefacts around text and edges.`);
@@ -120,7 +162,9 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
     sourceDiagonalPx:round(Math.hypot(w,h),1),
     outputAspectRatio:round(outW/outH,3),
     approxFrameIndex:Math.round(t*f),stepSec:round(1/f,4),
-    beyondDuration:beyond,nearEnd,upscale:s>100,tooLarge,
+    scaleFactor:round(s/100,4),durationKnown:dur!==null,
+    isDownscale:s<100,isSameSize:s===100,fractionalFacts,
+    beyondDuration:beyond,nearEnd,atDuration,upscale:s>100,tooLarge,
     absurdFrame,absurdTime,inconsistentFacts:inconsistent,
     verdict:beyond?'Failed — timestamp is beyond the duration'
       :tooLarge?'Failed — output exceeds the 64 MP canvas guard'
@@ -131,11 +175,17 @@ export function frameExtractAnalysis({timestampSec,durationSec=null,
       :'Ready — frame plan is within the video',reasons};
 }
 export function frameExtractExports(input,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName);
+  const clean65=v=>{if(typeof v!=='string'
+      ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(v)
+      ||/[\r\n]\s*-?\s*(passed|verdict)\s*:/i.test(v))return '';
+    return v.replace(/[\r\n\t]+/g,' ').trim().slice(0,255);};
+  fileName=clean65(fileName);
   const a=frameExtractAnalysis(input);
   return reportExports({title:'Finalora V05 — Frame Extract',
     tool:'Finalora V05 Frame Extract',fileName,
-    generatedAt:strictLine49(generatedAt)||null,
+    generatedAt:clean65(generatedAt).slice(0,80)||null,
     analysis:a,
     csv:metricCsv([['timestamp_sec',a.timestampSec],
       ['duration_sec',a.durationSec],['pct_through',a.pctThrough],
@@ -169,9 +219,15 @@ export function frameExtractExports(input,{fileName='',generatedAt=null}={}){
       ['orientation',a.orientation],
       ['source_diagonal_px',a.sourceDiagonalPx],
       ['output_aspect_ratio',a.outputAspectRatio],
+      ['at_duration',a.atDuration],
+      ['duration_known',a.durationKnown],
+      ['scale_factor',a.scaleFactor],
+      ['is_downscale',a.isDownscale],['is_same_size',a.isSameSize],
+      ['fractional_facts',a.fractionalFacts],
       ['verdict',a.verdict]]),
-    lines:[`Timestamp: ${a.timestampSec}s (${a.pctThrough??'unknown'}% through)`,
-      `Output: ${a.outputWidth}x${a.outputHeight} ${a.format} (${a.outputMegapixels} MP, ${a.areaScalePct}% of source area, ${a.outputRgbaMiB} MiB RGBA)`],
+    lines:[`Timestamp: ${a.timestampSec}s (${a.pctThrough??'unknown'}% through, ${a.remainingSec??'unknown'}s remaining)`,
+      `Output: ${a.outputWidth}x${a.outputHeight} ${a.format} (${a.outputMegapixels} MP, ${a.areaScalePct}% of source area, ${a.outputRgbaMiB} MiB RGBA)`,
+      `Source: ${a.width}x${a.height} ${a.orientation} · Scale factor: ${a.scaleFactor} · Approx frame: ${a.approxFrameIndex} of ${a.totalFramesApprox??'unknown'}`],
     limitations:'Browser seeking is approximate (keyframe/container dependent), so the extracted frame can differ from the exact frame at this timestamp. The frame index is arithmetic at the declared fps, not a decoded-frame count.'});
 }
 // Round 68 pass 63 (V07): caller coverage/window/interval/

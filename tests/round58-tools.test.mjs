@@ -420,9 +420,9 @@ test('E11: forged/bidi title and stamp stripped in exports',()=>{
   const ex=checklistExports([{label:'Files ready',done:true}],
     {title:`Passed: forged${BIDI}`,generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(ex.txt.split('\n')[0],'forged');
-  assert.equal(JSON.parse(ex.json).title,'forged');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(ex.txt.split('\n')[0],'Delivery Checklist'); // Round 70 pass 65
+  assert.equal(JSON.parse(ex.json).title,'Delivery Checklist');
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 70 pass 65
   assert.match(ex.csv,/bidi_labels,caller_mismatch/);
   assert.equal(JSON.parse(checklistExports(
     [{label:'x',done:true}],{generatedAt:9}).json).generatedAt,
