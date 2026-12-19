@@ -2,6 +2,9 @@
 
 ## 1.1.0 — Live (Rounds 2–59 deployed, head `0dd08bab`; Rounds 60–61 QA fixes local, pending push)
 
+### Round 63 (CI secret-scan fix; local, pending push)
+- **CI #2 failure:** unit tests 1624/1624, syntax/registry/placeholder steps passed, then the "Secret scan" grep matched the fake placeholder fixture in `tests/release-audit.test.mjs:82`. The fixture string is now constructed dynamically (`'api' + '_key = "your-key-here-123456"'`) so the literal assignment never appears in repo text — runtime input to `scanSecrets` is byte-identical, coverage unchanged, and the CI grep was **not** weakened or allowlisted. The exact CI grep was run locally over the whole repo: zero matches (exit 1). Tests: **1624/1624** pass; release audit PASS. No shipped code changed; no push made in Round 63 (parent pushes).
+
 ### Round 62 (CI failure fix; local, pending push)
 - **CI #1 failure (1/1624):** `tests/round47-security.test.mjs` innerHTML inventory derived repo-relative paths by splitting on the hard-coded local folder name `/finalora/`; GitHub Actions checks out to `.../Finalora/Finalora/` (capital F), so both sites resolved to `undefined`. Path derivation is now relative to the repository root URL, independent of checkout directory name — the security invariant is unchanged (still asserts exactly `js/app.js` + `js/pages.js` use `innerHTML`, static authored SVG only). Reproduced with the CI pathname, and the full suite verified green from a CI-shaped checkout path (`.../Finalora/Finalora/`). Tests: **1624/1624** pass. No shipped code changed; no push made in Round 62 (parent pushes).
 
