@@ -149,7 +149,7 @@ test('budgets: css gz <= 13,200 and homepage gz <= 72,000',()=>{
   must('.tool-card','break-inside','avoid','print');
   mustNot('.passport-card','break-inside','avoid','print');
   must(':root','--ds',
-    'calc(6.5rem + env(safe-area-inset-bottom,0px))');
+    'calc(7.75rem + env(safe-area-inset-bottom,0px))');
   must('body','padding-bottom','var(--ds)');
 });
 

@@ -91,7 +91,7 @@ const ALLOW={
   // same rationale; both lazy chunks are now audited too.
   'js/app.js':[
     '(prefers-color-scheme: dark)','(prefers-reduced-motion: reduce)',
-    'studio.${…}.short','Home','End',
+    'studio.${…}.short','Home','End','Escape', // KeyboardEvent.key (R60)
     'btn ghost','btn primary','skeleton-bar w60',
     'skeleton-bar w40','page-section related-tools','.top-nav a',
     'status info',

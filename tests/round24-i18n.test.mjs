@@ -152,7 +152,7 @@ test('round24 i18n: English wording byte-identical spot-checks',()=>{
     .startsWith('docs/COMPLIANCE.md — directive compliance map '+
     '(§§11–23) with honest partials; also CHANGELOG.md'));
   assert.equal(t('longform.changelog.v110Unreleased.heading'),
-    '1.1.0 — unreleased (local work, not yet deployed)');
+    '1.1.0 — live (Rounds 2–59; Round 60 QA fixes pending)');
   assert.equal(t('longform.changelog.v100.heading'),
     '1.0.0 — 2026-12-18');
   assert.equal(t('longform.roadmap.phaseA.heading'),

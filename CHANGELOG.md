@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.1.0 — Unreleased (Rounds 2–59, local work; not yet deployed)
+## 1.1.0 — Live (Rounds 2–59 deployed, head `0dd08bab`; Round 60 QA fixes local, pending push)
+
+### Round 60 (live-QA defect fixes; local, pending push)
+- **Passport checklist rendering:** rows rendered as literal `[object HTMLDivElement],...` because `Node.append(array)` stringifies its argument; mapped rows are now spread into `append`. Regression-guarded generally (no shipped `.append(<chain>.map(...))` without spread).
+- **Dock clearance:** fixed Command Dock obscured scrolling/end-of-page content; dock-space token `--ds` raised 6.5rem → 7.75rem (dock top edge ~99px + hover lift left ~0px clear), consumed by body bottom padding and `scroll-padding-bottom`.
+- **Command center:** first Escape now closes the dialog instead of only clearing the `type=search` query; dialog is a flex column when open with shrinking/scrolling results and non-shrinking input/footer, so the footer cannot clip at short/narrow viewports.
+- **Route scroll:** route-change scroll is instant instead of CSS-smooth (animated scroll left headings under the dock); back/forward scroll restoration preserved. Same-route dock tap scrolls to top.
+- **Header wrap (~845px):** slogan and Ctrl-K hint hide ≤1120px; header/nav/actions tighten ≤860px.
+- In-app changelog copy now labels 1.1.0 live with Round 60 fixes pending. CSS 12,726 → **12,778 gzip-9, margin 422** vs unchanged 13,200 guard (design-pass58 margin floor revised 450 → 400, documented; guard not raised). `SW_VERSION` v44→v45. Tests: **1619/1619** pass. Release audit PASS (see DEPLOYMENT.md Round 60). No push made in Round 60 (parent pushes); fixes are Node/static-verified only until live re-inspection. Quality ledger unchanged at 20/100 verified; compliance stays **79 Done / 8 Partial / 0 Missing**.
 
 ### Round 59 (local work; not yet deployed)
 - **Freeze rehearsal 3 + wake-up draft final refresh:** exact push manifest simulated and verified (`.nojekyll`/`index.html`/`sw.js`/`manifest.webmanifest`/vendor libs present, zero `.png` and zero `.github/` paths; 5 PNGs 294,897 B and `ci.yml` 1,255 B confirmed as separate manual steps); wake-up report draft, README, release-notes draft, Phase A QA plan and performance budget refreshed to Round 59 exact numbers (320 files, 1610/1610 tests, SW v44, CSS margin 474). Historical round entries left as dated record.

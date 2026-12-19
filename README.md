@@ -3,17 +3,17 @@
 ![Finalora logo](assets/logo.svg)
 
 **Live site:** https://tahdaikhhui.github.io/Finalora/ *(GitHub Pages,
-`main` branch / root. The live site is **v1.0.0** at commit `c6c6f7de`,
-verified at asset level — homepage and studio/tool assets HTTP 200 —
-and functionally in a real browser; see
-[docs/VERIFICATION.md](docs/VERIFICATION.md). Verify again after each
-deploy; do not assume live from a push alone. **v1.1.0 (Rounds 2–59) is local, unreleased work** — not deployed,
-not yet verified in a real browser — until it is pushed and
-re-inspected; see the draft
+`main` branch / root. The live site is **v1.1.0 (Rounds 2–59)** at
+head `0dd08bab`, browser-QA'd live; that QA found five defects
+(Passport checklist rendering, dock clearance, command-center
+Escape/footer, route scroll, header wrap) whose Round 60 fixes are
+local and pending push + live re-inspection; see
+[docs/VERIFICATION.md](docs/VERIFICATION.md), the draft
 [release notes](docs/RELEASE-NOTES-v1.1-DRAFT.md) and
-[Phase A QA plan](docs/PHASE-A-QA-PLAN.md). Counts below are the
-**Round-59 local state** (320 files in tree, 1610/1610 tests, compliance
-79 Done / 8 Partial / 0 Missing, ledger 20/100, service worker v44);
+[Phase A QA plan](docs/PHASE-A-QA-PLAN.md). Verify again after each
+deploy; do not assume live from a push alone. Counts below are the
+**Round-60 local state** (321 files in tree, 1619/1619 tests, compliance
+79 Done / 8 Partial / 0 Missing, ledger 20/100, service worker v45);
 re-verify on the frozen tree before quoting any of them.)*
 
 Finalora is a privacy-first digital content preparation, quality control and

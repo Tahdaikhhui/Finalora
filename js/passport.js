@@ -1877,7 +1877,7 @@ export async function renderPassport(root,projectId){
           invalidateChecks(project);await persistProject(project,st);render();
         }},t('passport.checklist.addDefault'))));
     }
-    wrap.append(project.checklist.map((item,i)=>{
+    wrap.append(...project.checklist.map((item,i)=>{
       const box=el('input',{type:'checkbox',checked:item.done||undefined});
       box.onchange=async()=>{
         item.done=box.checked;const hadChecks=Object.keys(project.checks).length>0;

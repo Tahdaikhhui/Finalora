@@ -202,7 +202,7 @@ test('round8 design pass 7: geometry, 320px, forced/print/reduced guards',()=>{
   must('*','transition','none!important','prefers-reduced-motion:reduce');
   must('html.reduce-motion *','animation','none!important');
   must(':focus-visible','outline','3px solid var(--fo)');
-  must(':root','--ds','calc(6.5rem');
+  must(':root','--ds','calc(7.75rem');
   must('body','padding-bottom','var(--ds)');
   // Base shell margins/alignment are logical.
   assert.ok(rules.some(r=>r.decls.some(([p,v])=>

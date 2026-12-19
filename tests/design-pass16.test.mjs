@@ -165,7 +165,7 @@ test('design pass 16: dialog/skeleton motion, guards',()=>{
     'animation','skp 1.4s ease-in-out infinite',
     'prefers-reduced-motion:no-preference');
   must('dialog','width','min(560px,92vw)');
-  must(':root','--ds','calc(6.5rem');
+  must(':root','--ds','calc(7.75rem');
 });
 
 // --- Contrast, tokens parsed from css/styles.css ---

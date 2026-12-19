@@ -46,6 +46,37 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 60 pre-push audit (2026-12-19, supersedes Round 59 numbers)
+
+v1.1.0 (Rounds 2–59) is live at head `0dd08bab`. Live browser QA
+found five defects; Round 60 fixes them locally (Passport
+checklist `append(array)` stringification, dock clearance
+`--ds` 6.5rem → 7.75rem, command-center first-Escape close +
+flex-column dialog footer, instant route scroll with
+back/forward restore preserved, header wrap at ~845px).
+No push was made in Round 60 — the parent agent pushes, then
+the five defects must be re-inspected live before they are
+called fixed in production.
+
+| Measure | Value |
+|---|---|
+| Files in tree | 321 |
+| **Push set** | **315 files, 7,186,146 bytes (6.853 MiB)** at audit time (before this section was written); re-run on frozen tree |
+| Limits | ≤ 2,000 files, ≤ 16,777,216 bytes / 16 MiB |
+| Binary exclusions | 5 PNGs, 294,897 B total (separate upload) |
+| `.github` exclusions | 1 file: `.github/workflows/ci.yml` (1,255 B, manual add) |
+| Invalid UTF-8 / symlinks | 0 / 0 |
+| References checked | 918; 0 missing, 7 pointing at binary-excluded PNGs |
+| Registry vs handlers | 75 tool ids, 75 handlers, 0 missing, 0 orphan |
+| Secret / local-path scan | 0 failures; 1 listed mention (`tests/security-fuzz.test.mjs:87`) |
+| Tests | 1619/1619 (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,778 gzip-9 (guard ≤13,200, margin 422); budgets not raised |
+| Service worker | `SW_VERSION` v45 (shell CSS/JS changed Round 60) |
+
+Suggested commit message: "Finalora Round 60: live-QA defect
+fixes — checklist rendering, dock clearance, command Escape/
+footer, instant route scroll, header wrap".
+
 ## Round 59 pre-push audit (2026-12-19, supersedes Round 58 numbers)
 
 Freeze rehearsal 3: exact push manifest simulated outside the tree

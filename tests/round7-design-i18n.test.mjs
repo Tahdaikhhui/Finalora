@@ -229,7 +229,7 @@ test('round7 design pass 6: guards present, no new colours introduced',()=>{
   must('*','transition','none!important','prefers-reduced-motion:reduce');
   must(':focus-visible','outline','2px solid Highlight','forced-colors');
   must('.btn','display','none!important','print');
-  must(':root','--ds','calc(6.5rem');
+  must(':root','--ds','calc(7.75rem');
   assert.ok(rules.some(r=>r.decls.some(([p,v])=>
     p==='min-height'&&v==='44px')),'44px target lost');
 });

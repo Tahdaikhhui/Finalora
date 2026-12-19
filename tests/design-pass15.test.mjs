@@ -185,7 +185,7 @@ test('design pass 15: dimensional interaction, emboss, guards',()=>{
   must('.top-nav','order','3','max-width:760px');
   must('dialog','width','min(560px,92vw)');
   must(':focus-visible','outline-offset','3px');
-  must(':root','--ds','calc(6.5rem + env(safe-area-inset-bottom,0px))');
+  must(':root','--ds','calc(7.75rem + env(safe-area-inset-bottom,0px))');
   must('body','padding-bottom','var(--ds)');
 });
 

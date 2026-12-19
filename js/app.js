@@ -172,6 +172,11 @@ dock.addEventListener('keydown',e=>{
   e.preventDefault();
   dockItems.forEach(a=>a.tabIndex=-1);dockItems[next].tabIndex=0;dockItems[next].focus();
 });
+dock.addEventListener('click',e=>{
+  const a=e.target.closest?.('.dock-item');
+  if(a&&location.hash===a.getAttribute('href')){
+    e.preventDefault();window.scrollTo({top:0,behavior:'instant'});}
+});
 dock.addEventListener('focusin',e=>{
   const a=e.target.closest?.('.dock-item');if(!a)return;
   dockItems.forEach(x=>x.tabIndex=x===a?0:-1);
@@ -184,6 +189,10 @@ dock.addEventListener('focusin',e=>{
 // offers in-place Retry (loadModule bounded retries underneath).
 // Hover/focus on Search prefetches, gated like studio prefetch.
 const dialog=document.getElementById('command-center');
+// First Escape must close, not just clear the type=search query.
+dialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&dialog.open){e.preventDefault();dialog.close();}
+});
 let command=null,commandLoad=null,commandFrom=null,commandGen=0;
 function ensureCommand(){
   commandLoad??=loadModule(()=>import('./command-center.js'))
@@ -475,7 +484,9 @@ async function route(){
   const restore=backNav?scrollMemory.get(rawHash):undefined;
   backNav=false;
   // Swap guard: transition callbacks may be stale.
-  const swap=()=>{if(!isCurrent())return;main.replaceChildren(root);window.scrollTo(0,restore??0);};
+  const swap=()=>{if(!isCurrent())return;main.replaceChildren(root);
+    // Instant, not CSS-smooth: animated route scroll left headings under the dock.
+    window.scrollTo({top:restore??0,left:0,behavior:'instant'});};
   const motionOk=!matchMedia('(prefers-reduced-motion: reduce)').matches
     &&!document.documentElement.classList.contains('reduce-motion');
   if(!firstRoute&&motionOk&&typeof document.startViewTransition==='function'){

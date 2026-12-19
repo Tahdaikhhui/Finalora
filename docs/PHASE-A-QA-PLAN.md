@@ -27,11 +27,34 @@ with evidence that feeds the 20-check quality ledger
 - **Honest states are passes.** A tool that correctly reports
   "unsupported in this browser" with a reason passes that cell;
   a tool that guesses, hangs, or fails silently fails it.
-- Numbers inherited from build rounds are the **Round-58 local state**
-  (320 files in tree, tests 1610/1610, compliance 79/8/0, ledger
-  20/100, `SW_VERSION` v44, release-audit push set per DEPLOYMENT.md
-  Round 59) — QA records the frozen values in Session 0. Never score
+- Numbers inherited from build rounds are the **Round-60 local state**
+  (321 files in tree, tests 1619/1619, compliance 79/8/0, ledger
+  20/100, `SW_VERSION` v45, release-audit push set per DEPLOYMENT.md
+  Round 60) — QA records the frozen values in Session 0. Never score
   evidence against baseline numbers if the deployed SHA differs.
+
+## Live-QA defect log (v1.1.0, head `0dd08bab`)
+
+Browser QA of the live v1.1.0 found five defects. Round 60 fixes
+each locally with regression tests (`tests/round60-live-qa.test.mjs`);
+none is called fixed in production until re-inspected live at the
+new SHA (Session 2/3/5 re-runs):
+
+1. Passport Publishing checklist rendered literal
+   `[object HTMLDivElement],...` — `append(array)` stringification;
+   rows now spread. Re-check: Passport project with checklist items.
+2. Fixed Command Dock obscured scrolling/end-of-page content —
+   `--ds` clearance 6.5rem → 7.75rem. Re-check: homepage sections
+   and Passport intro scrolled to end, desktop + mobile widths.
+3. Command center first Escape cleared the query instead of
+   closing; footer clipped at narrow viewport — Escape closes;
+   dialog flex column, results shrink/scroll. Re-check: Ctrl+K,
+   type query, one Escape; narrow/short viewport footer visible.
+4. Dock navigation retained scroll, headings under dock — route
+   scroll instant, back/forward restore preserved, same-route
+   dock tap scrolls top. Re-check: deep-scroll homepage, tap studio.
+5. Header wrapped to two rows ~845px — slogan/Ctrl-K hide
+   ≤1120px, chrome tightens ≤860px. Re-check: 845px and 320px.
 
 ## 1. Session sequence
 

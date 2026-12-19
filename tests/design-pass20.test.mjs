@@ -190,7 +190,7 @@ test('class inventory unchanged; no new colour tokens',()=>{
   assert.deepEqual(tokenNames,['--accent','--accent-text','--bg','--border','--bs','--ds','--ei','--eo','--err','--es','--fo','--go','--gr','--ir','--logo-a','--logo-b','--logo-c','--logo-seal','--ma','--mb','--me','--mu','--ok','--pt','--rd','--s','--s2','--sh','--text','--warn'],'root token inventory changed');
   // Dock clearance unchanged by consolidation.
   must(':root','--ds',
-    'calc(6.5rem + env(safe-area-inset-bottom,0px))');
+    'calc(7.75rem + env(safe-area-inset-bottom,0px))');
   must('body','padding-bottom','var(--ds)');
 });
 

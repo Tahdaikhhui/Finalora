@@ -154,7 +154,7 @@ test('budgets: css gz <= 13,200 and homepage gz <= 72,000',()=>{
   must('.passport-seal','border-color','#767676','print');
   must('.media-preview','border-bottom','1px solid #767676','print');
   must(':root','--ds',
-    'calc(6.5rem + env(safe-area-inset-bottom,0px))');
+    'calc(7.75rem + env(safe-area-inset-bottom,0px))');
   must('body','padding-bottom','var(--ds)');
 });
 

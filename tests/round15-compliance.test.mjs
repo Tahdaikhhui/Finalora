@@ -158,9 +158,9 @@ test('§22 preset cards cite source and link to use/customize',()=>{
   assert.equal(t('home.presetCustomize'),'Customize in E11');
 });
 
-test('§12 changelog page labels unreleased work as unreleased',()=>{
+test('§12 changelog page labels live work and pending QA fixes honestly',()=>{
   const lf=src('js/lib/i18n-longform.js'); // R24 catalogue
-  assert.match(lf,/1\.1\.0 — unreleased \(local work, not yet deployed\)/);
+  assert.match(lf,/1\.1\.0 — live \(Rounds 2–59; Round 60 QA fixes pending\)/);
   assert.match(lf,/docs\/COMPLIANCE\.md/);
 });
 
