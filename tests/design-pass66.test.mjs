@@ -162,13 +162,13 @@ test('prose/breadcrumb/hint links join accent-text list',()=>{
   must('.page-section :is(p,li) a:not(.btn)','color','var(--accent-text)');
   must('.hint a','color','var(--accent-text)');
   // One join, not a new rule: the shared string once.
-  const joined='.eyebrow,summary:hover,summary::marker,.dock-item.active .dock-label,.site-footer nav a,.breadcrumb a,.page-section :is(p,li) a:not(.btn),.hint a{color:var(--accent-text)}';
+  const joined='.eyebrow,summary:is(:hover,:focus-visible),summary::marker,.dock-item.active .dock-label,.site-footer nav a,.breadcrumb a,.page-section :is(p,li) a:not(.btn),.hint a{color:var(--accent-text)}';
   assert.equal(css.split(joined).length-1,1,'joined list occurs once');
   // Link affordance and neighbours unchanged: UA
   // underline stays, hover thickens, card titles and
   // button-links keep their own colours.
   must('a','text-underline-offset','3px');
-  must('a:hover','text-decoration-thickness','2px');
+  must('a:is(:hover,:focus-visible)','text-decoration-thickness','2px');
   must(':is(.tool-card,.studio-card) h3 a','color','var(--text)');
   must('.btn.primary','color','#fff');
   must('.breadcrumb [aria-current=page]','color','var(--accent-text)');

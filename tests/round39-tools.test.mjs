@@ -119,7 +119,7 @@ test('C05: derived CPS/shares, passed reason, no cue text exported',()=>{
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   for(const body of [ex.json,ex.csv,ex.markdown,ex.txt])
     assert.ok(!body.includes('SECRET'),'cue text must not leak');
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 75 pass 70: forged stamp drops whole
   assert.match(ex.csv,/cps_derived/);
 });
 

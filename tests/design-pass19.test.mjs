@@ -155,7 +155,7 @@ test('design pass 19: nav depth, guards',()=>{
     'forced-colors');
   must('html:not(.reduce-motion) :is(.swatch,.page-organizer li,.top-nav a,.check-row)',
     'transition','transform .25s var(--es)','hover');
-  must('html:not(.reduce-motion) :is(:is(.page-organizer li,.check-row):is(:hover,:focus-within),.top-nav a:hover)',
+  must('html:not(.reduce-motion) :is(:is(.page-organizer li,.check-row):is(:hover,:focus-within),.top-nav a:is(:hover,:focus-visible))',
     'transform','translateY(-2px)','hover');
   must('.dock-item','box-shadow','inset 0 -2px 0 var(--sp)',
     'max-width:380px');

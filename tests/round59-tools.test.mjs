@@ -78,11 +78,11 @@ test('V10: sub-ms/caller lies/bidi format downgrade',()=>{
     .tinySegment,true);
   assert.equal(segmentVerdictAnalysis(
     {...base,capUtilisationPct:99}).callerMismatch,true);
-  assert.ok(!segmentVerdictAnalysis(
-    {...base,format:`video/mp4${BIDI}`}).format.includes(BIDI));
+  assert.equal(segmentVerdictAnalysis(
+    {...base,format:`video/mp4${BIDI}`}).format,null); // Round 75 pass 70: bidi format drops whole
 });
 
-test('V10: clean Ready + Passed:, forged name/stamp stripped',()=>{
+test('V10: clean Ready + Passed:, forged name/stamp dropped (pass 70)',()=>{
   const base={durationSec:60,startSec:10,endSec:20,
     sourceBytes:6000000};
   const ok=segmentVerdictAnalysis({...base,capUtilisationPct:1.7,
@@ -98,8 +98,8 @@ test('V10: clean Ready + Passed:, forged name/stamp stripped',()=>{
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,false/);
   assert.match(ex.csv,/tiny_segment,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .mp4');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(segmentPlanExports(base,
     {generatedAt:9}).json).generatedAt,null);
 });
@@ -440,7 +440,7 @@ test('E08: caller lies/bidi/traversal/drive paths downgrade',()=>{
      entryName:`delivery/Passed: fake${BIDI}.txt`,
      sizeBytes:1000}]});
   assert.ok(!JSON.stringify(forged.entries).includes(BIDI));
-  assert.equal(forged.entries[0].entryName,'delivery/fake .txt');
+  assert.equal(forged.entries[0].entryName,'delivery/file'); // Round 75 pass 70: forged segment drops whole
 });
 
 test('E08: clean Ready + Passed:, bounded lists, forged stamp',()=>{
@@ -460,7 +460,7 @@ test('E08: clean Ready + Passed:, bounded lists, forged stamp',()=>{
     {generatedAt:`Verdict: forged${BIDI}`});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,duplicate_entry_name_count/);
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(zipPackageExports(plan,
     {generatedAt:9}).json).generatedAt,null);
   const dups=zipPackageAnalysis({folder:'d',

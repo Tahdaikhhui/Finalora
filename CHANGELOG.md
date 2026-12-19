@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.x — Live through Round 74 (SW v57); Round 75 local, pending push
+
+### Round 75 (design/tool pass 70 + Round 74 QA evidence; local, pending push)
+- **QA evidence:** Round 74 live QA (SW v57, 2026-12-19) reported ALL PASS, recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A exactly as reported, no per-item detail invented. Short-viewport (~845×403) dock, playground auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED**. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows), unchanged; same 8 partials. In-app Changelog copy re-synced (live through Round 74 / Round 75 pending) — no new catalogue keys.
+- **Design pass 70:** keyboard-focus parity for the last hover-only interactive surfaces — generic links, `summary`, top-nav lift, dropzone tray (`:focus-within`) — exact hover values, existing tokens only. CSS 12,945→**12,948 gzip-9, margin 252** vs unchanged 13,200 guard. Contrast worst 5.39:1 text. Parsed-CSS only, no screenshot claim.
+- **Tool deepening pass 70 (A11/V10/I11/C05/D04/E08, measured thinnest eligible, one per studio):** derived-not-trusted, hostile downgrade, forged/bidi/control names/stamps/labels dropped whole (SECRET never exported), bounded export lists with true counts, caption/document text never exported. No new i18n keys; catalogue unchanged **3,668**. Lazy + behaviour pins updated.
+- Integration: `SW_VERSION` v57→v58. Tests **1820/1820** (1809 baseline + 5 design-pass70 + 6 round75-tools). Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 75 (parent pushes live, then QAs focus parity + playground auto-load).
+
 ## 1.1.x — Live through Round 73 (SW v56); Round 74 local, pending push
 
 ### Round 74 (design/tool pass 69 + Round 73 QA evidence; local, pending push)

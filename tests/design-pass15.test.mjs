@@ -152,7 +152,7 @@ test('design pass 15: dimensional interaction, emboss, guards',()=>{
     must(sel,'background','Canvas','forced-colors');
   must('legend','background','Canvas','forced-colors');
   must('legend','border-color','CanvasText','forced-colors');
-  must('summary:hover','background','Canvas','forced-colors');
+  must('summary:is(:hover,:focus-visible)','background','Canvas','forced-colors');
   // Print guards (merged groups count).
   for(const sel of ['.passport-seal','legend','.badge','.empty-state'])
     must(sel,'background','none','print');

@@ -2,6 +2,24 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 75 docs/QA; Round 74 live QA, SW v57)
+
+Round 74 is live (SW v57, per parent; tests 1809/1809,
+margin 255). Parent live QA reported **ALL PASS**,
+recorded as reported with no per-item breakdown invented:
+the button focus-parity item QA-pending entering this
+pass is covered only by that all-PASS report. Ledger stays
+20/100; compliance re-counted programmatically Round 75
+at 79 Done / 8 Partial / 0 Missing of 87, unchanged,
+same 8 partials.
+NOT VERIFIED: short-viewport ~845×403 dock, playground
+auto-load/hand-off per studio, A01/V01/A07 file
+operations/downloads, console errors, viewport×theme
+matrix, keyboard journeys, screen-reader behaviour,
+offline lifecycle beyond toast, reduced-motion/
+forced-colours. Next slice: playground auto-load,
+short-viewport dock, A01/V01/A07 operations.
+
 ## Evidence recorded 2026-12-19 (Round 74 docs/QA; Round 73 live QA, SW v56)
 
 Round 73 is live (SW v56, per parent; tests 1798/1798,

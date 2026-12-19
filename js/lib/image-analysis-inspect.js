@@ -461,10 +461,32 @@ export function thumbnailSimExports(input,{fileName='',generatedAt=null}={}){
 // implausible bytes-per-pixel (over 64), bidi/forged names and
 // caller delta/ratio/per-side copies that disagree with the
 // derived comparison downgrade (previously Ready).
+// Round 75 pass 70 (I11): caller verdict/reasons/flag/delta
+// copies that disagree and a reserved (CON) side name downgrade
+// (previously Ready); forged/bidi/control side names and stamp
+// drop whole (SECRET previously exported).
 export function compareAnalysis({before,after,
     sizeDeltaPct:callerSizeDelta,pixelDeltaPct:callerPixelDelta,
     aspectDeltaPct:callerAspectDelta,savedBytes:callerSaved,
-    sizeRatioPct:callerSizeRatio,sameDimensions:callerSameDims}={}){
+    sizeRatioPct:callerSizeRatio,sameDimensions:callerSameDims,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    sameName:callerSameName=null,
+    extremeAspect:callerExtreme=null,
+    implausibleBpp:callerBpp=null,
+    aspectMismatch:callerAspectMismatch=null,
+    identicalFacts:callerIdentical=null,
+    zeroByte:callerZero=null,absurdFacts:callerAbsurd=null,
+    invalidRequest:callerInvalid=null,
+    orientationChanged:callerOrientChanged=null,
+    sizeDeltaBytes:callerSizeDeltaBytes=null,
+    pixelDelta:callerPixelDeltaCount=null,
+    pixelRatioPct:callerPixelRatio=null,
+    widthDelta:callerWidthDelta=null,
+    heightDelta:callerHeightDelta=null,
+    widthScalePct:callerWidthScale=null,
+    heightScalePct:callerHeightScale=null}={}){
   for(const [label,im] of [['before',before],['after',after]]){
     if(!im||!(im.width>0)||!(im.height>0)||!(im.sizeBytes>=0)
       ||!Number.isFinite(Number(im.width))||!Number.isFinite(Number(im.height))
@@ -486,16 +508,23 @@ export function compareAnalysis({before,after,
         -Math.floor(im.width)*Math.floor(im.height)/1e6)>0.01))
     ||(typeof im.name==='string'
       &&(/[\u202a-\u202e\u2066-\u2069]/.test(im.name)
-        ||/^\s*(passed|verdict)\s*:/i.test(im.name)
+        ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+          .test(im.name)
+        ||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+          .test(im.name.trim().split(/[\\/]/).pop())
         ||im.name.length>300))
     ||['bytesPerPixel','aspectDecimal','sizeMiB','bitsPerPixel']
       .some(k=>im[k]!==undefined&&(typeof im[k]!=='number'
         ||!Number.isFinite(im[k])))
     ||(im.orientation!==undefined&&!['landscape','portrait','square']
       .includes(im.orientation)));
+  const name70=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ||v.length>300?'':clean50(v).slice(0,200);
   const facts=im=>{const width=Math.floor(im.width),height=Math.floor(im.height),
       sizeBytes=Math.floor(im.sizeBytes),pixels=width*height;
-    return {name:clean50(im.name).slice(0,200),width,height,pixels,
+    return {name:name70(im.name),width,height,pixels,
       megapixels:round(pixels/1e6,2),sizeBytes,
       aspectDecimal:round(width/height,4),
       bytesPerPixel:pixels?round(sizeBytes/pixels,4):null,
@@ -533,7 +562,7 @@ export function compareAnalysis({before,after,
   const disagree=(v,d,tol=0.11)=>v!==undefined&&v!==null
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=sideMismatch
+  let callerMismatch=sideMismatch
     ||disagree(callerSizeDelta,sizeDeltaPct)
     ||disagree(callerPixelDelta,pixelDeltaPct)
     ||disagree(callerAspectDelta,aspectDeltaPct,0.011)
@@ -561,7 +590,7 @@ export function compareAnalysis({before,after,
     reasons.push(`The after file is ${sizeDeltaPct}% larger${pixelDeltaPct!==null&&pixelDeltaPct<=0?' despite no pixel-count gain, which suggests weaker compression or added metadata':''}.`);
   if(sizeDeltaPct!==null&&sizeDeltaPct<0)
     reasons.push(`The after file is ${-sizeDeltaPct}% smaller${pixelDeltaPct!==null&&pixelDeltaPct<0?' with fewer pixels, so some of the saving is resolution, not compression':''}.`);
-  const verdict=aspectMismatch?'Warning — aspect ratios differ, overlay stretches'
+  let verdict=aspectMismatch?'Warning — aspect ratios differ, overlay stretches'
       :invalid||zeroByte||absurd||typeBad||extremeAspect
         ||implausibleBpp||callerMismatch
         ?'Warning — inconsistent comparison facts'
@@ -570,6 +599,41 @@ export function compareAnalysis({before,after,
       :'Ready — dimensions and sizes compared';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: aspect agrees within ${aspectDeltaPct}% and the after file is not larger (${a.bytesPerPixel} vs ${b.bytesPerPixel} bytes/pixel).`);
+  const inconsistent0=invalid||zeroByte||absurd||typeBad
+    ||extremeAspect||implausibleBpp||callerMismatch;
+  const disB70=(v,d)=>v!==null&&v!==undefined
+    &&(typeof v!=='boolean'||v!==d);
+  const copyMismatch70=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB70(callerInc,inconsistent0)
+    ||disB70(callerMismatchCopy,callerMismatch)
+    ||disB70(callerSameName,sameName)
+    ||disB70(callerExtreme,extremeAspect)
+    ||disB70(callerBpp,implausibleBpp)
+    ||disB70(callerAspectMismatch,aspectMismatch)
+    ||disB70(callerIdentical,identicalFacts)
+    ||disB70(callerZero,zeroByte)||disB70(callerAbsurd,absurd)
+    ||disB70(callerInvalid,invalid)
+    ||disB70(callerOrientChanged,b.orientation!==a.orientation)
+    ||disagree(callerSizeDeltaBytes,a.sizeBytes-b.sizeBytes,0)
+    ||disagree(callerPixelDeltaCount,a.pixels-b.pixels,0)
+    ||disagree(callerPixelRatio,
+      b.pixels?round(a.pixels/b.pixels*100,1):null)
+    ||disagree(callerWidthDelta,a.width-b.width,0)
+    ||disagree(callerHeightDelta,a.height-b.height,0)
+    ||disagree(callerWidthScale,
+      b.width?round(a.width/b.width*100,1):null)
+    ||disagree(callerHeightScale,
+      b.height?round(a.height/b.height*100,1):null);
+  if(copyMismatch70){callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag/delta copies disagreed with the derived comparison; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent comparison facts';}
   return {before:b,after:a,sizeDeltaPct,pixelDeltaPct,
     sizeDeltaBytes:a.sizeBytes-b.sizeBytes,
     pixelDelta:a.pixels-b.pixels,aspectDeltaPct,aspectMismatch,
@@ -589,7 +653,10 @@ export function compareAnalysis({before,after,
 }
 export function compareExports(input,{generatedAt=null}={}){
   const a=compareAnalysis(input);
-  const clean=v=>clean50(v);
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':clean50(v);
   return reportExports({title:'Finalora I11 — Image Comparison',
     tool:'Finalora I11 Image Comparison',
     generatedAt:clean(generatedAt)||null,analysis:a,

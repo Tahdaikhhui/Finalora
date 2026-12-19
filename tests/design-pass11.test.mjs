@@ -136,9 +136,9 @@ test('design pass 11: print reset, touch dock, state parity, guards',()=>{
   must('.command-foot','flex-wrap','wrap');
   must('.command-foot','gap','.4rem 1rem');
   must('code','overflow-wrap','anywhere');
-  must('summary:hover','color','var(--accent-text)');
+  must('summary:is(:hover,:focus-visible)','color','var(--accent-text)');
   must('summary::marker','color','var(--accent-text)');
-  must(':is(.btn,.dropzone):is(:hover,:focus-visible)','border-color','var(--accent-text)');
+  must(':is(.btn,.dropzone):is(:hover,:focus-visible,:focus-within)','border-color','var(--accent-text)');
   must('.dropzone.drag','border-color','var(--accent-text)');
   must('details[open]','border-color','var(--accent-text)');
   // Reduced-motion dock guard + global guards; pass added no

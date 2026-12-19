@@ -158,6 +158,19 @@ this round with a coordinator re-sync owed (this docs
 slice does not own `js/`); downgrade to Partial at the
 next sweep if it still lags then, per the Round 38/57
 precedent.
+Round 75 re-check (2026-12-19): table rows re-counted
+programmatically (status cell of every table row parsed),
+exactly 79 Done / 8 Partial / 0 Missing of 87, **count
+unchanged, no row changed status**, same 8 Partials.
+Round 74 is live (SW v57, tests 1809/1809, margin 255,
+per parent; live QA reported ALL PASS with no per-item
+breakdown recorded; short-viewport dock, playground
+auto-load per studio and A01/V01/A07 file
+operations/downloads still unverified; ledger 20/100).
+None of that moves a compliance row. In-app Changelog
+copy re-synced this round to "live through Round 74;
+Round 75 pending deployment" (same keys), so no lag
+outstanding.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport

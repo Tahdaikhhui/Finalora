@@ -25,6 +25,11 @@ const strictLine49=v=>typeof v==='string'
 // whose order contradicts their start times downgrade
 // (previously Ready); forged name/stamp labels stripped/capped.
 // Counts/timings only, never cue text (SECRET-asserted).
+// Round 75 pass 70 (C05): caller verdict/reasons/flag/short-cue/
+// worst/mean copies that disagree downgrade (previously Ready);
+// forged/bidi/control name/stamp drop whole and exported rows/
+// short-cue lists are bounded with true counts (2,000-row
+// exports were unbounded, SECRET previously exported).
 export function readingSpeedAnalysis(rep){
   if(!rep||typeof rep!=='object'||!Array.isArray(rep.rows))
     throw new Error('A reading-speed report is required.');
@@ -112,7 +117,7 @@ export function readingSpeedAnalysis(rep){
   const dis64=(v,d,tol=0.11)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=dis64(rep.cueCount,cueCount,0)
+  let callerMismatch=dis64(rep.cueCount,cueCount,0)
     ||(dis64(rep.tooFast,tooFast,0)
       &&dis64(rep.tooFast,tooFast+buckets.invalid,0))
     ||dis64(rep.shortCueCount,shortCues.length,0)
@@ -133,7 +138,7 @@ export function readingSpeedAnalysis(rep){
       &&(typeof rep.buckets!=='object'||Array.isArray(rep.buckets)
         ||['within','over','wellOver','invalid'].some(k=>
           dis64(rep.buckets[k],buckets[k],0))));
-  const inconsistentFacts=limit===null||dupIdx>0||badType||
+  let inconsistentFacts=limit===null||dupIdx>0||badType||
     orderMismatch||callerMismatch||
     rows.some(r=>r.cpsMismatch||r.absurdFacts);
   const totalChars=measured.reduce((n,r)=>n+r.chars,0);
@@ -157,8 +162,52 @@ export function readingSpeedAnalysis(rep){
         &&!overlappingCues&&!emptyCues&&!inconsistentFacts)
       reasons.push(`Passed: every measured cue is within the ${limit} chars/sec guidance${minDur===null?'':` and none is shorter than ${minDur}s`}; CPS derived from chars ÷ duration.`);
   }
+  let verdict=!cueCount?'Failed — no cues to measure'
+      :buckets.invalid?'Warning — some cues cannot be measured'
+      :tooFast||shortCues.length||overlappingCues||emptyCues
+        ?'Warning — cues over the reading-speed guidance'
+      :inconsistentFacts?'Warning — inconsistent reading-speed facts'
+      :'Ready — every cue within the guidance';
+  const meanDurationSec=measured.length
+    ?round(totalDur/measured.length,3):null;
+  const disB70=(v,d)=>v!==undefined&&v!==null
+    &&(typeof v!=='boolean'||v!==d);
+  const worstBad=rep.worst!==undefined&&rep.worst!==null
+    &&(!Array.isArray(rep.worst)||rep.worst.length!==worst.length
+      ||rep.worst.some(x=>!x||typeof x!=='object'
+        ||!worst.some(w=>w.index===x.index
+          &&Math.abs((x.cps??NaN)-w.cps)<=0.11
+          &&Math.abs((x.durationSec??NaN)-w.durationSec)<=0.011
+          &&x.chars===w.chars)));
+  const copyMismatch70=(rep.verdict!==undefined&&rep.verdict!==null
+      &&rep.verdict!==verdict)
+    ||(rep.reasons!==undefined&&rep.reasons!==null
+      &&(!Array.isArray(rep.reasons)
+        ||rep.reasons.length!==reasons.length
+        ||rep.reasons.some((r,i)=>r!==reasons[i])))
+    ||disB70(rep.inconsistentFacts,inconsistentFacts)
+    ||disB70(rep.callerMismatch,callerMismatch)
+    ||disB70(rep.orderMismatch,orderMismatch)
+    ||dis64(rep.duplicateIndexes,dupIdx,0)
+    ||dis64(rep.meanDurationSec,meanDurationSec,0.0011)
+    ||(rep.shortCues!==undefined&&rep.shortCues!==null
+      &&(!Array.isArray(rep.shortCues)
+        ||rep.shortCues.length!==shortCues.length
+        ||rep.shortCues.some((x,i)=>x!==shortCues[i])))
+    ||worstBad;
+  if(copyMismatch70){inconsistentFacts=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag/short-cue/worst copies disagreed with the per-cue rows; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent reading-speed facts';}
   return {cueCount,tooFast,buckets,shortCueCount:shortCues.length,
     shortCues,worst,avgCps,maxCps:limit,minDurationSec:minDur,rows,
+    rowsShown:Math.min(1000,rows.length),
+    rowsTruncatedCount:Math.max(0,rows.length-1000),
+    rowsTruncated:rows.length>1000,
+    shortCuesShown:Math.min(100,shortCues.length),
+    shortCuesTruncatedCount:Math.max(0,shortCues.length-100),
     inconsistentFacts,duplicateIndexes:dupIdx,totalChars,
     callerMismatch,orderMismatch,
     totalDurationSec:round(totalDur,3),
@@ -166,23 +215,17 @@ export function readingSpeedAnalysis(rep){
     withinPct:cueCount?round(buckets.within/cueCount*100,1):null,
     overlappingCues,emptyCues,spanSec,medianCps,
     cuesPerMinute:spanSec>0?round(cueCount/(spanSec/60),1):null,
-    meanDurationSec:measured.length
-      ?round(totalDur/measured.length,3):null,
-    verdict:!cueCount?'Failed — no cues to measure'
-      :buckets.invalid?'Warning — some cues cannot be measured'
-      :tooFast||shortCues.length||overlappingCues||emptyCues
-        ?'Warning — cues over the reading-speed guidance'
-      :inconsistentFacts?'Warning — inconsistent reading-speed facts'
-      :'Ready — every cue within the guidance',reasons};
+    meanDurationSec,verdict,reasons};
 }
 export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
-  const strip64=v=>strictLine49(v)
-    .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
-    .slice(0,300);
-  fileName=strip64(fileName);
-  generatedAt=strip64(generatedAt)||null;
+  const strip70=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':oneLine(v).slice(0,300);
+  fileName=strip70(fileName);
+  generatedAt=strip70(generatedAt)||null;
   const a=readingSpeedAnalysis(rep);
-  const rows=a.rows.map(r=>({cue:r.index,start_ms:r.startMs??'',
+  const rows=a.rows.slice(0,1000).map(r=>({cue:r.index,start_ms:r.startMs??'',
     end_ms:r.endMs??'',duration_s:r.durationSec??'',chars:r.chars??'',
     cps:r.cps??'',
     too_fast:a.maxCps!==null&&r.cps!==null&&r.cps>a.maxCps,
@@ -195,15 +238,21 @@ export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
     total_chars:a.totalChars,total_duration_s:a.totalDurationSec,
     span_s:a.spanSec??'',median_cps:a.medianCps??'',
     cues_per_minute:a.cuesPerMinute??'',
+    rows_shown:a.rowsShown,
+    rows_truncated_count:a.rowsTruncatedCount,
+    cue_count:a.cueCount,
     inconsistent_facts:a.inconsistentFacts,verdict:a.verdict}));
   return reportExports({title:'Finalora C05 — Reading-Speed Report',
     tool:'Finalora C05 Reading Speed',fileName,generatedAt,analysis:a,
+    extra:{rows:a.rows.slice(0,1000),
+      shortCues:a.shortCues.slice(0,100)},
     csv:toCsv(rows,['cue','start_ms','end_ms','duration_s','chars','cps','too_fast',
       'cps_derived','cps_mismatch','overlapping_cues','empty_cues',
        'caller_mismatch','order_mismatch','too_fast_count',
        'within_count','over_count','well_over_count','invalid_count',
        'avg_cps','total_chars','total_duration_s',
-       'span_s','median_cps','cues_per_minute',
+       'span_s','median_cps','cues_per_minute','rows_shown',
+       'rows_truncated_count','cue_count',
        'inconsistent_facts','verdict']),
     lines:[`Cues: ${a.cueCount} · Over ${a.maxCps??'—'} chars/sec: ${a.tooFast} (${a.tooFastPct??'—'}%) · Average: ${a.avgCps??'—'} chars/sec`,
       `Within: ${a.buckets.within} · Over: ${a.buckets.over} · Well over: ${a.buckets.wellOver} · Invalid: ${a.buckets.invalid} · Short: ${a.shortCueCount} · Total: ${a.totalChars} chars over ${a.totalDurationSec}s`],

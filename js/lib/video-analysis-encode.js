@@ -25,6 +25,12 @@ const cleanLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 // sub-millisecond segment, an over-1-Gbps source rate and a bidi/
 // forged format downgrade (previously Ready); forged name/stamp
 // labels stripped in exports, caller mismatch derived.
+// Round 75 pass 70 (V10): a sub-millisecond segment and an
+// over-1-Gbps source rate warn in the plan itself (ready was
+// true), caller verdict/reasons/warnings/flag copies that
+// disagree downgrade (previously Ready), ready follows the
+// verdict, and forged/bidi/control format/name/stamp drop
+// whole (SECRET previously exported).
 export function segmentExportPlan({durationSec,startSec,endSec,
     sourceBytes=null,maxSegmentSec=600}={}){
   const dur=finite(durationSec,'durationSec'),start=finite(startSec,'startSec'),
@@ -50,6 +56,10 @@ export function segmentExportPlan({durationSec,startSec,endSec,
   if(absurdFacts)warnings.push('Some supplied facts were fractional or implausible (duration, cap, segment times or source size); the plan above uses whole in-range values.');
   if(rawBytes!==null&&bytes===null)
     warnings.push('Source size was not a positive byte count, so no size estimate is derived.');
+  if(length>0&&length<0.001)
+    warnings.push('The segment is under a millisecond long \u2014 no real-time re-record can capture it as set.');
+  if(bytes!==null&&dur>0&&bytes/dur>125000000)
+    warnings.push('The source byte rate is over 1 Gbps, implausible for a video file; the size estimate is not trusted.');
   const effEnd=dur>0?Math.min(end,dur):end;
   const effLength=Math.max(0,effEnd-Math.max(0,start));
   const estimated=bytes!==null&&dur>0&&effLength>0
@@ -528,11 +538,10 @@ export function segmentVerdictAnalysis(input={}){
     &&(typeof input.format!=='string'
       ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
         .test(input.format)||input.format.length>80
-      ||/^\s*(Passed|Verdict):/i.test(input.format));
-  const format=typeof input.format==='string'
-    ?cleanLine(input.format)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,80)||null:null;
+      ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+        .test(input.format));
+  const format=!formatBad&&typeof input.format==='string'
+    ?cleanLine(input.format).slice(0,80)||null:null;
   const rawLen=Number(input.endSec)-Number(input.startSec);
   const tinySegment=Number.isFinite(rawLen)&&rawLen>0&&rawLen<0.001;
   const implausibleRate=plan.sourceBytesPerSec!==null
@@ -559,7 +568,7 @@ export function segmentVerdictAnalysis(input={}){
     ||disagree(input.sourceMiB,plan.sourceMiB,0.0011)
     ||boolDis(input.truncatedBySource,plan.truncatedBySource)
     ||boolDis(input.durationKnown,durationKnown);
-  const inconsistentFacts=plan.inconsistentFacts||formatBad
+  let inconsistentFacts=plan.inconsistentFacts||formatBad
     ||callerTotalsDisagree||tinySegment||implausibleRate;
   const readyDisagree=boolDis(input.ready,
     plan.warnings.length===0&&!inconsistentFacts);
@@ -567,34 +576,60 @@ export function segmentVerdictAnalysis(input={}){
     ||plan.lengthSec>cap
     ||(durationKnown&&plan.startSec>=Number(input.durationSec));
   const reasons=[...plan.warnings];
-  if(formatBad)reasons.push('The supplied format fact was non-string, over-long or carried control characters; the cleaned format above replaces it.');
+  if(formatBad)reasons.push('The supplied format fact was non-string, over-long, forged or carried control characters, so it is dropped whole.');
   if(callerTotalsDisagree||readyDisagree)reasons.push('Caller segment totals (length, share, cap use, remaining source, rates or estimated size) disagree with the derived plan; the derived values above replace them.');
-  if(tinySegment)reasons.push('The segment is under a millisecond long — no real-time re-record can capture it as set.');
-  if(implausibleRate)reasons.push('The source byte rate is over 1 Gbps, implausible for a video file; the size estimate is not trusted.');
   if(!blocked&&durationKnown&&plan.endSec<=Number(input.durationSec))
     reasons.push(`Segment is ${plan.lengthSec}s (${plan.pctOfSource}% of the source) and exports by real-time re-recording, so it takes about ${plan.realtimeExportSec}s of wall-clock time.`);
   if(!blocked&&!durationKnown)
     reasons.push('Export can still run: the recorder stops at the real end of the file, but the share of source and size estimate cannot be derived.');
   if(plan.estimatedBytes!==null)
     reasons.push(`Estimated size ${plan.estimatedBytes} bytes assumes the source average bitrate — the re-encode picks its own bitrate, so the real file will differ.`);
-  const verdict=blocked?'Failed — segment cannot be exported as set'
+  let verdict=blocked?'Failed — segment cannot be exported as set'
       :plan.warnings.length||formatBad||callerTotalsDisagree
         ||readyDisagree||tinySegment||implausibleRate
         ?'Warning — exportable, with the notes below'
       :'Ready — segment within the cap';
   if(verdict.startsWith('Ready')&&!inconsistentFacts)
     reasons.push(`Passed: start/end are ordered inside the source, length is ${plan.capUtilisationPct}% of the ${cap}s cap, and ${plan.remainingAfterSec}s of source remains after the segment.`);
+  let callerMismatch=callerTotalsDisagree||readyDisagree;
+  const copyMismatch70=(input.verdict!==undefined
+      &&input.verdict!==null&&input.verdict!==verdict)
+    ||(input.reasons!==undefined&&input.reasons!==null
+      &&(!Array.isArray(input.reasons)
+        ||input.reasons.length!==reasons.length
+        ||input.reasons.some((r,i)=>r!==reasons[i])))
+    ||(input.warnings!==undefined&&input.warnings!==null
+      &&(!Array.isArray(input.warnings)
+        ||input.warnings.length!==plan.warnings.length
+        ||input.warnings.some((r,i)=>r!==plan.warnings[i])))
+    ||boolDis(input.inconsistentFacts,inconsistentFacts)
+    ||boolDis(input.callerMismatch,callerMismatch)
+    ||boolDis(input.callerTotalsDisagree,callerTotalsDisagree)
+    ||boolDis(input.tinySegment,tinySegment)
+    ||boolDis(input.implausibleRate,implausibleRate)
+    ||disagree(input.effectiveLengthMinutes,
+      plan.effectiveLengthMinutes,0.0011)
+    ||disagree(input.realtimeExportSec,plan.realtimeExportSec,0.11)
+    ||(input.estimateNote!==undefined&&input.estimateNote!==null
+      &&input.estimateNote!==plan.estimateNote);
+  if(copyMismatch70){inconsistentFacts=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/warnings/flag copies disagreed with the derived segment plan; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — exportable, with the notes below';}
   return {...plan,durationKnown,format,maxSegmentSec:cap,
+    ready:verdict.startsWith('Ready'),
     inconsistentFacts:inconsistentFacts||readyDisagree,
     callerTotalsDisagree:callerTotalsDisagree||readyDisagree,
-    callerMismatch:callerTotalsDisagree||readyDisagree,
+    callerMismatch,
     tinySegment,implausibleRate,verdict,reasons};
 }
 export function segmentPlanExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?cleanLine(v)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':cleanLine(v).slice(0,300);
   fileName=clean(fileName);
   const a=segmentVerdictAnalysis(input);
   return reportExports({title:'Finalora V10 — Segment Export Plan',

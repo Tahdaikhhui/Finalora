@@ -92,6 +92,22 @@ the first item of the next slice.
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
 
+## Status update 2026-12-19 (Round 75; Round 74 live QA, SW v57)
+
+Round 74 is live (SW v57, per parent; tests 1809/1809,
+margin 255). Parent live QA reported **ALL PASS**; no
+per-item breakdown was reported, so none is invented
+here — the button focus-parity item QA-pending entering
+this pass is covered only by that all-PASS report.
+NOT VERIFIED / still pending: short-viewport ~845×403
+dock, playground auto-load/hand-off per studio,
+A01/V01/A07 file operations/downloads. Compliance
+re-check Round 75: 79/8/0, unchanged, re-counted
+programmatically. Ledger stays 20/100. Next slice:
+playground auto-load per studio, short-viewport dock,
+A01/V01/A07 operations, then 320×568 dark/light and
+keyboard.
+
 ## Status update 2026-12-19 (Round 74; Round 73 live QA, SW v56)
 
 Round 73 is live (SW v56, per parent; tests 1798/1798,

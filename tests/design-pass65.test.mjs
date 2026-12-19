@@ -202,7 +202,7 @@ test('footer nav links: colour, radius, hover/focus plate',()=>{
   must('.site-footer nav a','display','inline-flex');
   must('.site-footer nav a','min-height','44px');
   must('.site-footer nav','flex-wrap','wrap');
-  must('a:hover','text-decoration-thickness','2px');
+  must('a:is(:hover,:focus-visible)','text-decoration-thickness','2px');
 });
 
 test('swatch keyboard focus gets the hover lift',()=>{

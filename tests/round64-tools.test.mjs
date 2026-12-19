@@ -247,8 +247,8 @@ test('C05: caller lies/order mismatch downgrade, no cue text',()=>{
     assert.ok(!out.includes(SECRET));
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .srt');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 75 pass 70: forged name/stamp drop whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
 });
 
 test('D04: descending/caller lies downgrade, bounded omitted',()=>{
@@ -284,8 +284,8 @@ test('D04: descending/caller lies downgrade, bounded omitted',()=>{
     assert.ok(!out.includes(SECRET));
   assert.ok(!ex.txt.includes(BIDI));
   assert.ok(!ex.csv.includes('Passed: fake'));
-  assert.equal(JSON.parse(ex.json).fileName,'forged .pdf');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   const big=extractExports({total:10000,pages:[1]});
   assert.ok(big.csv.length<5000);
   assert.match(big.csv,/omitted_list_shown,100/);

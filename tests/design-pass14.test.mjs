@@ -144,7 +144,7 @@ test('design pass 14: result stage, progress, parity, guards',()=>{
   must('.safe-stage','border-radius','12px');
   must('.safe-stage','overflow','hidden');
   must('.result-table','border-radius','12px');
-  must('.dropzone:hover:not(.drag)','background-color',
+  must('.dropzone:is(:hover,:focus-within):not(.drag)','background-color',
     'color-mix(in srgb,var(--accent)6%,var(--s))');
   must('.dropzone:active','box-shadow','inset 0 2px 8px rgba(0,0,0,.16)');
   must('details','box-shadow','inset 0 3px 0 var(--el)');
@@ -245,7 +245,7 @@ const pctCss=(re,label)=>{const m=css.match(re);
 const edgeLight=pctCss(/body,\.result-table,\.controls,fieldset\{--el:color-mix\(in srgb,var\(--me\)(\d+)%/,'edge light %');
 const edgeDark=pctCss(/html\[data-theme=dark\] :is\(body,\.result-table,\.controls,fieldset\)\{--el:color-mix\(in srgb,var\(--me\)(\d+)%/,'edge dark %');
 const stagePct=pct(/\.tool-out:not\(:empty\)\{[^}]*color-mix\(in srgb,var\(--s2\) (\d+)%,var\(--s\)\)/,'stage %');
-const dropPct=pct(/\.dropzone:hover:not\(\.drag\)\{\s*background-color:color-mix\(in srgb,var\(--accent\)(\d+)%/,'dropzone %');
+const dropPct=pct(/\.dropzone:is\(:hover,:focus-within\):not\(\.drag\)\{\s*background-color:color-mix\(in srgb,var\(--accent\)(\d+)%/,'dropzone %');
 const summaryPct=pct(/(?:summary|\.site-footer nav a):is\(:hover,:focus-visible\)(?:,[^{]*)?\{background:color-mix\(in srgb,var\(--accent\)(\d+)%/,'summary %');
 const favPct=pct(/\.fav-btn\[aria-pressed=true\]\{\s*background:color-mix\(in srgb,var\(--warn\)(\d+)%/,'fav %');
 const favRingPct=pct(/inset 0 0 0 1\.5px color-mix\(in srgb,var\(--warn\)(\d+)%/,'fav ring %');

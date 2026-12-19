@@ -244,7 +244,7 @@ test('design pass 20: sequence depth, guards',()=>{
     '1px solid Highlight','forced-colors');
   must('html:not(.reduce-motion) :is(.swatch,.page-organizer li,.top-nav a,.check-row)',
     'transition','transform .25s var(--es)','hover');
-  must('html:not(.reduce-motion) :is(:is(.page-organizer li,.check-row):is(:hover,:focus-within),.top-nav a:hover)',
+  must('html:not(.reduce-motion) :is(:is(.page-organizer li,.check-row):is(:hover,:focus-within),.top-nav a:is(:hover,:focus-visible))',
     'transform','translateY(-2px)','hover');
   must('.page-organizer li','padding-inline','.5rem','max-width:380px');
   must('.breadcrumb ol','gap','.3rem','max-width:380px');

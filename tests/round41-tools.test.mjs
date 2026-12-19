@@ -143,8 +143,8 @@ test('V10: derived cap/estimate facts, passed reason, exports',()=>{
   assert.equal(ex.analysis.inconsistentFacts,false);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
-  assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 75 pass 70: forged stamp drops whole
+  assert.ok(!ex.markdown.includes('Verdict: forged'));
 });
 
 test('V10 hostile: absurd/fractional facts downgrade Ready',()=>{

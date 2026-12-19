@@ -5,6 +5,29 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 75 docs/QA; Round 74 live QA, SW v57; score unchanged)
+
+Round 74 is live (service worker v57, per parent; tests
+1809/1809, CSS margin 255 per parent). Parent live QA of
+that deployed revision reported **ALL PASS**. No per-item
+breakdown was reported, so none is invented here: the
+button focus-parity item QA-pending entering this pass is
+covered only by that all-PASS report, with no separate
+per-item claim recorded.
+
+- **PASS (as reported, all-PASS):** Round 74 live QA, SW v57.
+- **NOT VERIFIED:** short-viewport dock ~845×403.
+- **NOT VERIFIED:** playground auto-load/hand-off per studio.
+- **NOT VERIFIED:** A01/V01/A07 file operations/downloads live.
+
+**Score stays 20/100.** No check moves, none inflated.
+Compliance re-check Round 75: table rows re-counted
+programmatically (status cell of every table row parsed),
+79 Done / 8 Partial / 0 Missing of 87, unchanged, same
+8 partials. Next slice: playground auto-load per studio,
+short-viewport dock, A01/V01/A07 file operations, then
+320×568 and keyboard.
+
 ## Evidence added 2026-12-19 (Round 74 docs/QA; Round 73 live QA, SW v56; score unchanged)
 
 Round 73 is live (service worker v56, per parent; tests

@@ -160,7 +160,7 @@ test('real usage: .btn anchor + button, primary + plain',()=>{
 
 test('four hover-only rules gain focus-visible parity, values unchanged',()=>{
   const joins=[
-    ':is(.btn,.dropzone):is(:hover,:focus-visible),.dropzone.drag',
+    ':is(.btn,.dropzone):is(:hover,:focus-visible,:focus-within),.dropzone.drag',
     'html:not(.reduce-motion) .btn:is(:hover,:focus-visible){transform:translateY(-1px)}',
     'html:not(.reduce-motion) .btn.primary:is(:hover,:focus-visible){box-shadow:'
       +'inset 0 1px 0 rgba(255,255,255,.4),inset 0 -10px 16px rgba(0,0,0,.22),'
@@ -185,7 +185,7 @@ test('four hover-only rules gain focus-visible parity, values unchanged',()=>{
   // Tint + border ungated, like summary/breadcrumb plates.
   must('.btn:not(.primary):is(:hover,:focus-visible)','background',
     'color-mix(in srgb,var(--accent)9%,var(--s))');
-  must(':is(.btn,.dropzone):is(:hover,:focus-visible)','border-color',
+  must(':is(.btn,.dropzone):is(:hover,:focus-visible,:focus-within)','border-color',
     'var(--accent-text)');
   // House parity pattern it now matches.
   must('html:not(.reduce-motion) .fav-btn:is(:hover,:focus-visible)',
@@ -276,7 +276,7 @@ test('320px, RTL, forced-colours, print, reduced-motion guards',()=>{
   // RTL: none of the four joined rules sets physical
   // geometry, motion beyond the gated lift, or a
   // forced-colour opt-out.
-  const joined=[':is(.btn,.dropzone):is(:hover,:focus-visible)',
+  const joined=[':is(.btn,.dropzone):is(:hover,:focus-visible,:focus-within)',
     'html:not(.reduce-motion) .btn:is(:hover,:focus-visible)',
     'html:not(.reduce-motion) .btn.primary:is(:hover,:focus-visible)',
     '.btn:not(.primary):is(:hover,:focus-visible)'];

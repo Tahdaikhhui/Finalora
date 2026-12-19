@@ -93,7 +93,7 @@ test('css budget: pass 13 stays under the 13,200 guard',()=>{
   // Consolidation invariants from earlier passes must not creep back.
   assert.ok(!rules.some(r=>r.sels.filter(x=>x==='kbd').length>1),
     'duplicate kbd selector returned');
-  must('summary:hover','color','var(--accent-text)');
+  must('summary:is(:hover,:focus-visible)','color','var(--accent-text)');
   must('summary::marker','color','var(--accent-text)');
   for(const sel of ['.hint','.slogan','.drop-hint','.breadcrumb'])
     must(sel,'color','var(--mu)');

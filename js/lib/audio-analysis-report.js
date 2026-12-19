@@ -18,20 +18,33 @@ export const LOUDNESS_TARGETS=[
   {id:'broadcast',label:'Broadcast (EBU R128)',lufs:-23},
 ];
 
+// Round 75 pass 70 (A11): non-number integrated/peak facts are
+// unmeasurable (boolean true previously invented 1 LUFS), and a
+// forged/bidi/control target id/label drops whole instead of
+// exporting; the target list is bounded.
 export function loudnessTargetPlan({integratedLufs,peakDb}={},
     targets=LOUDNESS_TARGETS){
   // null/'' mean silence/below-gate in report records; Number(null)===0
   // would invent target gains for silence, so they stay unmeasurable.
-  const integrated=integratedLufs===null||integratedLufs===''||integratedLufs===undefined
-    ?NaN:Number(integratedLufs);
-  const peak=peakDb===null||peakDb===''||peakDb===undefined?NaN:Number(peakDb);
-  const measurable=Number.isFinite(integrated);
-  return targets.map(t=>{
-    const target=finite(t?.lufs,'target lufs');
-    if(!measurable)return {id:t.id,label:t.label,targetLufs:target,
+  const integrated=typeof integratedLufs==='number'
+    ?integratedLufs:NaN;
+  const peak=typeof peakDb==='number'?peakDb:NaN;
+  const measurable=Number.isFinite(integrated)
+    &&integrated<=0&&integrated>=-70;
+  const clean70=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':oneLine(v).slice(0,300);
+  return (Array.isArray(targets)?targets:[]).slice(0,20).map(t=>{
+    const target=typeof t?.lufs==='number'
+      &&Number.isFinite(t.lufs)&&t.lufs<=0&&t.lufs>=-70
+      ?t.lufs:null;
+    const id=clean70(t?.id),label=clean70(t?.label);
+    if(!measurable||target===null)return {id,label,targetLufs:target,
       gainDb:null,resultingPeakDb:null,verdict:'Not measurable — integrated loudness is below the BS.1770 gate (silence or near-silence).'};
     const gain=round(target-integrated,2);
-    const resultingPeak=Number.isFinite(peak)?round(peak+gain,2):null;
+    const resultingPeak=Number.isFinite(peak)&&peak<=0&&peak>=-120
+      ?round(peak+gain,2):null;
     const verdict=resultingPeak===null
       ?'Peak unknown — check headroom before applying this gain.'
       :resultingPeak>-1
@@ -39,7 +52,7 @@ export function loudnessTargetPlan({integratedLufs,peakDb}={},
         :Math.abs(gain)<0.5?'Already within 0.5 LU of this target.'
         :gain>0?'Plain gain reaches the target with peak headroom to spare.'
         :'Turning down reaches the target; no clipping risk from gain reduction.';
-    return {id:t.id,label:t.label,targetLufs:target,gainDb:gain,
+    return {id,label,targetLufs:target,gainDb:gain,
       resultingPeakDb:resultingPeak,verdict};
   });
 }
@@ -279,10 +292,34 @@ export function audioQualityExports(input,{fileName='',generatedAt=null}={}){
 // target derived. Stamp/name string-only, control-cleaned.
 const strictLine49=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim():'';
+// Round 75 pass 70 (A11): caller verdict/reasons/flag/headroom/
+// crest/gated/nearest/plain-gain/target copies that disagree
+// downgrade (previously Passed); forged/bidi/control name/stamp
+// drop whole in exports (SECRET previously exported).
 export function loudnessAnalysis({integratedLufs=null,
     momentaryMaxLufs=null,shortTermMaxLufs=null,peakDb=null,
     rmsDbPerChannel=[],gatedBlockCount=null,blockCount=null,
-    relativeGateLufs=null,sampleRate=null}={}){
+    relativeGateLufs=null,sampleRate=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    callerFactsConsistent:callerConsistent=null,
+    headroomDb:callerHeadroom=null,channelCount:callerChannels=null,
+    crestFactorDb:callerCrest=null,
+    shortTermMinusIntegratedLu:callerShortDelta=null,
+    momentaryMinusShortTermLu:callerMomentaryDelta=null,
+    gatedSharePct:callerGatedShare=null,
+    samplePeakDbfs:callerPeakCopy=null,
+    gatedOutBlocks:callerGatedOut=null,
+    gatedOutPct:callerGatedOutPct=null,
+    quietestRmsDbfs:callerQuietest=null,
+    loudestRmsDbfs:callerLoudest=null,
+    rmsSpreadDb:callerSpread=null,
+    channelsSupplied:callerSupplied=null,
+    nearestTarget:callerNearest=null,
+    nearestTargetGainDb:callerNearestGain=null,
+    plainGainTargets:callerPlainGain=null,
+    targets:callerTargets=null}={}){
   const integrated=numOrNull(integratedLufs),peak=numOrNull(peakDb);
   const momentary=numOrNull(momentaryMaxLufs),
     shortTerm=numOrNull(shortTermMaxLufs);
@@ -317,7 +354,7 @@ export function loudnessAnalysis({integratedLufs=null,
       &&(typeof sampleRate!=='number'||sampleRate!==Math.floor(sampleRate)
         ||sampleRate<8000||sampleRate>768000))
     ||(integrated!==null&&gated===0);
-  const inconsistent=badType||(gated!==null&&blocks!==null&&!gatedOk)
+  let inconsistent=badType||(gated!==null&&blocks!==null&&!gatedOk)
     ||(shortTerm!==null&&integrated!==null&&!shortDeltaOk)
     ||(momentary!==null&&shortTerm!==null&&!momentaryOk)
     ||(peak!==null&&loudestRms!==null&&!crestOk)
@@ -349,14 +386,14 @@ export function loudnessAnalysis({integratedLufs=null,
     reasons.push('The relative gate sits above integrated loudness, which cannot happen in one BS.1770 measurement — check the measurement facts.');
   if(badType)
     reasons.push('Some loudness facts are non-numeric, fractional, or beyond plausible decoded audio (integrated/momentary/short-term above 0 or below −70 LUFS, peak outside −120…0 dBFS, over 32 channels, absurd block counts, or a sample rate outside 8–768 kHz), so the verdict is downgraded instead of presenting them as measured.');
-  const verdict=peak!==null&&peak>=0?'Failed — sample peak at full scale'
+  let verdict=peak!==null&&peak>=0?'Failed — sample peak at full scale'
     :integrated===null?'Warning — loudness below the gate'
     :peak===null||peak>-1?'Warning — little or unknown headroom'
     :inconsistent?'Warning — measurement facts are inconsistent'
     :'Passed — loudness and headroom measured';
   if(verdict.startsWith('Passed'))
     reasons.push(`Passed: integrated ${round(integrated,1)} LUFS with ${round(-peak,2)} dB of sample-peak headroom${crestOk?`, crest factor ${round(peak-loudestRms,2)} dB`:''} — loudness and headroom checks passed on the decoded signal.`);
-  return {integratedLufs:integrated,momentaryMaxLufs:momentary,
+  const derived={integratedLufs:integrated,momentaryMaxLufs:momentary,
     shortTermMaxLufs:shortTerm,samplePeakDbfs:peak,
     headroomDb:peak===null?null:round(-peak,2),
     rmsDbPerChannel:rms,channelCount:rms.length,
@@ -383,10 +420,62 @@ export function loudnessAnalysis({integratedLufs=null,
       Math.abs(x.gainDb)<Math.abs(m.gainDb)?x:m,targets[0]).gainDb,
     plainGainTargets:integrated===null?null:plainGain,
     verdict,reasons};
+  const dis70=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const disB70=(v,d)=>v!==null&&v!==undefined
+    &&(typeof v!=='boolean'||v!==d);
+  const callerMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB70(callerInc,inconsistent)
+    ||disB70(callerMismatchCopy,false)
+    ||disB70(callerConsistent,true)
+    ||dis70(callerHeadroom,derived.headroomDb)
+    ||dis70(callerChannels,derived.channelCount,0)
+    ||dis70(callerCrest,derived.crestFactorDb)
+    ||dis70(callerShortDelta,derived.shortTermMinusIntegratedLu)
+    ||dis70(callerMomentaryDelta,derived.momentaryMinusShortTermLu)
+    ||dis70(callerGatedShare,derived.gatedSharePct,0.11)
+    ||dis70(callerPeakCopy,peak)
+    ||dis70(callerGatedOut,derived.gatedOutBlocks,0)
+    ||dis70(callerGatedOutPct,derived.gatedOutPct,0.11)
+    ||dis70(callerQuietest,derived.quietestRmsDbfs)
+    ||dis70(callerLoudest,loudestRms)
+    ||dis70(callerSpread,derived.rmsSpreadDb)
+    ||dis70(callerSupplied,derived.channelsSupplied,0)
+    ||(callerNearest!==null&&callerNearest!==undefined
+      &&callerNearest!==derived.nearestTarget)
+    ||dis70(callerNearestGain,derived.nearestTargetGainDb)
+    ||dis70(callerPlainGain,derived.plainGainTargets,0)
+    ||(callerTargets!==null&&callerTargets!==undefined
+      &&(!Array.isArray(callerTargets)
+        ||callerTargets.length!==targets.length
+        ||callerTargets.some((x,i)=>!x||x.id!==targets[i].id
+          ||x.label!==targets[i].label
+          ||dis70(x.targetLufs,targets[i].targetLufs)
+          ||dis70(x.gainDb,targets[i].gainDb)
+          ||dis70(x.resultingPeakDb,targets[i].resultingPeakDb)
+          ||x.verdict!==targets[i].verdict)));
+  if(callerMismatch){inconsistent=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/derived loudness copies disagreed with the measured facts; derived values above replace them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — measurement facts are inconsistent';}
+  return {...derived,inconsistentFacts:inconsistent,
+    callerMismatch,callerFactsConsistent:!callerMismatch,
+    verdict,reasons};
 }
 export function loudnessExports(input,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName);
-  generatedAt=strictLine49(generatedAt)||null;
+  const strip70=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':oneLine(v).slice(0,300);
+  fileName=strip70(fileName);
+  generatedAt=strip70(generatedAt)||null;
   const a=loudnessAnalysis(input);
   return reportExports({title:'Finalora A11 — Loudness Report',
     tool:'Finalora A11 Loudness Meter',fileName,generatedAt,analysis:a,
@@ -412,6 +501,7 @@ export function loudnessExports(input,{fileName='',generatedAt=null}={}){
       ['nearest_target',a.nearestTarget],
       ['nearest_target_gain_db',a.nearestTargetGainDb],
       ['inconsistent_facts',a.inconsistentFacts],
+      ['caller_mismatch',a.callerMismatch],
       ['sample_rate',a.sampleRate],['verdict',a.verdict]]),
     lines:[`Integrated: ${a.integratedLufs??'below gate'} LUFS · Sample peak: ${a.samplePeakDbfs??'—'} dBFS · Headroom: ${a.headroomDb??'—'} dB`,
       `Gated blocks: ${a.gatedBlockCount??'—'} of ${a.blockCount??'—'} (${a.gatedSharePct??'—'}%) · Crest factor: ${a.crestFactorDb??'—'} dB · Plain-gain targets: ${a.plainGainTargets??'—'} of ${a.targets.length}`],

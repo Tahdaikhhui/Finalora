@@ -188,7 +188,12 @@ export function zipPackagePlan(files,{folder='delivery',
     }
     seen.add(entryName.toLowerCase());
     const ext=(String(f?.name??'').match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
-    return {name:String(f?.name??'').replace(/[\r\n]+/g,' ').trim(),
+    const rawName=typeof f?.name==='string'?f.name:'';
+    const nameBad70=/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(rawName)
+      ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(rawName)
+      ||rawName.length>300;
+    return {name:nameBad70?''
+        :rawName.replace(/[\r\n]+/g,' ').trim(),
       entryName,sizeBytes:size,
       renamed:entryName!==base,likelyStored:STORED_EXTS.has(ext)};
   });
@@ -201,7 +206,7 @@ export function zipPackagePlan(files,{folder='delivery',
     ...(totalBytes>maxTotalBytes
       ?[`Total ${totalBytes} bytes exceeds the ${maxTotalBytes}-byte local ZIP guard — package in smaller batches.`]:[]),
     ...(renamed?[`Duplicate/sanitised names: ${renamed} entr${renamed===1?'y':'ies'} will be numbered (-2, -3…) inside the ZIP.`]:[]),
-    ...(empty.length?[`Empty (0-byte) file(s): ${empty.map(e=>e.name).join(', ')}.`]:[]),
+    ...(empty.length?[`Empty (0-byte) file(s): ${empty.slice(0,5).map(e=>e.name||e.entryName).join(', ')}${empty.length>5?` and ${empty.length-5} more`:''}.`]:[]),
     ...(totalBytes>0&&storedBytes/totalBytes>0.9
       ?['Over 90% of the package is already-compressed media/documents — expect little deflate saving; entries that would not shrink are stored as-is.']:[]),
   ];
@@ -232,6 +237,12 @@ const numOrNullSafe=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 // names stripped of bidi/forged labels, duplicate-name list and
 // export entry rows bounded with true counts, forged stamp
 // stripped in exports.
+// Round 75 pass 70 (E08): caller verdict/reasons/warnings/flag/
+// largest/duplicate-list copies that disagree and a reserved
+// or path-bearing entry name downgrade (previously Ready);
+// forged/bidi/control folder/entry/name/stamp drop whole and
+// arbitrary caller plan fields are no longer spread into the
+// analysis/exports (SECRET previously exported).
 export function zipPackageAnalysis(plan){
   if(!plan||typeof plan!=='object'||!Array.isArray(plan.entries))
     throw new Error('A ZIP package plan is required.');
@@ -239,12 +250,17 @@ export function zipPackageAnalysis(plan){
     throw new Error('Plan entries list is implausibly large.');
   const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
   let invalidEntries=0;
-  const cleanName=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/(^|\/)(Passed|Verdict):\s*/i,'$1');
+  const segBad70=v=>typeof v!=='string'||v.length>300
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v);
+  const cleanName=(v,segFallback='file')=>
+    typeof v!=='string'||v===''?''
+    :v.split('/').map(seg=>segBad70(seg)?segFallback
+      :seg.replace(/[\r\n]+/g,' ').trim()).join('/');
   const nameBad=v=>typeof v==='string'
-    &&(/[\u202a-\u202e\u2066-\u2069]/.test(v)
-      ||/^\s*(Passed|Verdict):/i.test(v)||v.length>300);
+    &&(segBad70(v)
+      ||v.split('/').some(seg=>segBad70(seg)
+        ||WINDOWS_RESERVED.test(seg.trim())));
   const pathBad=v=>typeof v==='string'
     &&(/(^|\/)\.\.(\/|$)/.test(v.replace(/\\/g,'/'))
       ||/^[a-zA-Z]:[\\/]/.test(v)||v.startsWith('/'));
@@ -256,7 +272,8 @@ export function zipPackageAnalysis(plan){
       ||[e?.name,e?.entryName].some(v=>v!==undefined
         &&(typeof v!=='string'
           ||/[\u0000-\u001f\u007f]/.test(v)||nameBad(v)))
-      ||pathBad(e?.entryName))
+      ||pathBad(e?.entryName)||pathBad(e?.name)
+      ||(typeof e?.name==='string'&&/[\\/]/.test(e.name)))
       invalidEntries++;
     const entryName=cleanName(e?.entryName).slice(0,300)||'file';
     const ext=(entryName.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
@@ -264,7 +281,7 @@ export function zipPackageAnalysis(plan){
     if(e?.likelyStored!==undefined
       &&(typeof e.likelyStored!=='boolean'
         ||e.likelyStored!==stored))invalidEntries++;
-    return {name:cleanName(e?.name).slice(0,300),entryName,
+    return {name:cleanName(e?.name,'').slice(0,300),entryName,
       sizeBytes:Number.isFinite(raw)?Math.floor(Math.max(0,raw)):0,
       renamed:e?.renamed===true,likelyStored:stored,
       callerSharePct:numOrNullSafe(e?.sharePct)};});
@@ -274,7 +291,9 @@ export function zipPackageAnalysis(plan){
     empty=entries.filter(e=>e.sizeBytes===0),
     storedBytes=entries.filter(e=>e.likelyStored)
       .reduce((s,e)=>s+e.sizeBytes,0),
-    folder=sanitizeZipPath(oneLine(plan.folder)||'delivery');
+    folder=typeof plan.folder==='string'&&nameBad(plan.folder)
+      ?'delivery'
+      :sanitizeZipPath(oneLine(plan.folder)||'delivery');
   for(const e of entries){
     e.sharePct=totalBytes>0?round(e.sizeBytes/totalBytes*100,1):0;
     if(e.callerSharePct!==null
@@ -307,7 +326,7 @@ export function zipPackageAnalysis(plan){
   const nearMis=(v,d,tol=0.011)=>v!==undefined&&v!==null
     &&(typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=mismatch(plan.count,count)
+  let callerMismatch=mismatch(plan.count,count)
     ||mismatch(plan.totalBytes,totalBytes)
     ||mismatch(plan.renamed,renamed)
     ||mismatch(plan.emptyCount,empty.length)
@@ -331,8 +350,19 @@ export function zipPackageAnalysis(plan){
       &&plan.duplicateEntryNames!==null
       &&(!Array.isArray(plan.duplicateEntryNames)
         ||plan.duplicateEntryNames.length
-          !==duplicateEntryNames.length));
-  const inconsistent=guardInvalid||invalidEntries>0||callerMismatch||
+          !==Math.min(50,duplicateEntryNames.length)
+        ||plan.duplicateEntryNames.some((x,i)=>
+          x!==duplicateEntryNames[i])))
+    ||mismatch(plan.duplicateEntryNameCount,
+      duplicateEntryNames.length)
+    ||mismatch(plan.duplicateEntryNamesTruncated,
+      duplicateEntryNames.length>50)
+    ||mismatch(plan.invalidEntries,invalidEntries)
+    ||(plan.warnings!==undefined&&plan.warnings!==null
+      &&(!Array.isArray(plan.warnings)
+        ||plan.warnings.length!==warnings.length
+        ||plan.warnings.some((x,i)=>x!==warnings[i])));
+  let inconsistent=guardInvalid||invalidEntries>0||callerMismatch||
     (plan.folder!==undefined&&oneLine(plan.folder)!==folder);
   const storedPct=totalBytes>0?round(storedBytes/totalBytes*100,1):0;
   const largest=entries.reduce((m,e)=>
@@ -345,7 +375,34 @@ export function zipPackageAnalysis(plan){
     reasons.push(`Passed: ${count} file(s), ${totalBytes} bytes into ${folder}/ — within the ${maxTotalBytes}-byte local ZIP guard, no renames or empty files.`);
   if(count&&storedPct<=90)
     reasons.push(`${storedPct}% of the package looks already-compressed (stored as-is); the rest may deflate — the real saving is measured only after packaging.`);
-  return {...plan,folder,entries,count,totalBytes,renamed,
+  let verdict=!count?'Failed — nothing to package'
+      :overGuard?'Failed — over the local ZIP guard'
+      :(warnings.length||inconsistent)
+        ?'Warning — packageable, with the notes below'
+      :'Ready — package plan is sound';
+  const largestEntry=largest?{entryName:largest.entryName,
+    sizeBytes:largest.sizeBytes,sharePct:largest.sharePct}:null;
+  const copyMismatch70=(plan.verdict!==undefined
+      &&plan.verdict!==null&&plan.verdict!==verdict)
+    ||(plan.reasons!==undefined&&plan.reasons!==null
+      &&(!Array.isArray(plan.reasons)
+        ||plan.reasons.length!==reasons.length
+        ||plan.reasons.some((x,i)=>x!==reasons[i])))
+    ||mismatch(plan.inconsistentFacts,inconsistent)
+    ||mismatch(plan.callerMismatch,callerMismatch)
+    ||(plan.largestEntry!==undefined&&plan.largestEntry!==null
+      &&(!largestEntry||typeof plan.largestEntry!=='object'
+        ||plan.largestEntry.entryName!==largestEntry.entryName
+        ||plan.largestEntry.sizeBytes!==largestEntry.sizeBytes
+        ||nearMis(plan.largestEntry.sharePct,
+          largestEntry.sharePct,0.11)));
+  if(copyMismatch70){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag/largest-entry copies disagreed with the entries; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — packageable, with the notes below';}
+  return {folder,entries,count,totalBytes,renamed,
     emptyCount:empty.length,likelyStoredBytes:storedBytes,
     overGuard,maxTotalBytes,warnings,storedPct,
     totalMiB:round(totalBytes/1048576,3),
@@ -357,17 +414,11 @@ export function zipPackageAnalysis(plan){
     duplicateEntryNameCount:duplicateEntryNames.length,
     duplicateEntryNamesTruncated:duplicateEntryNames.length>50,
     invalidEntries,callerMismatch,
-    inconsistentFacts:inconsistent,
-    largestEntry:largest?{entryName:largest.entryName,
-      sizeBytes:largest.sizeBytes,sharePct:largest.sharePct}:null,
+    inconsistentFacts:inconsistent,largestEntry,
     totalGiB:round(totalBytes/1073741824,3),
     guardHeadroomBytes:maxTotalBytes-totalBytes,
     emptyPct:count?round(empty.length/count*100,1):null,
-    verdict:!count?'Failed — nothing to package'
-      :overGuard?'Failed — over the local ZIP guard'
-      :(warnings.length||inconsistent)
-        ?'Warning — packageable, with the notes below'
-      :'Ready — package plan is sound',reasons};
+    verdict,reasons};
 }
 
 export function zipPackageExports(plan,{generatedAt=null}={}){
@@ -404,10 +455,11 @@ export function zipPackageExports(plan,{generatedAt=null}={}){
       ...shown.map(e=>`- ${e.entryName} (${e.sizeBytes} bytes, ${e.sharePct}%${e.renamed?', renamed to avoid a collision':''})`),
       '',limitations,''].join('\n'),
     json:JSON.stringify({tool:'Finalora E08 ZIP package plan',
-      generatedAt:(typeof generatedAt==='string'?generatedAt:'')
-        .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-        .trim().replace(/^(Passed|Verdict):\s*/i,'')
-        .slice(0,300)||null,
+      generatedAt:typeof generatedAt!=='string'
+        ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+        ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(generatedAt)
+        ?null:generatedAt.replace(/[\r\n]+/g,' ').trim()
+          .slice(0,300)||null,
       ...a,entries:shown,entriesTruncated,limitations},null,2)};
 }
 
