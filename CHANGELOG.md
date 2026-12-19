@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.x — Live through Round 67 (SW v50); Round 68 local, pending push
+## 1.1.x — Live through Round 68 (SW v51); Round 69 local, pending push
+
+### Round 69 (playground banner rows + design/tool pass 64 + QA evidence; local, pending push)
+- **QA evidence:** Round 68 live QA (SW v51, 2026-12-19) recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A: A01 + I01 pre-file playground hint visible verbatim PASS, SW update toast PASS, homepage clean PASS. Short-viewport dock, A01/V01/A07 file operations/downloads and playground file auto-load per studio remain **NOT VERIFIED** live — hint visibility is pre-file copy evidence only, not a file hand-off. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows) and spot-checked, unchanged; same 8 partials. Stale-pin fix: `tests/round57-compliance.test.mjs` changelog pin and in-app Changelog copy in `js/lib/i18n-longform.js` re-synced (was live through Round 66 / Round 67 pending, now live through Round 68 / Round 69 pending) — no new catalogue keys from this slice.
+- **Design pass 64:** playground session banner (`.status` with element children) now stacks line / privacy hint / controls as full-width rows instead of squeezing side-by-side with UA margins and a nested tray — worst at 320px; existing tokens only, no new colours/classes/motion. CSS 12,855→**12,892 gzip-9, margin 308** vs unchanged 13,200 guard; 120 contrast pairs all ≥4.5:1 (worst 4.70:1). No screenshot — rendered stacking wants live eyeball.
+- **Tool deepening pass 64 (V02/A04/I04/C08/D08/E06, measured thinnest eligible, one per studio):** derived-not-trusted, hostile downgrade (incl. A04 NaN-percent and C08 48,000-wpm Ready cases), forged/bidi dropped whole, bounded export lists with true counts (E06 CSV/JSON inventory intentionally unbounded), fuller exports, text/SECRET never exported. No new i18n keys; two lazy export-hash pins + round58 I04 pin updated.
+- Integration: `SW_VERSION` v51→v52. Tests **1749/1749**. Catalogue total unchanged **3,668**. Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 69 (parent pushes live, then QA banner stacking + playground auto-load).
 
 ### Round 68 (playground all studios + pre-file hint + design/tool pass 63; local, pending push)
 - **Playground extended to all six studios:** Image, Caption, Document and Delivery join Audio/Video — one in-memory session file per studio, auto-loaded across that studio's tools (seed-only where a tool genuinely needs two files: I11 compare, C11 merge; pair-gated D02 merge/E10; type/limit/empty gates honest, blocked files stay in session). Memory only, never uploaded/saved, lost on reload. +64 catalogue keys (total 3,604→**3,668**). Lazy targets re-baselined for wiring+catalogue (caption 45,300, document 44,200, delivery 51,200 measured; 55,000 budgets untouched).

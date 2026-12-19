@@ -29,8 +29,8 @@ with evidence that feeds the 20-check quality ledger
   a tool that guesses, hangs, or fails silently fails it.
 - Numbers inherited from build rounds move every round — do not
   score against a stale baseline. Latest recorded live state
-  (2026-12-19): SW v48 live (Round 65), compliance 79/8/0
-  (re-checked Round 66), ledger 20/100; the last CI figure
+  (2026-12-19): SW v51 live (Round 68), compliance 79/8/0
+  (re-checked Round 69), ledger 20/100; the last CI figure
   recorded here is run #3 GREEN 1624/1624 at the Round 64 push
   (`c0b87de`, SW v47). QA records the frozen values (deployed
   SHA, SW version, test/CI counts) in Session 0 for the
@@ -88,6 +88,36 @@ the first item of the next slice.
    (SW v48) PASS — A01/V01 metadata-removal panels + honest
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
+
+## Status update 2026-12-19 (Round 69; Round 68 live QA, SW v51)
+
+Round 68 is live (service worker v51); parent live QA of that
+revision reported: A01 + I01 pre-file playground hint visible
+verbatim PASS, SW update toast PASS, homepage clean PASS.
+Recorded as reported — no further results are claimed. In
+particular:
+
+- The hint PASS closes the Round 67 pre-file wording gap for
+  the two pages observed (A01, I01). It is copy/discoverability
+  evidence only: **playground file auto-load per studio is
+  still NOT VERIFIED live** — add to the next live pass, with
+  synthetic files, one hand-off per studio (choose in one
+  tool, confirm auto-load in a same-studio tool, banner
+  name/size/studio, Switch/Remove, cap gate, studio isolation).
+- Item 7 (dock overlay at 845×403 short viewport) is **still
+  pending / NOT VERIFIED**: the Round 68 pass did not cover
+  that viewport. It remains step 0 (first) of the next slice.
+- A01 / V01 / A07 **file operations and downloads remain
+  UNVERIFIED** live; pre-file panel/hint PASSes are
+  discoverability/copy evidence only. Session 4 synthetic
+  journeys still owe these.
+- Compliance re-check Round 69: table rows re-counted
+  programmatically, 79 Done / 8 Partial / 0 Missing of 87,
+  unchanged, same 8 partials. Ledger stays 20/100 — no check
+  moves on spot-check evidence.
+- Session 0 for the next pass must freeze the then-deployed
+  SHA + SW version (v51 is the Round 68 baseline; Round 69
+  will supersede it once pushed) before scoring anything.
 
 ## Status update 2026-12-19 (Round 67; Round 66 live QA, SW v49)
 

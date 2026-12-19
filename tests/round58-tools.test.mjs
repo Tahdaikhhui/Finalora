@@ -139,7 +139,7 @@ test('I04: caller lies/strip/unrounded share downgrade',()=>{
   assert.ok(noPassed(quarter));
 });
 
-test('I04: clean Ready + Passed:, forged name/stamp stripped',()=>{
+test('I04: clean Ready + Passed:, forged name/stamp dropped whole (Round 69 pass 64)',()=>{
   const base={imgW:1000,imgH:1000,x:100,y:100,width:800,
     height:800};
   const ok=cropAnalysis({...base,leftMargin:100,topMargin:100,
@@ -150,8 +150,8 @@ test('I04: clean Ready + Passed:, forged name/stamp stripped',()=>{
   assert.equal(ok.callerMismatch,false);
   const ex=cropExports(base,{fileName:'Passed: fake.png',
     generatedAt:'Verdict: forged'});
-  assert.equal(JSON.parse(ex.json).fileName,'fake.png');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.match(ex.csv,/left_margin,100/);
   assert.match(ex.csv,/source_extreme_strip,false/);
 });

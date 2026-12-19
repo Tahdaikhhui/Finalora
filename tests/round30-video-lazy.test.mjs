@@ -145,7 +145,7 @@ test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
      'thumbnailGenExports']);
 });
 
-test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (67: V04/V06 pass-62 + V06 honest-name export title; 66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (69: V02 pass-64; 67: V04/V06 pass-62 + V06 honest-name export title; 66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -168,7 +168,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
       fitH:720,padX:0,padY:0,fillCropW:1280,fillCropH:720,
       fillRetainedPercent:100,verdict:'Same aspect'}],
     {width:1920,height:1080,fileName:'clip.mp4',generatedAt:at})),
-    '63f9709ff054086040516dba2dae5da54e2faac4d3a135dba670badab012821c');
+    'c4054522896e8446eb3498a5455a5158fdc4e23c093d660a9e51edb702088d58'); // Round 69 pass 64: V02 preset deepening changed bytes on purpose
   assert.equal(h(geometry.aspectRatioExports(
     {width:1920,height:1080,crops:[{name:'16:9',width:1920,height:1080},
       {name:'9:16',width:608,height:1080},

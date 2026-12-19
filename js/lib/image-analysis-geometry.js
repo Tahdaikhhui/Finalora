@@ -191,6 +191,10 @@ export function resizeExports(input,{fileName='',generatedAt=null}={}){
 // kept-share verdict thresholds use the unrounded share (24.96%
 // previously rounded to 25.0% and passed); forged name/stamp
 // labels stripped in exports.
+// Round 69 pass 64 (I04): caller source-megapixel/RGBA/min-max-
+// dimension/diagonal/requested-rectangle/flag copies that
+// disagree downgrade (previously Ready); forged/bidi name/stamp
+// dropped whole in exports (payload never exported).
 export function cropAnalysis({imgW,imgH,x=0,y=0,width,height,
     format='image/png',keptPct:callerKept=null,
     removedPct:callerRemoved=null,cropPixels:callerCropPx=null,
@@ -202,7 +206,8 @@ export function cropAnalysis({imgW,imgH,x=0,y=0,width,height,
     widthKeptPct:callerWK=null,heightKeptPct:callerHK=null,
     centreXPct:callerCX=null,centreYPct:callerCY=null,
     edgesTouched:callerEdges=null,orientation:callerOrient=null,
-    fullFrame:callerFull=null,touchesEdge:callerTouch=null}={}){
+    fullFrame:callerFull=null,touchesEdge:callerTouch=null,
+    ...caller}={}){
   const iw=Math.floor(finite(imgW,'imgW')),
     ih=Math.floor(finite(imgH,'imgH'));
   if(iw<1||ih<1)throw new Error('imgW and imgH must be positive.');
@@ -261,7 +266,25 @@ export function cropAnalysis({imgW,imgH,x=0,y=0,width,height,
       &&callerOrient!==orient)
     ||disB(callerFull,cx===0&&cy===0&&cw===iw&&ch===ih)
     ||disB(callerTouch,cx===0||cy===0||right===0||bottom===0)
-    ||disB(callerClamped,clamped);
+    ||disB(callerClamped,clamped)
+    ||dis(caller.sourceMegapixels,round(iw*ih/1e6,2),0.06)
+    ||dis(caller.cropRgbaMiB,round(cw*ch*4/1048576,2),0.06)
+    ||dis(caller.sourceRgbaMiB,round(iw*ih*4/1048576,1),0.11)
+    ||dis(caller.minCropDimension,Math.min(cw,ch),0)
+    ||dis(caller.maxCropDimension,Math.max(cw,ch),0)
+    ||dis(caller.diagonalPx,round(Math.hypot(cw,ch),1))
+    ||dis(caller.sourceDiagonalPx,round(Math.hypot(iw,ih),1))
+    ||dis(caller.requestedX,rx,0)||dis(caller.requestedY,ry,0)
+    ||dis(caller.requestedWidth,rw,0)
+    ||dis(caller.requestedHeight,rh,0)
+    ||disB(caller.invalidRequest,invalidRequest)
+    ||disB(caller.fractionalFacts,fractional)
+    ||disB(caller.extremeAspect,extremeAspect)
+    ||disB(caller.sourceExtremeStrip,sourceExtremeStrip)
+    ||disB(caller.tinyCrop,tinyCrop)
+    ||disB(caller.tooLarge,tooLarge)
+    ||'verdict' in caller||'reasons' in caller
+    ||'inconsistentFacts' in caller||'callerMismatch' in caller;
   if(callerMismatch||tinyCrop||sourceExtremeStrip)inconsistent=true;
   const verdict=tooLarge?'Failed — crop exceeds the canvas guard'
       :keptTrue<5?'Warning — crop keeps under 5% of the pixels'
@@ -292,6 +315,9 @@ export function cropAnalysis({imgW,imgH,x=0,y=0,width,height,
     fractionalFacts:fractional,extremeAspect,sourceExtremeStrip,
     tinyCrop,callerMismatch,leftMargin:cx,topMargin:cy,
     minCropDimension:Math.min(cw,ch),
+    maxCropDimension:Math.max(cw,ch),
+    diagonalPx:round(Math.hypot(cw,ch),1),
+    sourceDiagonalPx:round(Math.hypot(iw,ih),1),
     centreXPct:round((cx+cw/2)/iw*100,1),
     centreYPct:round((cy+ch/2)/ih*100,1),
     edgesTouched:(cx===0)+(cy===0)+(right===0)+(bottom===0),
@@ -310,10 +336,12 @@ export function cropAnalysis({imgW,imgH,x=0,y=0,width,height,
 }
 export function cropExports(input,{fileName='',generatedAt=null}={}){
   const a=cropAnalysis(input);
-  const clean=v=>clean50(v).replace(/^(Passed|Verdict):\s*/i,'');
+  const clean=v=>{const t=clean50(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   return reportExports({title:'Finalora I04 — Precision Crop',
     tool:'Finalora I04 Precision Cropper',fileName:clean(fileName),
-    generatedAt:clean(generatedAt)||null,analysis:a,
+    generatedAt:clean(generatedAt).slice(0,80)||null,analysis:a,
     csv:metricCsv([['source_width',a.imgW],['source_height',a.imgH],
       ['source_pixels',a.sourcePixels],
       ['crop_x',a.x],['crop_y',a.y],['crop_width',a.width],
@@ -342,6 +370,9 @@ export function cropExports(input,{fileName='',generatedAt=null}={}){
       ['requested_x',a.requestedX],['requested_y',a.requestedY],
       ['requested_width',a.requestedWidth],
       ['requested_height',a.requestedHeight],
+      ['max_crop_dimension',a.maxCropDimension],
+      ['diagonal_px',a.diagonalPx],
+      ['source_diagonal_px',a.sourceDiagonalPx],
       ['format',a.format],['verdict',a.verdict]]),
     lines:[`Crop: ${a.width}x${a.height} at (${a.x}, ${a.y}) from ${a.imgW}x${a.imgH} (${a.orientation}, aspect ${a.aspect}:1)`,
       `Keeps ${a.keptPct}% of pixels (${a.cropPixels} of ${a.sourcePixels}); margins L${a.x} T${a.y} R${a.rightMargin} B${a.bottomMargin}; format ${a.format}`],

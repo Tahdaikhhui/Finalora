@@ -46,6 +46,24 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 69 pre-push audit (2026-12-19, supersedes Round 68 numbers)
+
+Round 69, all local and pending push: Round 68 live QA v51 PASS
+recorded (A01+I01 pre-file hint verbatim, toast, homepage;
+auto-load/file-ops/short-dock NOT VERIFIED, ledger 20/100),
+design pass 64 (playground banner rows, margin 308), tool pass
+64 (V02/A04/I04/C08/D08/E06), compliance 79/8/0 re-counted.
+No push was made in Round 69 — parent pushes live, then QAs
+banner stacking + playground hand-off per studio first.
+
+| Measure | Value |
+|---|---|
+| Push set | **338 files** at audit; references 974, 0 missing; secret scan 0 failures (3 listed mentions) |
+| Registry vs handlers | 75 tool ids, 75 handlers |
+| Tests | **1749/1749** (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,892 gzip-9 (guard ≤13,200, margin 308); 55,000 studio budgets untouched |
+| Service worker | `SW_VERSION` v52 (shell CSS/JS changed Round 69) |
+
 ## Round 68 pre-push audit (2026-12-19, supersedes Round 67 numbers)
 
 Round 68, all local and pending push: playground extended to

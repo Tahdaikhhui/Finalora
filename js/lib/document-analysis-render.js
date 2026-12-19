@@ -405,6 +405,13 @@ export function imagePdfExports(input,{generatedAt=null}={}){
 // Round 54 pass 53 (D08): caller count/coverage/DPI copies,
 // string facts, fractional JPEG quality downgrade; page lists
 // in reasons/lines capped with true counts; bidi-free name.
+// Round 69 pass 64 (D08): caller duplicate-extra/cap-utilisation/
+// span/flag copies that disagree and a caller duplicate claim
+// for a page that appears once (dedupe off; the deduped-handler
+// case stays legitimate) downgrade (previously Ready/Warning
+// for the wrong reason); forged/bidi name/stamp dropped whole,
+// CSV/JSON page lists bounded with true counts. Document text
+// is never carried (page numbers only).
 export function pageImageAnalysis({total,pages=[],duplicatePages=[],
     dedupe=false,scale=2,format='image/png',qualityPct=null,
     overCap=false,exportCount:callerExports=null,
@@ -412,7 +419,7 @@ export function pageImageAnalysis({total,pages=[],duplicatePages=[],
     dpi:callerDpi=null,pageCount:callerCount=null,
     omittedPages:callerOmitted=null,capRemaining:callerCapRem=null,
     sequential:callerSeq=null,firstPage:callerFirst=null,
-    lastPage:callerLast=null}={}){
+    lastPage:callerLast=null,...caller}={}){
   const totalRaw=finite(total,'total');
   const t=Math.floor(totalRaw),sc=finite(scale,'scale');
   const dedupeFlag=dedupe===true;
@@ -469,10 +476,27 @@ export function pageImageAnalysis({total,pages=[],duplicatePages=[],
     ||dis(callerFirst,Math.min(...list),0)
     ||dis(callerLast,Math.max(...list),0)
     ||(callerSeq!==null&&callerSeq!==undefined
-      &&(typeof callerSeq!=='boolean'||callerSeq!==sequential));
+      &&(typeof callerSeq!=='boolean'||callerSeq!==sequential))
+    ||dis(caller.duplicateExtraCount,list.length-unique,0)
+    ||dis(caller.capUtilisationPct,round(exportCount/200*100,1))
+    ||dis(caller.pageSpan,
+      Math.max(...list)-Math.min(...list)+1,0)
+    ||dis(caller.fractionalPages,fractionalPages,0)
+    ||dis(caller.invalidCallerDuplicates,invalidCallerDupes,0)
+    ||(caller.invalidQuality!==undefined
+      &&caller.invalidQuality!==invalidQuality)
+    ||(caller.nonNumberFacts!==undefined
+      &&caller.nonNumberFacts!==nonNumberFacts)
+    ||(caller.capFlagMismatch!==undefined
+      &&caller.capFlagMismatch!==capFlagMismatch)
+    ||'verdict' in caller||'reasons' in caller
+    ||'inconsistentFacts' in caller||'callerMismatch' in caller;
+  const callerDupeLie=(!dedupeFlag
+      &&callerDupes.some(p=>!derivedDupes.includes(p)))
+    ||callerDupes.length!==new Set(callerDupes).size;
   const inconsistent=totalRaw!==t||t>1_000_000
     ||typeof dedupe!=='boolean'||typeof overCap!=='boolean'
-    ||invalidCallerDupes>0||capFlagMismatch
+    ||invalidCallerDupes>0||capFlagMismatch||callerDupeLie
     ||fractionalPages>0||invalidQuality||nonNumberFacts
     ||callerMismatch;
   const reasons=[`${list.length} page image(s) from a ${t}-page PDF at scale ${sc} (about ${dpi} DPI), ${format}${list.length>1?'; multiple pages download as one ZIP':''}.`];
@@ -525,23 +549,27 @@ export function pageImageAnalysis({total,pages=[],duplicatePages=[],
       ?Array.from({length:t},(_,i)=>i+1)
         .filter(p=>!seen.has(p)).slice(0,12):null,
     inconsistentFacts:inconsistent,
-    overCap:over,capFlagMismatch,
+    overCap:over,capFlagMismatch,callerDupeLie,
+    pagesShown:Math.min(list.length,200),
+    pagesTruncated:Math.max(0,list.length-200),
     verdict,reasons};
 }
 export function pageImageExports(input,{fileName='',generatedAt=null}={}){
   const a=pageImageAnalysis(input);
-  const clean=v=>typeof v==='string'
+  const clean=v=>{const t=typeof v==='string'
     ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().slice(0,300):'';
+      .trim():'';
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=clean(fileName);
   const seen=new Set();
   const pageList=a.pages.slice(0,12).join(', ')
     +(a.pages.length>12?` and ${a.pages.length-12} more (${a.pageCount} page(s) in total)`:'');
   return reportExports({title:'Finalora D08 — PDF Page to Image',
     tool:'Finalora D08 PDF Page to Image',fileName,
-    generatedAt:clean(generatedAt)||null,
+    generatedAt:clean(generatedAt).slice(0,80)||null,
     analysis:a,
-    csv:toCsv(a.pages.map((p,i)=>{const dup=seen.has(p);seen.add(p);
+    csv:toCsv(a.pages.slice(0,200).map((p,i)=>{const dup=seen.has(p);seen.add(p);
         return {export_index:i+1,page:p,
         scale:a.scale,dpi:a.dpi,format:a.format,
         is_repeat:dup,quality_pct:a.qualityPct??'',
@@ -550,12 +578,22 @@ export function pageImageExports(input,{fileName='',generatedAt=null}={}){
         caller_mismatch:a.callerMismatch,
         non_number_facts:a.nonNumberFacts,total_pages:a.total,
         unique_pages:a.uniquePages,export_count:a.exportCount,
-        inconsistent_facts:a.inconsistentFacts,verdict:a.verdict};}),
+        inconsistent_facts:a.inconsistentFacts,verdict:a.verdict,
+        duplicate_extra_count:a.duplicateExtraCount,
+        cap_utilisation_pct:a.capUtilisationPct,
+        page_span:a.pageSpan,first_page:a.firstPage,
+        last_page:a.lastPage,omitted_pages:a.omittedPages,
+        pages_shown:a.pagesShown,
+        pages_truncated:a.pagesTruncated};}),
       ['export_index','page','scale','dpi','format','is_repeat',
        'quality_pct','coverage_pct','over_cap','cap_remaining',
        'sequential','caller_mismatch','non_number_facts',
        'total_pages','unique_pages','export_count',
-       'inconsistent_facts','verdict']),
+       'inconsistent_facts','verdict','duplicate_extra_count',
+       'cap_utilisation_pct','page_span','first_page','last_page',
+       'omitted_pages','pages_shown','pages_truncated']),
+    extra:{pages:a.pages.slice(0,200),
+      duplicatePages:a.duplicatePages.slice(0,200)},
     lines:[`Pages: ${pageList} of ${a.total} (${a.uniquePages} unique, ${a.coveragePct}% coverage, ${a.omittedPages} omitted)`,
       `Render: scale ${a.scale} (about ${a.dpi} DPI), ${a.format}${a.qualityPct!==null?`, quality ${a.qualityPct}%`:''} · Exports: ${a.exportCount} (${a.capUtilisationPct}% of the 200-page cap, ${a.capRemaining} remaining) · Sequential: ${a.sequential} · Inconsistent facts: ${a.inconsistentFacts}`],
     limitations:'Plan only; rendered pixel sizes depend on each page size and output file sizes are known only after rendering. DPI describes the render scale, not the resolution of images embedded in the PDF.'});

@@ -2,6 +2,41 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 68 live QA, SW v51)
+
+Round 68 is live (service worker v51). Parent live QA reported,
+recorded as reported, nothing added. Ledger stays 20/100 (see
+`docs/QUALITY-LEDGER.md`); compliance re-checked Round 69 at
+79 Done / 8 Partial / 0 Missing, unchanged
+(`docs/COMPLIANCE.md`).
+
+- **PASS** — A01 + I01 pre-file playground hint visible
+  verbatim before any file is chosen. This closes the
+  Round 67 gap (no playground/session wording on the A01
+  pre-file page) for the two pages observed; pre-file
+  copy/discoverability evidence only.
+- **PASS** — SW update toast.
+- **PASS** — homepage clean.
+- **NOT VERIFIED** — short-viewport dock compactness at
+  ~845×403: not covered by this pass, so the Round 64
+  dock-overlay FAIL at that size stays pending. First item of
+  the next Phase A slice (`docs/PHASE-A-QA-PLAN.md`, Round 69
+  status section).
+- **NOT VERIFIED** — A01 / V01 / A07 file operations and
+  downloads live. Pre-file panel/hint PASSes do not verify
+  metadata removal or normalization/enhancement on real files.
+- **NOT VERIFIED** — playground file auto-load per studio
+  live (all six studios). Hint visibility is not evidence
+  that a chosen file auto-loads in same-studio tools; that
+  hand-off remains UNVERIFIED until exercised with synthetic
+  files per studio.
+
+Not covered by this pass (remain UNVERIFIED): console errors,
+320×568 and the wider viewport×theme matrix, full keyboard
+journeys, screen-reader behaviour, synthetic-file
+operations/downloads per studio, offline/SW lifecycle beyond
+the toast above, reduced-motion/forced-colours.
+
 ## Evidence recorded 2026-12-19 (Round 67 live QA, SW v50)
 
 Round 67 is live (service worker v50). Parent live QA reported:

@@ -207,10 +207,15 @@ export function peakExports(perChannel,{fileName='',generatedAt=null}={}){
 // or zero with samples present, and a caller percent contradicting
 // its count are inconsistent; the Passed: reason no longer survives
 // a downgraded verdict. Name/method/stamp string-only in exports.
+// Round 69 pass 64 (A04): caller loosest/longest/percent/clean/
+// gap/duplicate/per-minute copies and per-row thresholdDb copies
+// that disagree, and a sub-sample duration rounding to a zero
+// sample total (previously Passed with a NaN percent) downgrade;
+// forged/bidi name/method/stamp dropped whole in exports.
 export function clippingAnalysis(rows,{channels=null,sampleRate=null,
     durationSec=null,totalSamples:callerTotal=null,
     strictestCount:callerStrict=null,
-    thresholdCount:callerThresholds=null}={}){
+    thresholdCount:callerThresholds=null,...caller}={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('Clipping threshold rows are required.');
   const chRaw=countOrNull(channels),
@@ -229,10 +234,11 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
       &&v!==undefined&&typeof v!=='number')
     ||(typeof channels==='number'&&channels!==Math.floor(channels))
     ||(typeof sampleRate==='number'&&sampleRate!==Math.round(sampleRate))
-    ||rows.length>1024;
+    ||dur===0||rows.length>1024;
   let duplicateThresholds=0;
   const totalSamples=ch!==null&&rate!==null&&dur!==null
     ?Math.round(dur*rate)*ch:null;
+  if(totalSamples===0)inconsistentFacts=true;
   const byThreshold=new Map();
   for(const r of rows){
     const threshold=numOrNull(r?.threshold);
@@ -241,8 +247,13 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
     const count=countOrNull(r?.count)??0;
     if(count>1e12||(r?.count!==undefined&&countOrNull(r.count)===null))
       inconsistentFacts=true;
-    if([r?.threshold,r?.count,r?.longestRun,r?.percent]
+    if([r?.threshold,r?.count,r?.longestRun,r?.percent,r?.thresholdDb]
       .some(v=>v!==undefined&&v!==null&&typeof v!=='number')
+      ||(r?.thresholdDb!==undefined&&r.thresholdDb!==null
+        &&(typeof r.thresholdDb!=='number'
+          ||!Number.isFinite(r.thresholdDb)
+          ||Math.abs(r.thresholdDb
+            -round(20*Math.log10(threshold),2))>0.011))
       ||(typeof r?.count==='number'&&r.count!==Math.floor(r.count))
       ||(typeof r?.longestRun==='number'
         &&(r.longestRun!==Math.floor(r.longestRun)
@@ -260,7 +271,7 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
     // outside 0-100 is inconsistent; derived percent wins.
     const pct=numOrNull(r?.percent);
     if(pct!==null&&(pct<0||pct>100
-      ||(totalSamples!==null&&count<=totalSamples
+      ||(totalSamples!==null&&totalSamples>0&&count<=totalSamples
         &&Math.abs(pct-count/totalSamples*100)
           >Math.max(0.5,count/totalSamples*10))))inconsistentFacts=true;
     byThreshold.set(threshold,{
@@ -275,7 +286,8 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
       thresholdDb:round(20*Math.log10(r.threshold),2),
       count:r.count,
       percent:totalSamples!==null
-        ?(r.count<=totalSamples?round(r.count/totalSamples*100,6):null)
+        ?(totalSamples>0&&r.count<=totalSamples
+          ?round(r.count/totalSamples*100,6):null)
         :(r.callerPercent!==null&&r.callerPercent>=0&&r.callerPercent<=100
           ?round(r.callerPercent,6):null),
       longestRun:r.longestRun}));
@@ -285,10 +297,27 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
   const strict=clean[0],loose=clean[clean.length-1];
   const overTotal=totalSamples!==null&&clean.some(r=>r.count>totalSamples);
   const nonMonotonic=clean.some((r,i)=>i>0&&r.count<clean[i-1].count);
+  const dis64=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
   const callerMismatch=(callerTotal!==null
       &&callerTotal!==totalSamples)
     ||(callerStrict!==null&&callerStrict!==strict.count)
-    ||(callerThresholds!==null&&callerThresholds!==clean.length);
+    ||(callerThresholds!==null&&callerThresholds!==clean.length)
+    ||dis64(caller.loosestCount,loose.count,0)
+    ||dis64(caller.longestRun,strict.longestRun,0)
+    ||dis64(caller.strictestPercent,strict.percent,0.000001)
+    ||dis64(caller.cleanSamples,
+      totalSamples!==null&&strict.count<=totalSamples
+        ?totalSamples-strict.count:null,0)
+    ||dis64(caller.strictestPerMinute,
+      dur?round(strict.count/(dur/60),2):null)
+    ||dis64(caller.gapCount,loose.count-strict.count,0)
+    ||dis64(caller.duplicateThresholds,duplicateThresholds,0)
+    ||(caller.percentDerived!==undefined
+      &&caller.percentDerived!==(totalSamples!==null))
+    ||'verdict' in caller||'reasons' in caller
+    ||'inconsistentFacts' in caller||'callerMismatch' in caller;
   if(callerMismatch)inconsistentFacts=true;
   const clean0=strict.count===0&&!inconsistentFacts
     &&!overTotal&&!nonMonotonic;
@@ -315,6 +344,8 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
     strictestPerMinute:dur?round(strict.count/(dur/60),2):null,
     gapCount:loose.count-strict.count,duplicateThresholds,
     percentDerived:totalSamples!==null,callerMismatch,
+    rowsShown:Math.min(clean.length,200),
+    rowsTruncated:Math.max(0,clean.length-200),
     verdict:strict.count>=10?'Failed — clipping at the strictest threshold'
       :strict.count>0?'Warning — a few samples at full scale'
       :(overTotal||nonMonotonic||inconsistentFacts)
@@ -323,16 +354,13 @@ export function clippingAnalysis(rows,{channels=null,sampleRate=null,
 }
 export function clippingExports(rows,{fileName='',generatedAt=null,
     method='',...meta}={}){
-  const clean=v=>typeof v==='string'
-    ?oneLine(v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').trim():'';
-  fileName=clean(fileName);
-  method=clean(method).replace(/^(passed|verdict)\s*:/i,'$1 -')
-    .slice(0,240);
-  generatedAt=clean(generatedAt)||null;
+  fileName=clean63(fileName);
+  method=clean63(method).slice(0,240);
+  generatedAt=clean63(generatedAt).slice(0,80)||null;
   const a=clippingAnalysis(rows,meta);
   return reportExports({title:'Finalora A04 — Clipping Report',
     tool:'Finalora A04 Clipping Detector',fileName,generatedAt,analysis:a,
-    csv:toCsv(a.rows.map(r=>({threshold:r.threshold,
+    csv:toCsv(a.rows.slice(0,200).map(r=>({threshold:r.threshold,
       threshold_dbfs:r.thresholdDb,count:r.count,
       percent:r.percent===null?'':r.percent,
       longest_run:r.longestRun,total_samples:a.totalSamples??'',
@@ -344,20 +372,27 @@ export function clippingExports(rows,{fileName='',generatedAt=null,
       channels:a.channels??'',sample_rate:a.sampleRate??'',
       duration_sec:a.durationSec??'',
       strictest_count:a.strictestCount,
-      caller_mismatch:a.callerMismatch})),
+      caller_mismatch:a.callerMismatch,
+      loosest_count:a.loosestCount,gap_count:a.gapCount,
+      strictest_percent:a.strictestPercent??'',
+      threshold_count:a.thresholdCount,
+      rows_shown:a.rowsShown,rows_truncated:a.rowsTruncated})),
       ['threshold','threshold_dbfs','count','percent','longest_run',
        'total_samples','verdict','clean_samples',
        'strictest_per_minute','duplicate_thresholds',
        'percent_derived','inconsistent_facts','channels',
        'sample_rate','duration_sec','strictest_count',
-       'caller_mismatch']),
+       'caller_mismatch','loosest_count','gap_count',
+       'strictest_percent','threshold_count',
+       'rows_shown','rows_truncated']),
     lines:[`Channels: ${a.channels??'—'} · Sample rate: ${a.sampleRate??'—'} Hz · Duration: ${a.durationSec??'—'}s · Decoded samples: ${a.totalSamples??'—'}`,
       `Strictest threshold: ${a.rows[0].threshold} (${a.rows[0].thresholdDb} dBFS) · Samples at/above it: ${a.strictestCount} (${a.strictestPercent??'—'}%) · Longest run: ${a.longestRun}`,
       ...(method?[`Method: ${method}`]:[])],
     mdLines:['','| Threshold | dBFS | Samples | Longest run |','|---:|---:|---:|---:|',
       ...a.rows.slice(0,50).map(r=>`| ${r.threshold} | ${r.thresholdDb} | ${r.count} | ${r.longestRun} |`),
       ...(a.rows.length>50?[`| … | ${a.rows.length-50} more threshold row(s) in JSON/CSV | | |`]:[])],
-    extra:{thresholds:a.rows,method:method||null},
+    extra:{thresholds:a.rows.slice(0,200),rows:a.rows.slice(0,200),
+      method:method||null},
     limitations:'Counts are decoded samples at or above each threshold in this browser; inter-sample (true-peak) overshoot after resampling or lossy encoding is not measured. The verdict is judged at the strictest threshold only.'});
 }
 

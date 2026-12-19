@@ -16,6 +16,11 @@ const badLabel56=v=>v!==undefined&&v!==null&&(typeof v!=='string'
   ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
   ||/^\s*(passed|verdict)\s*:/i.test(v)||v.trim().length>120);
 const wholePos=v=>{const n=numOrNull(v);return n>=1?Math.round(n):null;};
+// Round 69 pass 64 (V02): forged/bidi name/stamp dropped whole
+// (payload never exported), capped single-line string-only.
+const clean64=v=>{const t=clean56(v);
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(t)
+    ?'':t.slice(0,255);};
 
 // ---- V02 preset comparison analysis + exports ------------------------------
 // rows: structured preset geometry from the UI.
@@ -23,9 +28,15 @@ const wholePos=v=>{const n=numOrNull(v);return n>=1?Math.round(n):null;};
 // source+preset geometry (presetFit semantics), never trusted; caller
 // disagreement, fractional/absurd dimensions, duplicate/empty preset
 // names and an unknown source downgrade the verdict.
+// Round 69 pass 64 (V02): caller count/aspect/megapixel/
+// recommended/source-known copies and per-row scalePct/scaling/
+// match/exact/same-aspect/retained copies that disagree, a
+// sub-16px source/preset and a forged preset name downgrade
+// (previously Passed, payload exported). Row verdict stays
+// ignored-not-trusted (round26 pin); derived match wins.
 export function presetComparisonAnalysis(rows,{width=null,height=null,
     presetCount:callerCount=null,exactMatches:callerExact=null,
-    recommendedPreset:callerRec=null}={}){
+    recommendedPreset:callerRec=null,...caller}={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('Rows must be a non-empty list.');
   const dim=v=>{const n=numOrNull(v);
@@ -36,13 +47,15 @@ export function presetComparisonAnalysis(rows,{width=null,height=null,
   let inconsistent=frac(width)||frac(height)||rows.length>200
     ||[width,height].some(v=>v!==null&&v!==undefined
       &&typeof v!=='number')
-    ||(sourceKnown&&(srcW/srcH>32||srcH/srcW>32));
+    ||(sourceKnown&&(srcW/srcH>32||srcH/srcW>32
+      ||srcW<16||srcH<16));
   const seen=new Set();
   const clean=rows.map((r,i)=>{
     const given=finite(r?.scale,`rows[${i}].scale`);
     if(given<=0)throw new Error(`rows[${i}].scale must be positive.`);
-    const w=dim(r?.width),h=dim(r?.height),preset=clean56(r?.preset);
+    const w=dim(r?.width),h=dim(r?.height),preset=clean64(r?.preset);
     if(frac(r?.width)||frac(r?.height)||!preset||!w||!h
+      ||(w&&w<16)||(h&&h<16)
       ||badLabel56(r?.preset)
       ||[r?.width,r?.height,r?.scale].some(v=>v!==undefined
         &&v!==null&&typeof v!=='number')
@@ -83,6 +96,20 @@ export function presetComparisonAnalysis(rows,{width=null,height=null,
     const match=sourceKnown&&w&&h?(srcW===w&&srcH===h?'Exact match'
       :Math.abs(srcW/srcH-w/h)<0.01?'Same aspect, different size'
       :'Different aspect'):'Unknown';
+    const scaling=scale>1.001?'upscale':scale<0.999?'downscale':'native';
+    const dis64=(v,d,tol=0.11)=>v!==undefined&&v!==null
+      &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+        ||Math.abs(v-d)>tol);
+    if(dis64(r?.scalePct,round(scale*100,1))
+      ||dis64(r?.derivedRetainedPercent,derivedRet,0.11)
+      ||(r?.scaling!==undefined&&r.scaling!==scaling)
+      ||(r?.match!==undefined&&r.match!==match)
+      ||(r?.exact!==undefined
+        &&r.exact!==(match==='Exact match'))
+      ||(r?.sameAspect!==undefined
+        &&r.sameAspect!==(match==='Exact match'
+          ||match==='Same aspect, different size')))
+      inconsistent=true;
     return {preset:preset||`preset ${i+1}`,width:w,height:h,
       scale:round(scale,4),scalePct:round(scale*100,1),
       scaling:scale>1.001?'upscale':scale<0.999?'downscale':'native',
@@ -111,10 +138,32 @@ export function presetComparisonAnalysis(rows,{width=null,height=null,
   reasons.push(`Recommended ${recommended.preset}: ${recommended.scaling} at ${recommended.scalePct}%, bars ${recommended.padX}/${recommended.padY}px${recommended.fillRetainedPercent!==null?`, fill retains ${recommended.derivedRetainedPercent??recommended.fillRetainedPercent}%`:''}.`);
   if(sourceKnown&&!exact.length&&!sameAspect.length&&(recommended.derivedRetainedPercent??recommended.fillRetainedPercent)!==null)
     reasons.push(`Least-crop fill is ${recommended.preset}, retaining ${recommended.derivedRetainedPercent??recommended.fillRetainedPercent}% of the source frame; check faces/text survive the centre-crop (V03 previews it).`);
+  const disTop=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
   const callerMismatch=(callerCount!==null
       &&callerCount!==clean.length)
     ||(callerExact!==null&&callerExact!==exact.length)
-    ||(callerRec!==null&&callerRec!==recommended.preset);
+    ||(callerRec!==null&&callerRec!==recommended.preset)
+    ||disTop(caller.sameAspectCount,sameAspect.length,0)
+    ||disTop(caller.upscaleCount,upscale.length,0)
+    ||disTop(caller.downscaleCount,
+      clean.filter(r=>r.scaling==='downscale').length,0)
+    ||disTop(caller.nativeCount,
+      clean.filter(r=>r.scaling==='native').length,0)
+    ||disTop(caller.aspectDecimal,
+      sourceKnown?round(srcW/srcH,4):null)
+    ||disTop(caller.megapixels,
+      sourceKnown?round(srcW*srcH/1e6,2):null)
+    ||disTop(caller.recommendedIndex,clean.indexOf(recommended),0)
+    ||disTop(caller.recommendedScalePct,recommended.scalePct,0.11)
+    ||disTop(caller.recommendedRetainedPercent,
+      recommended.derivedRetainedPercent
+        ??recommended.fillRetainedPercent,0.11)
+    ||(caller.sourceKnown!==undefined
+      &&caller.sourceKnown!==sourceKnown)
+    ||'verdict' in caller||'reasons' in caller
+    ||'inconsistentFacts' in caller||'callerMismatch' in caller;
   if(callerMismatch){inconsistent=true;
     reasons.push('Caller preset/exact/recommended copies disagreed with the derived rows; derived values win.');}
   const verdict=!sourceKnown?'Warning — source dimensions unknown'
@@ -136,6 +185,8 @@ export function presetComparisonAnalysis(rows,{width=null,height=null,
     recommendedIndex:clean.indexOf(recommended),
     recommendedScalePct:recommended.scalePct,
     recommendedRetainedPercent:recommended.derivedRetainedPercent??recommended.fillRetainedPercent,
+    rowsShown:Math.min(clean.length,200),
+    rowsTruncated:Math.max(0,clean.length-200),
     verdict,reasons};
 }
 
@@ -144,10 +195,10 @@ export function presetComparisonExports(rows,{width=null,height=null,
   const a=presetComparisonAnalysis(rows,{width,height,...caller});
   return reportExports({title:'Finalora V02 — Resolution & Preset Comparison',
     tool:'Finalora V02 Resolution & Preset Comparison',
-    fileName:clean56(fileName),
-    generatedAt:clean56(generatedAt)||null,
+    fileName:clean64(fileName),
+    generatedAt:clean64(generatedAt).slice(0,80)||null,
     analysis:a,
-    csv:toCsv(a.rows.map((r,i)=>({preset:r.preset,width:r.width??'',
+    csv:toCsv(a.rows.slice(0,200).map((r,i)=>({preset:r.preset,width:r.width??'',
       height:r.height??'',scale_pct:r.scalePct,scaling:r.scaling,
       letterbox:r.fitW&&r.fitH?`${r.fitW}x${r.fitH}`:'',
       pad_x:r.padX,pad_y:r.padY,
@@ -159,12 +210,22 @@ export function presetComparisonExports(rows,{width=null,height=null,
       preset_count:a.presetCount,exact_matches:a.exactMatches,
       recommended_preset:a.recommendedPreset,
       caller_mismatch:a.callerMismatch,
-      source_megapixels:a.megapixels??''})),
+      source_megapixels:a.megapixels??'',
+      same_aspect_count:a.sameAspectCount,
+      upscale_count:a.upscaleCount,downscale_count:a.downscaleCount,
+      native_count:a.nativeCount,source_aspect:a.aspectDecimal??'',
+      recommended_scale_pct:a.recommendedScalePct,
+      recommended_retained_pct:a.recommendedRetainedPercent??'',
+      rows_shown:a.rowsShown,rows_truncated:a.rowsTruncated})),
       ['preset','width','height','scale_pct','scaling','letterbox',
        'pad_x','pad_y','fill_crop','fill_retained_pct','match','recommended',
        'source_known','inconsistent_facts','verdict','derived_retained_pct',
        'preset_count','exact_matches','recommended_preset',
-       'caller_mismatch','source_megapixels']),
+       'caller_mismatch','source_megapixels','same_aspect_count',
+       'upscale_count','downscale_count','native_count','source_aspect',
+       'recommended_scale_pct','recommended_retained_pct',
+       'rows_shown','rows_truncated']),
+    extra:{rows:a.rows.slice(0,200)},
     lines:[`Source: ${a.width??'—'}x${a.height??'—'} (${a.megapixels??'—'} MP, aspect ${a.aspectDecimal??'—'}:1)`,
       `Presets: ${a.presetCount} · exact ${a.exactMatches} · same-aspect ${a.sameAspectCount} · up ${a.upscaleCount} · down ${a.downscaleCount} · native ${a.nativeCount}`,
       `Recommended: ${a.recommendedPreset} (${a.recommendedScalePct}% scale, fill retains ${a.recommendedRetainedPercent??'—'}%)`],

@@ -219,6 +219,13 @@ export function readingSpeedExports(rep,{fileName='',generatedAt=null}={}){
 // cue outside the cue range and out-of-range readability are
 // inconsistent and downgrade Ready; stamp single-line. Counts
 // only — transcript/cue text is still never carried through.
+// Round 69 pass 64 (C08): caller longest-share/uncovered/span-
+// minute/non-empty/cues-per-minute/chars-per-cue copies, a
+// readability band/word/sentence copy contradicting the derived
+// band/counts, top-word counts exceeding the word total (word
+// text itself still dropped, never exported) and an absurd
+// >600 words/min pace downgrade (previously Ready); forged/bidi
+// name/stamp dropped whole in exports.
 export function transcriptAnalysis(rep){
   if(!rep||typeof rep!=='object')
     throw new Error('A transcript report is required.');
@@ -267,6 +274,21 @@ export function transcriptAnalysis(rep){
   const dis=(v,d,tol=0.11)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
+  const band=ease===null?null:ease>=90?'Very easy':ease>=80?'Easy'
+    :ease>=70?'Fairly easy':ease>=60?'Standard'
+    :ease>=50?'Fairly difficult':ease>=30?'Difficult':'Very difficult';
+  // Count-bearing top-word entries only: bare text entries are
+  // dropped text (round41/54 pins), never exported either way.
+  const topBad=rep.topWords!==undefined&&(!Array.isArray(rep.topWords)
+    ||rep.topWords.length>100
+    ||rep.topWords.some(w=>w&&typeof w==='object'
+      &&'count' in w&&(typeof w.count!=='number'
+        ||!Number.isFinite(w.count)||w.count<0
+        ||w.count!==Math.floor(w.count)||w.count>words))
+    ||(Array.isArray(rep.topWords)
+      &&rep.topWords.reduce((s,w)=>s+(numOrNull(w?.count)??0),0)>words));
+  const readRaw=rep.readability&&typeof rep.readability==='object'
+    ?rep.readability:null;
   const callerMismatch=dis(rep.avgWordsPerCue,
       cueCount?avgWordsPerCue:0)
     ||dis(rep.measuredWordsPerMinute,pace)
@@ -278,9 +300,32 @@ export function transcriptAnalysis(rep){
     ||dis(rep.wordsPerSentence,
       sentences?round(words/sentences,1):null)
     ||dis(rep.emptyCuePct,
-      cueCount?round(emptyCues/cueCount*100,1):null);
+      cueCount?round(emptyCues/cueCount*100,1):null)
+    ||dis(rep.longestCueSharePct,
+      longestCue&&words?round(longestCue.words/words*100,1):null)
+    ||dis(rep.uncoveredSec,
+      spanSec!==null&&coveredSec!==null
+        ?round(spanSec-coveredSec,2):null,0.011)
+    ||dis(rep.spanMinutes,
+      spanSec===null?null:round(spanSec/60,2),0.011)
+    ||dis(rep.nonEmptyCues,cueCount-emptyCues,0)
+    ||dis(rep.cuesPerMinute,
+      spanSec>0?round(cueCount/(spanSec/60),1):null)
+    ||dis(rep.charsPerCue,
+      cueCount?round(characters/cueCount,1):null)
+    ||topBad
+    ||(readRaw!==null&&readRaw.band!==undefined
+      &&readRaw.band!==band)
+    ||dis(readRaw?.words,words,0)
+    ||dis(readRaw?.sentences,sentences,0)
+    ||dis(readRaw?.wordsPerSentence,
+      sentences?round(words/sentences,1):null)
+    ||'verdict' in rep||'reasons' in rep
+    ||'inconsistentFacts' in rep||'callerMismatch' in rep
+    ||'nonNumberFacts' in rep||'absurdFacts' in rep;
   const absurdFacts=(words>0&&characters/words>50)
     ||(cueCount>0&&words/cueCount>1000)
+    ||(pace!==null&&pace>600)
     ||(words>0&&sentences===0)
     ||(words>0&&longestCue!==null&&longestCue.words===0);
   const inconsistentFacts=nonNumberFacts||callerMismatch||absurdFacts
@@ -296,9 +341,6 @@ export function transcriptAnalysis(rep){
       ||count(longestRaw?.words)>words))
     ||(ease!==null&&(ease<0||ease>100))
     ||(grade!==null&&(grade<0||grade>30));
-  const band=ease===null?null:ease>=90?'Very easy':ease>=80?'Easy'
-    :ease>=70?'Fairly easy':ease>=60?'Standard'
-    :ease>=50?'Fairly difficult':ease>=30?'Difficult':'Very difficult';
   const reasons=[];
   if(!cueCount)reasons.push('No cues, so there is no transcript to measure.');
   else if(!words)reasons.push('Cues exist but contain no words — the transcript would be empty.');
@@ -326,6 +368,9 @@ export function transcriptAnalysis(rep){
     uncoveredSec:spanSec!==null&&coveredSec!==null
       ?round(spanSec-coveredSec,2):null,
     spanMinutes:spanSec===null?null:round(spanSec/60,2),
+    nonEmptyCues:cueCount-emptyCues,
+    cuesPerMinute:spanSec>0?round(cueCount/(spanSec/60),1):null,
+    charsPerCue:cueCount?round(characters/cueCount,1):null,
     charsPerWord:words?round(characters/words,2):null,
     inconsistentFacts,callerMismatch,nonNumberFacts,absurdFacts,
     readingMinutesEstimate:round(words/200,2),
@@ -341,11 +386,14 @@ export function transcriptAnalysis(rep){
       :'Ready — transcript measured',reasons};
 }
 export function transcriptExports(rep,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName).slice(0,300);
+  const clean64=v=>{const t=strictLine49(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
+  fileName=clean64(fileName);
   const a=transcriptAnalysis(rep);
   return reportExports({title:'Finalora C08 — Transcript Report',
     tool:'Finalora C08 Transcript',fileName,
-    generatedAt:strictLine49(generatedAt).slice(0,300)||null,analysis:a,
+    generatedAt:clean64(generatedAt).slice(0,80)||null,analysis:a,
     csv:metricCsv([['cues',a.cueCount],['words',a.words],
       ['characters',a.characters],['sentences',a.sentences],
       ['avg_words_per_cue',a.avgWordsPerCue],
@@ -368,6 +416,9 @@ export function transcriptExports(rep,{fileName='',generatedAt=null}={}){
       ['caller_mismatch',a.callerMismatch],
       ['non_number_facts',a.nonNumberFacts],
       ['absurd_facts',a.absurdFacts],
+      ['non_empty_cues',a.nonEmptyCues],
+      ['cues_per_minute',a.cuesPerMinute],
+      ['chars_per_cue',a.charsPerCue],
       ['verdict',a.verdict]]),
     lines:[`Cues: ${a.cueCount} · Words: ${a.words} · Coverage: ${a.coveragePct??'—'}% of ${a.spanSec??'—'}s`,
       `Measured pace: ${a.measuredWordsPerMinute??'—'} words/min over the cue span`,

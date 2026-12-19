@@ -14,8 +14,17 @@ import {finite,round,mdSafe,reportExports} from './analysis-shared.js';
 // instead of passing; hash coverage, redundant duplicate bytes and
 // GiB totals are derived, a Passed: reason is added, and the
 // generated stamp is single-line.
+// Round 69 pass 64 (E06): caller total/average/median/share/
+// extension/hash/duplicate copies and per-row share/empty/valid/
+// duplicate copies that disagree, path-traversal names (exported
+// as basenames only) and Windows-reserved names downgrade
+// (previously Passed, traversal exported raw); forged/bidi
+// name/type/stamp dropped whole, txt/Markdown file and extension
+// lists bounded with true counts (CSV/JSON keep every row: the
+// JSON files array is the E10 import format).
 export function inventoryAnalysis(rows,{fileCount:callerCount=null,
-    totalBytes:callerTotal=null,hashedCount:callerHashed=null}={}){
+    totalBytes:callerTotal=null,hashedCount:callerHashed=null,
+    ...caller}={}){
   if(!Array.isArray(rows)||!rows.length)
     throw new Error('Rows must be a non-empty list.');
   // Round 56 pass 55 (E06): bidi/forged/over-long or non-string
@@ -29,18 +38,27 @@ export function inventoryAnalysis(rows,{fileCount:callerCount=null,
     &&(typeof v!=='string'
       ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v));
   let inconsistent=rows.length>10000;
+  let pathTraversalCount=0,reservedNameCount=0;
+  const forged64=v=>typeof v==='string'
+    &&/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i.test(v);
   const clean=rows.map((r,i)=>{
     const rawSize=finite(r?.size??0,`rows[${i}].size`);
     if(rawSize<0||rawSize!==Math.floor(rawSize)
       ||rawSize>8589934592||typeof r?.size!=='number'
       ||bad56(r?.name)||bad56(r?.type)||bad56(r?.sha256)
-      ||(typeof r?.name==='string'&&(r.name.trim().length>255
-        ||/^\s*(passed|verdict)\s*:/i.test(r.name))))
+      ||forged64(r?.name)||forged64(r?.type)
+      ||(typeof r?.name==='string'&&r.name.trim().length>255))
       inconsistent=true;
-    const name=oneLine(r?.name??'');
+    let name=forged64(r?.name)?'':oneLine(r?.name??'');
+    if(/[/\\]/.test(name)){pathTraversalCount++;inconsistent=true;
+      name=name.split(/[/\\]/).filter(Boolean).pop()||'';}
+    if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+      .test(name.trim())){
+      reservedNameCount++;inconsistent=true;}
     if(!name.trim())inconsistent=true;
     return {name,size:Math.max(0,Math.floor(rawSize)),
-      type:oneLine(r?.type??'').trim().toLowerCase(),
+      type:forged64(r?.type)?''
+        :oneLine(r?.type??'').trim().toLowerCase().slice(0,255),
       sha256:oneLine(r?.sha256??'').trim().toLowerCase()};});
   const totalBytes=clean.reduce((s,r)=>s+r.size,0);
   const sizes=[...clean.map(r=>r.size)].sort((a,b)=>a-b);
@@ -71,7 +89,7 @@ export function inventoryAnalysis(rows,{fileCount:callerCount=null,
   const hashedCount=clean.filter(r=>r.sha256).length;
   const validHashCount=clean.filter(validHash).length;
   if(hashedCount!==validHashCount)inconsistent=true;
-  const callerMismatch=(callerCount!==null
+  let callerMismatch=(callerCount!==null
       &&callerCount!==clean.length)
     ||(callerHashed!==null&&callerHashed!==hashedCount)
     ||(callerTotal!==null&&callerTotal!==totalBytes);
@@ -97,6 +115,36 @@ export function inventoryAnalysis(rows,{fileCount:callerCount=null,
   const byExtension=[...byExt.values()]
     .sort((a,b)=>b.bytes-a.bytes||b.count-a.count)
     .map(x=>({...x,sharePct:totalBytes?round(x.bytes/totalBytes*100,1):0}));
+  const dis64=(v,d,tol=0.011)=>v!==undefined&&v!==null
+    &&(typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  if(dis64(caller.totalMiB,round(totalBytes/1048576,3),0.0011)
+    ||dis64(caller.totalGiB,round(totalBytes/1073741824,3),0.0011)
+    ||dis64(caller.averageBytes,
+      Math.round(totalBytes/clean.length),0)
+    ||dis64(caller.medianBytes,median,0)
+    ||dis64(caller.largestSharePct,largestSharePct,0.11)
+    ||dis64(caller.extensionCount,byExtension.length,0)
+    ||dis64(caller.validHashCount,validHashCount,0)
+    ||dis64(caller.hashCoveragePct,
+      round(hashedCount/clean.length*100,1),0.11)
+    ||dis64(caller.duplicateFileCount,
+      duplicateGroups.reduce((s,g)=>s+g.count,0),0)
+    ||dis64(caller.redundantBytes,
+      duplicateGroups.reduce((s,g)=>s+g.redundantBytes,0),0)
+    ||dis64(caller.pathTraversalCount,pathTraversalCount,0)
+    ||dis64(caller.reservedNameCount,reservedNameCount,0)
+    ||'verdict' in caller||'reasons' in caller
+    ||'inconsistentFacts' in caller||'callerMismatch' in caller
+    ||rows.some((r,i)=>dis64(r?.sharePct,files[i].sharePct,0.11)
+      ||(r?.empty!==undefined&&r.empty!==files[i].empty)
+      ||(r?.validSha256!==undefined
+        &&r.validSha256!==files[i].validSha256)
+      ||(r?.duplicateName!==undefined
+        &&r.duplicateName!==files[i].duplicateName)
+      ||(r?.duplicateContent!==undefined
+        &&r.duplicateContent!==files[i].duplicateContent))){
+    callerMismatch=true;inconsistent=true;}
   const reasons=[];
   const shown=n=>String(n).replace(/[\r\n\t]+/g,' ');
   const brief=list=>list.slice(0,5).map(shown).join(', ')
@@ -110,6 +158,10 @@ export function inventoryAnalysis(rows,{fileCount:callerCount=null,
     reasons.push(`No file extension: ${brief(extensionless)} — recipients' systems may not know how to open them.`);
   if(duplicateNames.length)
     reasons.push(`Duplicate file name(s) (case-insensitive): ${duplicateNames.slice(0,5).map(d=>`${shown(d.name)} x${d.count}`).join(', ')}${duplicateNames.length>5?`, … (${duplicateNames.length-5} more)`:''} — recipients may overwrite one with another.`);
+  if(pathTraversalCount)
+    reasons.push(`${pathTraversalCount} file name(s) carried a path; only the basename is exported.`);
+  if(reservedNameCount)
+    reasons.push(`${reservedNameCount} file name(s) are Windows-reserved device names; recipients on Windows cannot save them as-is.`);
   if(inconsistent)
     reasons.push('Some inventory facts are impossible or absurd (non-number/fractional/negative/over-8-GiB sizes, unnamed/bidi/forged/over-long rows, a non-SHA-256 hash, caller copies disagreeing, a total over 1 TiB, or one hash claimed for different sizes); derived totals above use whole clamped sizes.');
   const hasWarnings=reasons.length>0;
@@ -132,6 +184,9 @@ export function inventoryAnalysis(rows,{fileCount:callerCount=null,
     redundantBytes:duplicateGroups
       .reduce((s,g)=>s+g.redundantBytes,0),
     duplicateNames,inconsistentFacts:inconsistent,callerMismatch,
+    pathTraversalCount,reservedNameCount,
+    filesShown:Math.min(clean.length,200),
+    filesTruncated:Math.max(0,clean.length-200),
     emptyFiles:empty,extensionlessFiles:extensionless,duplicateGroups,
     verdict:inconsistent?'Warning — inconsistent inventory facts'
       :hasWarnings?'Warning':'Passed (inventory sanity checks)',
@@ -144,7 +199,9 @@ export function inventoryExports(rows,{generatedAt=null,...caller}={}){
   const oneLine=v=>typeof v==='string'
     ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     :'';
-  generatedAt=oneLine(generatedAt).trim()||null;
+  const stamp=oneLine(generatedAt).trim();
+  generatedAt=/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+    .test(stamp)?null:stamp.slice(0,80)||null;
   return {analysis:a,
     // Round 25 pass 24: CSV joins the builder (the handler hand-rolled
     // CSV/JSON/Markdown without the verdict); exports use the cleaned
@@ -158,26 +215,42 @@ export function inventoryExports(rows,{generatedAt=null,...caller}={}){
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict,
       caller_mismatch:a.callerMismatch,file_count:a.fileCount,
       total_bytes:a.totalBytes,hashed_count:a.hashedCount,
-      valid_hash_count:a.validHashCount})),
+      valid_hash_count:a.validHashCount,total_mib:a.totalMiB,
+      average_bytes:a.averageBytes,median_bytes:a.medianBytes,
+      largest_share_pct:a.largestSharePct,
+      extension_count:a.extensionCount,
+      duplicate_file_count:a.duplicateFileCount,
+      path_traversal_count:a.pathTraversalCount,
+      reserved_name_count:a.reservedNameCount,
+      files_shown:a.filesShown,files_truncated:a.filesTruncated})),
       ['name','size_bytes','type','sha256','share_pct','empty',
        'duplicate_content','valid_sha256','duplicate_name','total_gib',
        'hash_coverage_pct','redundant_bytes','inconsistent_facts',
        'verdict','caller_mismatch','file_count','total_bytes',
-       'hashed_count','valid_hash_count']),
+       'hashed_count','valid_hash_count','total_mib','average_bytes',
+       'median_bytes','largest_share_pct','extension_count',
+       'duplicate_file_count','path_traversal_count',
+       'reserved_name_count','files_shown','files_truncated']),
     txt:[`Finalora E06 — File Inventory`,
       `Files: ${a.fileCount} · Total: ${a.totalBytes} bytes (${a.totalGiB} GiB) · Average: ${a.averageBytes} bytes · Median: ${a.medianBytes} bytes · Hash coverage: ${a.hashCoveragePct}% · Redundant duplicate bytes: ${a.redundantBytes}`,
       `Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
-      ...a.files.map(r=>`${oneLine(r.name)}\t${r.size}\t${r.sha256}\t${oneLine(r.type)}`),'',
-      limitations,''].join('\n'),
+      ...a.files.slice(0,200).map(r=>`${oneLine(r.name)}\t${r.size}\t${r.sha256}\t${oneLine(r.type)}`),
+      ...(a.filesTruncated
+        ?[`… ${a.filesTruncated} more file(s) in CSV/JSON (${a.fileCount} in total)`]:[]),
+      '',limitations,''].join('\n'),
     markdown:['# Finalora E06 — File Inventory','',
       `- Generated: ${generatedAt||'—'}`,
       `- Files: ${a.fileCount} · Total: ${a.totalBytes} bytes (${a.totalGiB} GiB) · Average: ${a.averageBytes} bytes · Median: ${a.medianBytes} bytes · Hash coverage: ${a.hashCoveragePct}% · Redundant duplicate bytes: ${a.redundantBytes}`,
       `- Largest: ${mdSafe(a.largest.name)} (${a.largestSharePct}% of total) · Smallest: ${mdSafe(a.smallest.name)} (${a.smallest.size} bytes) · Extensions: ${a.extensionCount}`,
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${mdSafe(r)}`),'',
       '## By extension','',
-      ...a.byExtension.map(x=>`- ${x.extension}: ${x.count} file(s), ${x.bytes} bytes (${x.sharePct}%)`),
+      ...a.byExtension.slice(0,50).map(x=>`- ${x.extension}: ${x.count} file(s), ${x.bytes} bytes (${x.sharePct}%)`),
+      ...(a.byExtension.length>50
+        ?[`- … ${a.byExtension.length-50} more extension(s) in JSON (${a.extensionCount} in total)`]:[]),
       '','## Files','',
-      ...a.files.map(r=>`- ${mdSafe(r.name)} — ${r.size} bytes (${r.sharePct}%)${r.sha256?' — `'+r.sha256.slice(0,16)+'…`':''}`),
+      ...a.files.slice(0,200).map(r=>`- ${mdSafe(r.name)} — ${r.size} bytes (${r.sharePct}%)${r.sha256?' — `'+r.sha256.slice(0,16)+'…`':''}`),
+      ...(a.filesTruncated
+        ?[`- … ${a.filesTruncated} more file(s) in CSV/JSON (${a.fileCount} in total)`]:[]),
       '','## Limitations','',limitations,''].join('\n'),
     json:JSON.stringify({tool:'Finalora E06 File Inventory',generatedAt,
       ...a,limitations},null,2)};

@@ -54,6 +54,21 @@ what is deployed by one round (it does not overclaim), so the
 Changelog row stays Done with a coordinator re-sync owed at
 Round 67 integration; downgrade to Partial at the next sweep
 if it still lags then, per the Round 38/57 precedent.
+Round 69 re-check (2026-12-19): table rows re-counted
+programmatically, exactly 79 Done / 8 Partial / 0 Missing of
+87, **count unchanged, no row changed status**, and the
+8 Partials are the same eight listed above, each limit still
+true. Round 68 is live (SW v51; parent live QA: A01 + I01
+pre-file playground hint visible verbatim, SW toast and
+homepage PASS; short-viewport ~845×403 dock, A01/V01/A07
+file operations and playground file auto-load per studio
+still unverified — none of that moves a compliance row, and
+the ledger stays 20/100). The stale in-app Changelog copy
+flagged in the Round 66/67 notes above is re-synced this
+round and now reads "1.1.x — live through Round 68; Round 69
+pending deployment" (`js/lib/i18n-longform.js`, same keys, no
+new catalogue keys), matching the `CHANGELOG.md` head, so
+the Changelog row stays Done with no lag outstanding.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
@@ -141,7 +156,7 @@ placeholder/lorem/“coming soon” pages exist.
 | Terms | Done | As-is, acceptable use, guidance ≠ platform policy |
 | Accessibility | Partial | WCAG 2.2 AA target and known gaps stated; canvas previews have text equivalents, but screen-reader passes across every tool are unverified and the page says so |
 | Open-source | Done *(Round 57 re-synced)* | Repository document list names all 23 documents on disk (9 root + 14 docs/, drafts labelled as drafts in their filenames); honest licence status (none chosen yet; vendored libs keep theirs) |
-| Changelog | Done *(Round 57 re-synced; Round 66 spot-check — see summary)* | Page summarises 1.0.0 + 1.1.0 live (in-app copy currently "Rounds 2–59; Round 60 QA fixes pending", Phase H + gigabyte + lazy-split headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. Round 66: that in-app range now lags the live SW v48 / Round 65 deployment — understating, not overclaiming; coordinator re-sync owed (below), downgrade to Partial next sweep if not done |
+| Changelog | Done *(Round 57 re-synced; Round 69 re-synced — see summary)* | Page summarises 1.0.0 + 1.1.x live (in-app copy currently "1.1.x — live through Round 68; Round 69 pending deployment", "Rounds 2–68, now live", Phase H + gigabyte + lazy-split + playground headlines) and labels unreleased work not-yet-deployed; full record in `CHANGELOG.md`. The Round 66/67 lag (copy understating the deployed round) is closed by the Round 69 re-sync; no downgrade owed |
 | Roadmap | Done *(Round 38 re-synced; Round 57 re-verified)* | Page mirrors `ROADMAP.md` Phases A–H (still the current phase set) incl. Phase H caption translation/Web Install/JPEG XL with honest per-phase status/limits/done-when + explicitly-not-planned; Phase G states extraction complete, no second locale yet |
 | Navigation | Done | Header nav, Creative Command Dock (studios + Passport, roving tabindex), footer, breadcrumbs on tool pages, command center |
 | Metadata | Done *(Round 15)* | Per-route title/description/og/twitter in `js/app.js`; canonical honestly stays on the base URL (hash routes are not indexable). Long-form/workspace/passport/projects/favorites/recent/settings previously got a generic description — each now has its own `desc.*` catalogue entry |
@@ -279,13 +294,16 @@ A01–A12, C01–C12, D01–D12, E01–E12 (75 total; also locked by
   `js/lib/i18n-longform.js` (Help limits, BS.1770 loudness,
   Caption/Image Phase H guides, Open-source 23-document list,
   Privacy Translator-pack disclosure — all re-verified in code
-  at the Round 66 spot-check). **New Round 66 action:** the
-  in-app Changelog summary still reads "Rounds 2–59; Round 60
-  QA fixes pending" while SW v48 / Round 65 is live — re-sync
-  the round range/headlines in `js/lib/i18n-longform.js` (not
-  owned here) and update its test pins; if not done by the
-  next sweep, downgrade the Changelog row to Partial (78/9/0)
-  per the Round 38/57 precedent. Roadmap copy re-verified
+  at the Round 66 spot-check). **Round 66 action, resolved
+  Round 69:** the in-app Changelog summary lagged the deployed
+  round ("Rounds 2–59; Round 60 QA fixes pending" at SW v48,
+  later live through Round 66 / Round 67 pending); Round 69
+  re-synced `js/lib/i18n-longform.js` to live through Round 68
+  / Round 69 pending and fixed the `tests/round57-compliance`
+  pin, so the Changelog row stays Done (no 78/9/0 downgrade).
+  Exact-string pins of the old heading in other test files
+  (round15/round24/round67-names) are outside this slice's
+  ownership and must be updated at integration. Roadmap copy re-verified
   current (Phases A–H). Screen-reader passes remain the
   Accessibility page's stated open gap.
 - Service-worker precache: this file is documentation only (not
