@@ -254,7 +254,7 @@ test('V08: non-number/duplicate labels downgrade, Passed:, stamp',()=>{
   assert.match(ex.analysis.verdict,/^Ready/);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/verdict,zone_count,duplicate_labels,inconsistent_facts/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

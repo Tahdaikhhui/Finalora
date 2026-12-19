@@ -66,7 +66,7 @@ test('V08 safe zones: clipped union, passed reason, hostile preset',()=>{
   const out=safeZonePlan({preset:'landscape',width:1920,height:1080,
     zones:[['Huge\nzone',-50,-50,200,200]]});
   assert.equal(out.clearPct,0);
-  assert.equal(out.zones[0].label,'Huge zone');
+  assert.equal(out.zones[0].label,'zone 1'); // Round 73 pass 68: control-char label dropped whole
   assert.equal(out.zones[0].widthPx,1920);
   assert.match(out.verdict,/extends outside/);
   const bogus=safeZonePlan({preset:'__proto__',width:100,height:100,
@@ -248,7 +248,7 @@ test('E12 delivery: counts derived from rows, verdict reflects issues',()=>{
   const legacy=deliveryReportAnalysis({fileCount:2,totalBytes:10,
     duplicateNames:['x\n.txt'],warnings:[],client:'C',project:'P'});
   assert.match(legacy.verdict,/^Warning/);
-  assert.deepEqual(legacy.duplicateNames,['x .txt']);
+  assert.deepEqual(legacy.duplicateNames,[]); // Round 73 pass 68: control-char name dropped whole
   const clean=deliveryReportExports({rows:[
       {name:'a.txt',size:100,sha256:sha},
       {name:'b.txt',size:300,sha256:'b'.repeat(64)}],

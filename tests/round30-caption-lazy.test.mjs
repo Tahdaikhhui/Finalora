@@ -110,7 +110,7 @@ test('round30 caption lazy: barrel exports unchanged, groups partition them',()=
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (72: C11 pass-67; 67: C03 pass-62; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 45: C12 pass-44))',()=>{
+test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (73: C01 pass-68; 72: C11 pass-67; 67: C03 pass-62; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 45: C12 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -136,7 +136,7 @@ test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins update
     issues:[{kind:'overlap',cue:'1 / 2',detail:'Overlap 500 ms'},
       {kind:'structural',cue:'file',detail:'Bad block'}]},
     {fileName:'a.srt',generatedAt:at})),
-    'c36933691cbd21aff6d045a79c441a47ce76875c7e2f6d7bb26089941e4e533f');
+    'e61652d558127710d93f3a83389e6b4c5070f854def639c8ca499f401b19a486');
   assert.equal(h(validate.captionQualityExports({format:'vtt',cueCount:3,
     structuralErrors:0,overlaps:[{a:1,b:2,overlapMs:500}],avgCps:12.5,
     tooFast:1,longLineCues:1,emptyCues:1,

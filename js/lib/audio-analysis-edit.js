@@ -593,6 +593,11 @@ export function fadeExports(input,{fileName='',generatedAt=null}={}){
 // Round 53 pass 52 (A10): caller WAV-size/sample/rate copies that
 // disagree with the derived PCM arithmetic downgrade; bidi in
 // name/stamp stripped; WAV kbps/caller mismatch derived.
+// Round 73 pass 68 (A10): caller verdict/reasons/flag/source-MiB
+// copies that disagree downgrade (previously Ready; fractional
+// rate flooring stays pinned, flag only); forged/bidi/control
+// name/stamp drop whole
+// in exports (SECRET previously exported).
 // Round 58 pass 57 (A10): caller MiB/kbps/ratio/Nyquist/ratio-to-
 // source and resample/mixdown flag copies that disagree, a rate
 // outside 8-192 kHz, over 8 channels or a sub-millisecond
@@ -610,7 +615,12 @@ export function wavConvertAnalysis({durationSec,sourceRate,targetRate=null,
     sourceKbps:callerSrcKbps=null,sizeRatio:callerSizeRatio=null,
     resampled:callerResampled=null,mixdown:callerMix=null,
     upmix:callerUpmix=null,headerBytes:callerHeader=null,
-    wavBytesPerSampleFrame:callerFrame=null}={}){
+    wavBytesPerSampleFrame:callerFrame=null,
+    sourceMiB:callerSrcMiB=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    fractionalRate:callerFrac=null,implausibleRate:callerImpl=null,
+    manyChannels:callerMany=null,tinyDuration:callerTiny=null}={}){
   const dur=finite(durationSec,'durationSec');
   if(dur<=0)throw new Error('durationSec must be more than 0.');
   const sr=Math.floor(finite(sourceRate,'sourceRate'));
@@ -671,7 +681,9 @@ export function wavConvertAnalysis({durationSec,sourceRate,targetRate=null,
     ||disB(callerResampled,target!==sr)
     ||disB(callerMix,chOut<chIn)||disB(callerUpmix,chOut>chIn)
     ||dis(callerHeader,44,0)
-    ||dis(callerFrame,chOut*(bitDepth/8),0);
+    ||dis(callerFrame,chOut*(bitDepth/8),0)
+    ||dis(callerSrcMiB,srcBytesOk===null?null
+      :round(srcBytesOk/1048576,3),0.0011);
   const implausibleRate=sr<8000||sr>192000
     ||target<8000||target>192000;
   const manyChannels=chIn>8||chOut>8,tinyDuration=dur<0.001;
@@ -697,12 +709,37 @@ export function wavConvertAnalysis({durationSec,sourceRate,targetRate=null,
     reasons.push(`Passed: rate and channel count are kept, so the WAV is a straight PCM re-encode (${outSamples} samples per channel).`);
   if(bitDepth===24)reasons.push('24-bit WAV is 50% larger than 16-bit for the same audio; it preserves headroom for further editing, not extra audible detail from a 16-bit source.');
   if(srcBytes>0)reasons.push(`WAV size ${wavBytes} bytes is ${round(wavBytes/srcBytes,2)}x the source file (uncompressed PCM).`);
+  let verdict=target<sr?'Warning — downsampling discards high frequencies'
+      :chOut<chIn?'Warning — channel mixdown changes the balance'
+      :chOut>chIn?'Warning — extra channels add no information'
+      :inconsistent?'Warning — inconsistent conversion facts'
+      :target>sr?'Ready — upsampled for delivery rate only'
+      :'Ready — WAV conversion set';
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch)
+    ||(callerFrac!==null&&callerFrac!==fractionalRate)
+    ||(callerImpl!==null&&callerImpl!==implausibleRate)
+    ||(callerMany!==null&&callerMany!==manyChannels)
+    ||(callerTiny!==null&&callerTiny!==tinyDuration);
+  let finalInconsistent=inconsistent,finalMismatch=callerMismatch;
+  if(copyMismatch){finalInconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived PCM arithmetic; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent conversion facts';}
   return {durationSec:round(dur,3),sourceRate:sr,targetRate:target,
     sourceChannels:chIn,outputChannels:chOut,bitDepth,
     outputSamplesPerChannel:outSamples,wavBytes,
     bytesPerSecond:target*chOut*(bitDepth/8),
     resampled:target!==sr,mixdown:chOut<chIn,upmix:chOut>chIn,
-    nyquistHz:target/2,sourceBytes:srcBytes,inconsistentFacts:inconsistent,
+    nyquistHz:target/2,sourceBytes:srcBytes,inconsistentFacts:finalInconsistent,
     wavMiB:round(wavBytes/1048576,3),
     wavGiB:round(wavBytes/1073741824,3),
     sourceMiB:srcBytes===null?null:round(srcBytes/1048576,3),
@@ -712,20 +749,16 @@ export function wavConvertAnalysis({durationSec,sourceRate,targetRate=null,
     wavBytesPerSampleFrame:chOut*(bitDepth/8),
     rateRatio:round(target/sr,4),
     wavKbps:round(target*chOut*bitDepth/1000,1),
-    fractionalRate,callerMismatch,implausibleRate,manyChannels,
+    fractionalRate,callerMismatch:finalMismatch,implausibleRate,manyChannels,
     tinyDuration,headerBytes:44,
     sizeRatio:srcBytes>0?round(wavBytes/srcBytes,2):null,
-    verdict:target<sr?'Warning — downsampling discards high frequencies'
-      :chOut<chIn?'Warning — channel mixdown changes the balance'
-      :chOut>chIn?'Warning — extra channels add no information'
-      :inconsistent?'Warning — inconsistent conversion facts'
-      :target>sr?'Ready — upsampled for delivery rate only'
-      :'Ready — WAV conversion set',reasons};
+    verdict,reasons};
 }
 export function wavConvertExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300);
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':v.trim().slice(0,300);
   fileName=clean(fileName);
   const a=wavConvertAnalysis(input);
   return reportExports({title:'Finalora A10 — WAV Conversion Plan',
@@ -755,6 +788,7 @@ export function wavConvertExports(input,{fileName='',generatedAt=null}={}){
       ['inconsistent_facts',a.inconsistentFacts],
       ['verdict',a.verdict]]),
     lines:[`${a.sourceRate} Hz / ${a.sourceChannels} ch -> ${a.targetRate} Hz / ${a.outputChannels} ch, ${a.bitDepth}-bit`,
-      `WAV size: ${a.wavBytes} bytes (${a.wavMiB} MiB)`],
+      `WAV size: ${a.wavBytes} bytes (${a.wavMiB} MiB)`,
+      `Inconsistent facts: ${a.inconsistentFacts} · Caller mismatch: ${a.callerMismatch}`],
     limitations:'Sizes are exact PCM arithmetic for the decoded duration; the resampling engine (browser or labelled linear fallback) is reported in the status line after conversion, not predicted here. WAV is uncompressed — expect a much larger file than MP3/M4A.'});
 }

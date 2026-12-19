@@ -92,6 +92,20 @@ the first item of the next slice.
    disclaimer visible pre-file with disabled button; A07 mode
    selector visible pre-file, exactly 3 modes, disabled.
 
+## Status update 2026-12-19 (Round 73; Round 72 live QA, SW v55)
+
+Round 72 is live (SW v55, per parent; tests 1787/1787,
+margin 260). Parent live QA all PASS: SW toast accepted,
+homepage clean, Help in-content links readable pale
+lavender/periwinkle (Round 71 FAIL fixed live), dock
+clear of footer. NOT VERIFIED / still pending:
+short-viewport ~845×403 dock, playground auto-load/
+hand-off per studio, A01/V01/A07 file operations/
+downloads. Compliance re-check Round 73: 79/8/0,
+unchanged. Ledger stays 20/100. Next slice: playground
+auto-load per studio, short-viewport dock, A01/V01/A07
+operations, then 320×568 dark/light and keyboard.
+
 ## Status update 2026-12-19 (Round 72; Round 71 live QA, SW v54)
 
 Round 71 is live (SW v54, per parent; tests 1774/1774,

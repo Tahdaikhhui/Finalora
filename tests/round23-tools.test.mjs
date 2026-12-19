@@ -48,7 +48,7 @@ test('C01/C02 validation verdict: clean, warning, failed, exports',()=>{
   assert.equal(JSON.parse(ex.json).issueCount,1);
   // Clean file: CSV is header-only, still a real export.
   const cleanEx=validationExports({format:'srt',cueCount:2});
-  assert.equal(cleanEx.csv.trim(),'kind,cue,detail,caller_mismatch,inconsistent_facts,verdict,cue_count,issue_count,issues_truncated'); // Round 59: C01 CSV header widened with measured facts
+  assert.equal(cleanEx.csv.trim(),'kind,cue,detail,caller_mismatch,inconsistent_facts,verdict,cue_count,issue_count,issues_truncated,format,coverage_pct,span_sec,avg_cps'); // Round 73 pass 68: C01 CSV header widened further
   assert.throws(()=>validationAnalysis({format:'ass'}),/srt or vtt/);
   assert.throws(()=>validationAnalysis({format:'srt',issues:'x'}),
     /list/);

@@ -46,6 +46,29 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 73 pre-push audit (2026-12-19, supersedes Round 72 numbers)
+
+Round 73, all local and pending push: Round 72 live QA v55
+recorded all PASS (toast, homepage, Help in-content links
+readable — Round 71 FAIL fixed live, dock clear footer;
+short-dock/auto-load/file-ops NOT VERIFIED, ledger 20/100),
+design pass 68 (breadcrumb pill 44px target, margin 258),
+tool pass 68 (A10/V08/I08/C01/D06/E12; D06 owed from
+pass 67, now done), compliance 79/8/0 re-counted,
+catalogue unchanged 3,668.
+No push was made in Round 73 — parent pushes live, then
+QAs breadcrumb tray, then playground hand-off per studio.
+Suggested commit: "Finalora Round 73: breadcrumb target,
+design/tool pass 68, Round 72 QA evidence (1798/1798)".
+
+| Measure | Value |
+|---|---|
+| Push set | **346 files**, 7,982,486 B at audit; references 998, 0 missing; secret scan 0 failures (3 listed mentions) |
+| Registry vs handlers | 75 tool ids, 75 handlers (unchanged) |
+| Tests | **1798/1798** (`node --test 'tests/*.test.mjs'`; 1787 + 5 design-pass68 + 6 round73-tools) |
+| Budgets | CSS 12,942 gzip-9 (guard ≤13,200, margin 258); 55,000 studio budgets untouched; catalogue 3,668 unchanged |
+| Service worker | `SW_VERSION` v56 (shell CSS/JS changed Round 73) |
+
 ## Round 72 pre-push audit (2026-12-19, supersedes Round 71 numbers)
 
 Round 72, all local and pending push: Round 71 live QA v54

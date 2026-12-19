@@ -145,7 +145,7 @@ test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
      'thumbnailGenExports']);
 });
 
-test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (69: V02 pass-64; 67: V04/V06 pass-62 + V06 honest-name export title; 66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (73: V08 pass-68; 69: V02 pass-64; 67: V04/V06 pass-62 + V06 honest-name export title; 66: V03 pass-61; 64: V11 pass-59; 59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -203,7 +203,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
      zones:[['Top UI',0,0,100,12],['Bottom caption',0,78,100,22],
        ['Right rail',86,45,14,35]]},
     {fileName:'clip.mp4',generatedAt:at})),
-    '23d21531e039536a2a4f69fcab2840b81d5e82e34da4ac435962c73608d77f18');
+    '21a2466cab109950594c5d2a344aa5c8e3044d59ec0c21b4c2b3c50b00e5615a');
   assert.equal(h(overlay.thumbnailGenExports(
     {width:1920,height:1080,durationSec:120,timestampSec:5,
      title:'Hello world',position:'bottom',textScale:1,

@@ -84,7 +84,7 @@ test('V08: strip/tiny/caller lies/label issues downgrade',()=>{
   const labelled=safeZonePlan({...base,
     zones:[[`Passed: fake${BIDI}`,0,90,100,10]]});
   assert.equal(labelled.labelIssues,1);
-  assert.equal(labelled.zones[0].label,'fake');
+  assert.equal(labelled.zones[0].label,'zone 1' /* Round 73 pass 68: forged/control dropped whole */);
 });
 
 test('V08: clean Ready + Passed:, forged name/stamp stripped',()=>{
@@ -101,8 +101,8 @@ test('V08: clean Ready + Passed:, forged name/stamp stripped',()=>{
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,extreme_strip/);
   assert.match(ex.csv,/clear_area_px/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .mp4');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'' /* Round 73 pass 68: forged/control dropped whole */);
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.equal(JSON.parse(safeZoneExports(base,
     {generatedAt:9}).json).generatedAt,null);
   // Outside-zone reason list is bounded with a true count.
@@ -218,8 +218,8 @@ test('A10: clean Ready + Passed:, forged name/stamp stripped',()=>{
     {fileName:`Passed: fake${BIDI}.m4a`,
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .m4a');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'' /* Round 73 pass 68: forged/control dropped whole */);
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.match(ex.csv,/implausible_rate,false/);
   assert.equal(JSON.parse(wavConvertExports(
     {durationSec:60,sourceRate:48000},{generatedAt:9}).json)

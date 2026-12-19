@@ -4,7 +4,7 @@
 // tool open, instead of shipping every verdict/export builder with
 // the studio. Measured facts only, Node-testable, no browser globals.
 import {toCsv} from './text.js';
-import {finite,round,mdSafe,reportExports} from './analysis-shared.js';
+import {finite,round,mdSafe,WINDOWS_RESERVED,reportExports} from './analysis-shared.js';
 
 // ---- E06 inventory analysis + exports -----------------------------------------
 // Round 40 pass 39: names/types/hashes are single-line (hashes
@@ -273,20 +273,39 @@ export function inventoryExports(rows,{generatedAt=null,...caller}={}){
 // and boolean sizes passed clean); hash coverage, redundant
 // duplicate bytes and GiB totals are derived, a Passed: reason
 // is stated, and the generated stamp/hash lines are single-line.
+// Round 73 pass 68 (E12): caller verdict/reasons/flag/summary
+// copies that disagree and traversal/reserved row names
+// downgrade (previously Passed); forged/bidi/control names,
+// client/project, warnings, stamp and non-hex hashes drop
+// whole (SECRET previously exported in every format); row and
+// issue lists bounded with true counts.
 // Round 55 pass 54 (E12): caller totals/lists that disagree with
 // the rows (duplicate-name list may be the shell's exact-name
 // subset), a legacy zero-byte total with unnamed empties,
 // bidi/forged/over-long names, client/project or warnings, and
 // unbounded warning lists downgrade (previously Passed); issue
 // name lists are bounded with true counts in the fields.
-const clean55=v=>typeof v==='string'
-  ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069`]+/g,' ')
-    .trim():'';
+const clean55=v=>typeof v!=='string'
+  ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+  ?'':v.replace(/`/g,' ').trim();
 export function deliveryReportAnalysis({fileCount,totalBytes,
     duplicateNames,duplicateContentCount,emptyFiles,warnings,
     client='',project='',rows=null,
     averageBytes:callerAvg,hashCoveragePct:callerCoverage,
-    redundantDuplicateBytes:callerRedundant}={}){
+    redundantDuplicateBytes:callerRedundant,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    totalMiB:callerMiB=null,totalGiB:callerGiB=null,
+    duplicateContentFiles:callerDupFiles=null,
+    sameHashDifferentSizeGroups:callerSameHash=null,
+    warningCount:callerWarnCount=null,
+    issueCount:callerIssueCount=null,emptyCount:callerEmptyCount=null,
+    duplicateNameCount:callerDupNameCount=null,
+    invalidHashCount:callerInvalid=null,
+    largestFile:callerLargest=null,
+    smallestFile:callerSmallest=null}={}){
   // Pass 27: when hashed rows are supplied every count is derived
   // from them (caller totals/names cannot hide duplicates, empty
   // files or invalid hashes); without rows, legacy caller facts are
@@ -319,8 +338,14 @@ export function deliveryReportAnalysis({fileCount,totalBytes,
         throw new Error(`rows[${i}].size must be 0 or more.`);
       if(typeof x?.name!=='string'||typeof x?.size!=='number'
         ||size!==Math.floor(size)||size>1e12
-        ||badLabel(x?.name))inconsistent=true;
-      const sha=line(x?.sha256).toLowerCase();
+        ||badLabel(x?.name)
+        ||(typeof x?.name==='string'
+          &&(x.name.includes('/')||x.name.includes('\\')
+            ||WINDOWS_RESERVED.test(x.name.trim()))))
+        inconsistent=true;
+      const shaRaw=typeof x?.sha256==='string'
+        ?x.sha256.trim().toLowerCase():'';
+      const sha=/^[0-9a-f]+$/.test(shaRaw)?shaRaw:'';
       const hashValid=/^[0-9a-f]{64}$/.test(sha);
       if(!hashValid)invalidHashes++;
       return {name:line(x?.name).slice(0,300)||`file ${i+1}`,
@@ -409,17 +434,56 @@ export function deliveryReportAnalysis({fileCount,totalBytes,
     issues.push('Caller delivery totals or lists disagree with the hashed rows; the derived counts above replace them.');
   if(inconsistent&&!sameHashDiffSize)
     issues.push('Some delivery facts are inconsistent (non-string/control/bidi/forged/over-long names, client/project or warnings, non-number/fractional/absurd sizes, caller totals that disagree, or absurd totals); counts above are derived, not caller copies.');
-  const callerWarns=cleanList(warnings)
-    .map(w=>w.replace(/^\s*(passed|verdict)\s*:\s*/i,''));
-  const warns=files?[...new Set([...issues,...callerWarns])]
+  const callerWarns=cleanList(warnings);
+  let warns=files?[...new Set([...issues,...callerWarns])]
     :callerWarns.length?callerWarns:issues;
   const largest=files?files.reduce((a,b)=>b.size>a.size?b:a):null;
   const reasons=[`${n} file(s), ${bytes} bytes total, hashed locally.`];
   if(largest)reasons.push(`Largest file is ${largest.name} at ${largest.size} bytes${bytes?` (${round(largest.size/bytes*100,1)}% of the delivery)`:''}; average ${Math.round(bytes/n)} bytes per file.`);
   reasons.push(...issues);
-  if(!issues.length)
+  if(!warns.length)
     reasons.push(`Passed: No empty files, duplicate names or identical content found, client/project are named, and ${files?`${n-invalidHashes} of ${n}`:'the listed'} file(s) carry a valid SHA-256 hash.`);
   const smallest=files?files.reduce((a,b)=>b.size<a.size?b:a):null;
+  const largestFile=largest?{name:largest.name,size:largest.size,
+    sharePct:bytes?round(largest.size/bytes*100,1):null}:null;
+  const smallestFile=smallest
+    ?{name:smallest.name,size:smallest.size}:null;
+  let verdict=warns.length
+    ?`Warning — ${warns.length} report issue(s) to review`
+    :'Passed — delivery report clean';
+  const fileCopy=(v,d)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='object'||v.name!==d.name
+      ||v.size!==d.size
+      ||('sharePct' in d&&v.sharePct!==undefined
+        &&v.sharePct!==d.sharePct));
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch)
+    ||(callerMiB!==null&&callerMiB!==round(bytes/1048576,3))
+    ||(callerGiB!==null&&callerGiB!==round(bytes/1073741824,3))
+    ||(callerDupFiles!==null&&callerDupFiles!==dupContentFiles)
+    ||(callerSameHash!==null&&callerSameHash!==sameHashDiffSize)
+    ||(callerWarnCount!==null&&callerWarnCount!==warns.length)
+    ||(callerIssueCount!==null&&callerIssueCount!==issues.length)
+    ||(callerEmptyCount!==null&&callerEmptyCount!==empty.length)
+    ||(callerDupNameCount!==null
+      &&callerDupNameCount!==dupNames.length)
+    ||(callerInvalid!==null&&callerInvalid!==invalidHashes)
+    ||fileCopy(callerLargest,largestFile)
+    ||fileCopy(callerSmallest,smallestFile);
+  if(copyMismatch){inconsistent=true;callerMismatch=true;
+    const msg='Caller verdict/reasons/flag copies disagreed with the derived delivery facts; derived values above replace them.';
+    issues.push(msg);
+    if(!warns.includes(msg))warns=[...warns,msg];
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push(msg);
+    verdict=`Warning — ${warns.length} report issue(s) to review`;}
   return {fileCount:n,totalBytes:bytes,
     totalMiB:round(bytes/1048576,3),
     totalGiB:round(bytes/1073741824,3),
@@ -429,28 +493,29 @@ export function deliveryReportAnalysis({fileCount,totalBytes,
     sameHashDifferentSizeGroups:sameHashDiffSize,
     inconsistentFacts:inconsistent,callerMismatch,
     warningCount:warns.length,
-    smallestFile:smallest?{name:smallest.name,size:smallest.size}:null,
-    averageBytes:Math.round(bytes/n),
-    largestFile:largest?{name:largest.name,size:largest.size,
-      sharePct:bytes?round(largest.size/bytes*100,1):null}:null,
-    duplicateNames:dupNames,duplicateNameCount:dupNames.length,
-    duplicateContentGroups:dupGroups,emptyFiles:empty,
+    smallestFile,averageBytes:Math.round(bytes/n),largestFile,
+    duplicateNames:dupNames.slice(0,1000),
+    duplicateNamesTruncated:Math.max(0,dupNames.length-1000),
+    duplicateNameCount:dupNames.length,
+    duplicateContentGroups:dupGroups,
+    emptyFiles:empty.slice(0,1000),
+    emptyFilesTruncated:Math.max(0,empty.length-1000),
     emptyCount:empty.length,invalidHashCount:invalidHashes,
-    issueCount:issues.length,warnings:warns,
-    client:clientS,project:projectS,
-    verdict:warns.length?`Warning — ${warns.length} report issue(s) to review`
-      :'Passed — delivery report clean',reasons};
+    issueCount:issues.length,warnings:warns.slice(0,1000),
+    client:clientS,project:projectS,verdict,reasons};
 }
 
 export function deliveryReportExports({rows=[],...input}={},
     {generatedAt=null}={}){
   if(!Array.isArray(rows))throw new Error('rows must be a list.');
   const a=deliveryReportAnalysis({...input,rows});
-  const files=rows.map((x,i)=>({name:clean55(x?.name).slice(0,300)
+  const allFiles=rows.map((x,i)=>({name:clean55(x?.name).slice(0,300)
       ||`file ${i+1}`,
     size:Math.floor(Number(x?.size)||0),
-    sha256:clean55(x?.sha256).toLowerCase().split(' ')[0]
-      .slice(0,128)}));
+    sha256:/^[0-9a-f]+$/i.test(String(x?.sha256??'').trim())
+      ?String(x.sha256).trim().toLowerCase().slice(0,128):''}));
+  const files=allFiles.slice(0,1000);
+  const filesTruncated=Math.max(0,allFiles.length-1000);
   return reportExports({title:'Finalora E12 — Client Delivery Report',
     tool:'Finalora E12 Client Delivery Report',
     generatedAt:clean55(generatedAt).slice(0,300)||null,analysis:a,
@@ -469,17 +534,23 @@ export function deliveryReportExports({rows=[],...input}={},
       invalid_hash_count:a.invalidHashCount,
       redundant_duplicate_bytes:a.redundantDuplicateBytes,
       caller_mismatch:a.callerMismatch,
-      issue_count:a.issueCount,warning_count:a.warningCount})),
+      issue_count:a.issueCount,warning_count:a.warningCount,
+      files_truncated:filesTruncated})),
       ['name','size_bytes','sha256','share_pct','empty','hash_valid',
        'verdict','inconsistent_facts','total_gib',
        'hash_coverage_pct','file_count','total_bytes',
        'average_bytes','empty_count','duplicate_name_count',
        'duplicate_content_groups','invalid_hash_count',
        'redundant_duplicate_bytes','caller_mismatch','issue_count',
-       'warning_count']),
+       'warning_count','files_truncated']),
     lines:[`Client: ${a.client||'—'} · Project: ${a.project||'—'}`,
       `Files: ${a.fileCount} · Total: ${a.totalBytes} bytes (${a.totalMiB} MiB / ${a.totalGiB} GiB) · Average: ${a.averageBytes} bytes · Hash coverage: ${a.hashCoveragePct??'—'}%`,
-      `Largest: ${a.largestFile?a.largestFile.name:'—'} · Empty: ${a.emptyCount} · Duplicate names: ${a.duplicateNameCount} · Identical-content groups: ${a.duplicateContentGroups}`],
-    mdLines:files.map(x=>`- ${mdSafe(x.name)} — ${x.size} bytes — \`${x.sha256}\``),
+      `Largest: ${a.largestFile?a.largestFile.name:'—'} · Empty: ${a.emptyCount} · Duplicate names: ${a.duplicateNameCount} · Identical-content groups: ${a.duplicateContentGroups}`,
+      `Files listed: ${files.length} of ${allFiles.length} · Inconsistent facts: ${a.inconsistentFacts}`],
+    mdLines:[...files.slice(0,100)
+        .map(x=>`- ${mdSafe(x.name)} — ${x.size} bytes — \`${x.sha256}\``),
+      ...(allFiles.length>100
+        ?[`- … (${allFiles.length-100} more file(s))`]:[])],
+    extra:{filesTruncated},
     limitations:'Hashes verify file integrity; they do not prove ownership or authenticity. Sizes and hashes are measured locally in the browser; counts in this report are derived from the listed rows.'});
 }

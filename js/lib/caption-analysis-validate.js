@@ -84,6 +84,14 @@ const countOf=v=>Math.max(0,Math.floor(numOrNull(v)??0));
 // orderings are flagged and downgrade a Passed verdict. Issue rows
 // are a sample, so their kind counts are reported, never reconciled
 // against the totals. Caption text is still never accepted/exported.
+// Round 73 pass 68 (C01/C02): caller verdict/reasons/flag/
+// kind-count copies that disagree, an unknown issue kind, a
+// cue-text field on an issue row and non-object issue rows
+// downgrade (previously Passed); forged/bidi/control issue
+// cue/detail and name/stamp drop whole (SECRET previously
+// exported); the handler's numeric cue index stays legitimate
+// (previously flagged inconsistent); markdown issues bounded.
+// Cue text is still never read or exported.
 // Round 59 pass 58 (C01/C02): caller uncovered/cues-per-minute/
 // issue-count/minute copies that disagree, fractional counts, a
 // zero span with cues, and bidi/forged issue cue/detail text
@@ -98,26 +106,29 @@ export function validationAnalysis({format='',cueCount=0,
     cuesPerMinute:callerCpm=null,issueCount:callerIssueCount=null,
     spanMinutes:callerSpanMin=null,
     coveredMinutes:callerCoveredMin=null,
-    issuesTruncated:callerTruncated=null}={}){
+    issuesTruncated:callerTruncated=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    issueKindCounts:callerKinds=null}={}){
   const formatBad=typeof format!=='string';
   format=oneLine(format).toLowerCase();
   if(!['srt','vtt'].includes(format))
     throw new Error('Format must be srt or vtt.');
   if(!Array.isArray(issues))throw new Error('issues must be a list.');
-  const strip=v=>oneLine(v)
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .replace(/\s+/g,' ').trim()
-    .replace(/^(Passed|Verdict):\s*/i,'');
   const textBad=v=>typeof v==='string'
-    &&(/[\u202a-\u202e\u2066-\u2069]/.test(v)
-      ||/^\s*(Passed|Verdict):/i.test(v));
+    &&(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+      ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v));
+  const strip=v=>textBad(v)?'':oneLine(v).replace(/\s+/g,' ').trim();
+  const cueOk=v=>typeof v==='string'
+    ||(typeof v==='number'&&Number.isInteger(v)&&v>=0);
   const all=issues.filter(i=>i&&typeof i==='object').map(i=>{
-    let detail=typeof i.detail==='string'?strip(i.detail).slice(0,300):'';
-    if(/^(-\s*)?(passed:|verdict:)/i.test(detail))
-      detail=`Issue detail: ${detail.replace(/^-\s*/,'')}`;
+    const detail=typeof i.detail==='string'
+      ?strip(i.detail).slice(0,300):'';
     return {kind:['structural','overlap','reading-speed','long-line']
       .includes(i.kind)?i.kind:'structural',
-    cue:(typeof i.cue==='string'?strip(i.cue):'').slice(0,40)||'file',
+    cue:(typeof i.cue==='number'&&cueOk(i.cue)?String(i.cue)
+      :typeof i.cue==='string'?strip(i.cue):'').slice(0,40)||'file',
     detail};});
   const clean=all.slice(0,1000);
   const cues=countOf(cueCount);
@@ -131,10 +142,13 @@ export function validationAnalysis({format='',cueCount=0,
     ||[callerIssueCount,callerTruncated].some(v=>v!==null
       &&v!==undefined&&(typeof v!=='number'
         ||!Number.isInteger(v)||v<0))
-    ||issues.some(i=>i&&typeof i==='object'
-      &&(textBad(i.detail)||textBad(i.cue)
-        ||(i.detail!==undefined&&typeof i.detail!=='string')
-        ||(i.cue!==undefined&&typeof i.cue!=='string')));
+    ||issues.some(i=>!i||typeof i!=='object'
+      ||!['structural','overlap','reading-speed','long-line']
+        .includes(i.kind)
+      ||'text' in i
+      ||textBad(i.detail)||textBad(i.cue)
+      ||(i.detail!==undefined&&typeof i.detail!=='string')
+      ||(i.cue!==undefined&&!cueOk(i.cue)));
   const perCue=v=>{const n=countOf(v);
     if(n>cues)inconsistent=true;return Math.min(n,cues);};
   const overlapRaw=countOf(overlaps),
@@ -215,19 +229,36 @@ export function validationAnalysis({format='',cueCount=0,
   if(!a.cueCount)reasons.push('No readable cues were measured.');
   if(a.cueCount&&!reasons.length)
     reasons.push(`Passed: ${a.cueCount} cue(s) passed structural, overlap, reading-speed and line-length checks${a.coveragePct!==null?`, covering ${a.coveragePct}% of the ${a.spanSec}s span`:''}.`);
-  return {...a,
-    verdict:!a.cueCount?'Failed — no readable cues'
+  let verdict=!a.cueCount?'Failed — no readable cues'
       :a.nonPositiveCues&&!a.structuralErrors
         ?'Failed — invalid cue ranges'
       :inconsistent&&base.verdict.startsWith('Passed')
-        ?'Warning — inconsistent validation facts':base.verdict,reasons};
+        ?'Warning — inconsistent validation facts':base.verdict;
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch)
+    ||(callerKinds!==null&&(typeof callerKinds!=='object'
+      ||['structural','overlap','reading-speed','long-line']
+        .some(k=>callerKinds[k]!==issueKindCounts[k])));
+  if(copyMismatch){a.inconsistentFacts=true;a.callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived validation facts; derived values above replace them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — inconsistent validation facts';}
+  return {...a,verdict,reasons};
 }
 export function validationExports(input,{fileName='',generatedAt=null}={}){
   const a=validationAnalysis(input);
-  const clean=v=>typeof v==='string'
-    ?oneLine(v)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':oneLine(v).slice(0,300);
   fileName=clean(fileName);generatedAt=clean(generatedAt)||null;
   const tool=a.format==='srt'?'C01':'C02';
   return reportExports({
@@ -239,15 +270,21 @@ export function validationExports(input,{fileName='',generatedAt=null}={}){
       caller_mismatch:a.callerMismatch,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict,
       cue_count:a.cueCount,issue_count:a.issueCount,
-      issues_truncated:a.issuesTruncated})),
+      issues_truncated:a.issuesTruncated,format:a.format,
+      coverage_pct:a.coveragePct??'',span_sec:a.spanSec??'',
+      avg_cps:a.avgCps??''})),
       ['kind','cue','detail','caller_mismatch',
        'inconsistent_facts','verdict','cue_count','issue_count',
-       'issues_truncated']),
+       'issues_truncated','format','coverage_pct','span_sec',
+       'avg_cps']),
     lines:[`Cues: ${a.cueCount} · Coverage: ${a.coveragePct??'—'}% of ${a.spanSec??'—'}s (uncovered ${a.uncoveredSec??'—'}s) · Average speed: ${a.avgCps??'—'} chars/sec · ${a.cuesPerMinute??'—'} cues/min`,
       `Issues: ${a.issueCount} listed (structural ${a.structuralErrors}, overlaps ${a.overlaps}, over 20 cps ${a.tooFast}, long lines ${a.longLineCues}, empty ${a.emptyCues})`,
       `Gaps over 2s: ${a.gapsOver2s} (longest ${a.longestGapSec??'—'}s) · Span: ${a.spanMinutes??'—'} min · Inconsistent facts: ${a.inconsistentFacts}`],
     mdLines:a.issues.length?['','| Kind | Cue | Detail |','|---|---|---|',
-      ...a.issues.map(i=>`| ${i.kind} | ${mdSafe(i.cue)} | ${mdSafe(i.detail)} |`)]:[],
+      ...a.issues.slice(0,100)
+        .map(i=>`| ${i.kind} | ${mdSafe(i.cue)} | ${mdSafe(i.detail)} |`),
+      ...(a.issueCount>100
+        ?[`| … (${a.issueCount-100} more issue(s)) | | |`]:[])]:[],
     limitations:'Structural + timing validation only; caption meaning was not judged or changed. This report carries counts, cue numbers and measured issue details only — never cue text. An empty issue CSV (header only) means no issues were measured.'});
 }
 

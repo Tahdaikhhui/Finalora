@@ -814,6 +814,11 @@ export function paletteReportExports(input,{fileName='',generatedAt=null}={}){
 // malformed warning lists and over-long findings are inconsistent;
 // warning totals and a clean-parsed flag are derived, and absurd
 // export file facts downgrade Ready in metadataExports.
+// Round 73 pass 68 (I08): caller verdict/reasons/flag copies in
+// the summary that disagree and a forged/bidi summary note
+// downgrade (previously Ready); forged/bidi/control findings,
+// warnings, name, type and stamp drop whole (SECRET previously
+// exported in every format); markdown findings bounded.
 // Round 59 pass 58 (I08): caller warning/clean/parsed copies in
 // the summary that disagree with the derived facts and bidi/
 // forged finding or warning text downgrade (previously Ready,
@@ -824,11 +829,10 @@ export function metadataAnalysis(summary,{containerParsed=true,
   if(!summary||typeof summary!=='object')
     throw new Error('A metadata summary is required.');
   const parsed=containerParsed===true;
-  const cleanText=v=>oneLine(v)
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,'');
-  const textBad=v=>/[\u202a-\u202e\u2066-\u2069]/.test(v)
-    ||/^\s*(Passed|Verdict):/i.test(v);
+  const textBad=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v);
+  const cleanText=v=>textBad(v)?'':oneLine(v);
   const cleanList=v=>Array.isArray(v)
     ?[...new Set(v.map(x=>typeof x==='string'
       ?cleanText(x).slice(0,500):'').filter(Boolean))].slice(0,100):[];
@@ -851,12 +855,15 @@ export function metadataAnalysis(summary,{containerParsed=true,
       &&typeof summary.hasExif!=='boolean')
     ||listBad(summary.structureWarnings)
     ||listBad(summary.privacyWarnings)
+    ||(summary.note!==undefined&&summary.note!==null
+      &&(typeof summary.note!=='string'||summary.note.length>500
+        ||textBad(summary.note)))
     ||(findings!==null&&!Array.isArray(findings));
   if(Array.isArray(findings)){
     if(findings.length>10000
       ||findings.some(f=>typeof f!=='string'
         ||oneLine(f).length>500||textBad(f)))inconsistent=true;
-    const rows=findings.map(f=>cleanText(f).slice(0,500));
+    const rows=findings.map(f=>typeof f==='string'?f:'');
     const dGps=rows.some(f=>/GPS block: PRESENT/.test(f)),
       dExif=rows.some(f=>/EXIF|eXIf/.test(f)),
       dStruct=rows.filter(f=>/truncat|corrupt|desynchronised|beyond end|invalid|not parseable/i.test(f)).length;
@@ -895,7 +902,7 @@ export function metadataAnalysis(summary,{containerParsed=true,
   if(inconsistent)reasons.push('Summary facts disagreed with the findings list (or a count was impossible); derived finding facts win.');
   if(parsed&&!gps&&!exif&&!structure&&!privacy&&!inconsistent)
     reasons.push('No EXIF, GPS block or structure problem was found in the parsed segments/chunks.');
-  const verdict=!parsed?'Warning — container not parsed, metadata unknown'
+  let verdict=!parsed?'Warning — container not parsed, metadata unknown'
       :gps?'Warning — GPS location block present'
       :structure?'Warning — file structure problems found'
       :exif?'Warning — EXIF metadata present'
@@ -904,20 +911,40 @@ export function metadataAnalysis(summary,{containerParsed=true,
       :'Ready — no EXIF/GPS found in parsed structure';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${findingCount??0} finding(s) parsed with no EXIF, GPS, structure or privacy warnings.`);
+  const copyMismatch=(summary.verdict!==undefined
+      &&summary.verdict!==null&&summary.verdict!==verdict)
+    ||(summary.reasons!==undefined&&summary.reasons!==null
+      &&(!Array.isArray(summary.reasons)
+        ||summary.reasons.length!==reasons.length
+        ||summary.reasons.some((r,i)=>r!==reasons[i])))
+    ||(summary.inconsistentFacts!==undefined
+      &&summary.inconsistentFacts!==null
+      &&summary.inconsistentFacts!==inconsistent)
+    ||(summary.callerMismatch!==undefined
+      &&summary.callerMismatch!==null
+      &&summary.callerMismatch!==callerMismatch);
+  let finalMismatch=callerMismatch;
+  if(copyMismatch){inconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies in the summary disagreed with the derived finding facts; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent metadata summary';}
   return {findingCount,hasExif:exif,gpsPresent:gps,
     structureWarningCount:structure,privacyWarningCount:privacy,
     warningCount:structure+privacy,
     cleanParsed:parsed&&!gps&&!exif&&!structure&&!privacy
       &&!inconsistent,
     containerParsed:parsed,inconsistentFacts:inconsistent,
-    callerMismatch,verdict,reasons};
+    callerMismatch:finalMismatch,verdict,reasons};
 }
 export function metadataExports({summary,findings=[],fileName='',
     fileType=null,sizeBytes=null,width=null,height=null,
     containerParsed=true,lastModified=null,generatedAt=null}={}){
-  const cleanText=v=>typeof v==='string'?oneLine(v)
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,''):'';
+  const textBad=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v);
+  const cleanText=v=>textBad(v)?'':oneLine(v);
   const allFindings=Array.isArray(findings)?findings:[];
   const rows=allFindings.slice(0,1000)
     .map((f,i)=>({index:i+1,finding:cleanText(f).slice(0,500)}));
@@ -928,8 +955,16 @@ export function metadataExports({summary,findings=[],fileName='',
   const size=whole(sizeBytes,0),w=whole(width,1),h=whole(height,1);
   const fractional=[sizeBytes,width,height].some(v=>{
     const n=numOrNull(v);return n!==null&&n!==Math.floor(n);});
-  const typeClean=fileType===null?null:oneLine(fileType).toLowerCase();
+  const typeClean=fileType===null||textBad(fileType)
+    ?null:oneLine(fileType).toLowerCase();
+  const modifiedClean=lastModified===null||textBad(lastModified)
+      ||!Number.isFinite(Date.parse(oneLine(lastModified)))
+    ?null:oneLine(lastModified);
   const exportBad=fractional||size===0
+    ||(fileName!==''&&textBad(fileName))
+    ||(generatedAt!==null&&textBad(generatedAt))
+    ||(fileType!==null&&textBad(fileType))
+    ||(lastModified!==null&&modifiedClean===null)
     ||(size!==null&&size>8589934592)
     ||w>65535||h>65535||(w&&h&&w*h>1_000_000_000)
     ||(!!typeClean&&!typeClean.startsWith('image/'))
@@ -956,16 +991,23 @@ export function metadataExports({summary,findings=[],fileName='',
       warning_count:a.warningCount,clean_parsed:a.cleanParsed,
       caller_mismatch:a.callerMismatch,
       findings_truncated:Math.max(0,allFindings.length-1000),
+      structure_warning_count:a.structureWarningCount,
+      privacy_warning_count:a.privacyWarningCount,
+      container_parsed:a.containerParsed,
       inconsistent_facts:a.inconsistentFacts})),
       ['index','finding','gps_present','exif_present','verdict',
        'size_bytes','width','height','warning_count','clean_parsed',
        'caller_mismatch','findings_truncated',
-       'inconsistent_facts']),
-    lines:[`Type: ${oneLine(fileType)||'unknown'} · Size: ${size??'—'} bytes · Dimensions: ${w??'—'}x${h??'—'}${w&&h?` (${round(w*h/1e6,2)} MP)`:''}`,
+       'structure_warning_count','privacy_warning_count',
+       'container_parsed','inconsistent_facts']),
+    lines:[`Type: ${typeClean||'unknown'} · Size: ${size??'—'} bytes · Dimensions: ${w??'—'}x${h??'—'}${w&&h?` (${round(w*h/1e6,2)} MP)`:''}`,
       `Findings: ${allFindings.length} · EXIF: ${a.hasExif?'present':'not found'} · GPS block: ${a.gpsPresent?'PRESENT':'not found'} · Structure warnings: ${a.structureWarningCount} · Privacy warnings: ${a.privacyWarningCount} · Inconsistent facts: ${a.inconsistentFacts}`],
-    mdLines:['','## Findings','',...rows.map(r=>`- ${mdSafe(r.finding)}`)],
-    extra:{lastModified:lastModified===null?null:oneLine(lastModified),
-      fileType:fileType===null?null:oneLine(fileType),sizeBytes:size,
+    mdLines:['','## Findings','',
+      ...rows.slice(0,100).map(r=>`- ${mdSafe(r.finding)}`),
+      ...(rows.length>100
+        ?[`- … (${allFindings.length-100} more finding(s))`]:[])],
+    extra:{lastModified:modifiedClean,
+      fileType:typeClean,sizeBytes:size,
       width:w,height:h,megapixels:w&&h?round(w*h/1e6,2):null,
       sizeMiB:size===null?null:round(size/1048576,3),
       aspectDecimal:w&&h?round(w/h,4):null,

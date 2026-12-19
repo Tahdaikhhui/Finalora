@@ -141,7 +141,7 @@ test('E12: NFC/case dups, hash-size lie, absurd totals, stamp',()=>{
   assert.equal(ex.analysis.hashCoveragePct,100);
   assert.match(ex.csv,/verdict,inconsistent_facts,total_gib,hash_coverage_pct/);
   assert.match(ex.csv,/Passed — delivery report clean,false,1,100/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

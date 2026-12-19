@@ -5,6 +5,31 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 73 docs/QA; Round 72 live QA, SW v55; score unchanged)
+
+Round 72 is live (service worker v55, per parent; tests
+1787/1787, CSS margin 260 per parent). Parent live QA
+reported all PASS:
+
+- **PASS:** SW update toast accepted via Reload now.
+- **PASS:** homepage clean, no overlay/error/stray banner.
+- **PASS:** Help in-content links ('all 75 tools',
+  'Publishing Passport') pale lavender/periwinkle,
+  underlined, readable on dark — Round 71 FAIL fixed live.
+- **PASS:** dock clear of footer (homepage and Help).
+- **NOT VERIFIED:** short-viewport dock ~845×403;
+  playground auto-load/hand-off per studio; A01/V01/A07
+  file operations/downloads live.
+
+**Score stays 20/100.** No check moves, none inflated:
+targeted spot-checks are not the viewport×theme matrix,
+keyboard walkthrough, synthetic journeys, console/network
+proof or measurements remaining criteria require.
+Compliance re-check Round 73: 79 Done / 8 Partial /
+0 Missing of 87, unchanged, same 8 partials. Next slice:
+playground auto-load per studio, short-viewport dock,
+A01/V01/A07 file operations, then 320×568 and keyboard.
+
 ## Evidence added 2026-12-19 (Round 72 docs/QA; Round 71 live QA, SW v54; score unchanged)
 
 Round 71 is live (service worker v54, per parent; tests

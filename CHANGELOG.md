@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.x — Live through Round 72 (SW v55); Round 73 local, pending push
+
+### Round 73 (breadcrumb target + design/tool pass 68 + QA evidence; local, pending push)
+- **QA evidence:** Round 72 live QA (SW v55, 2026-12-19) recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A: all PASS — SW update toast accepted, homepage clean, Help in-content links ('all 75 tools', 'Publishing Passport') pale lavender/periwinkle and readable (Round 71 dark-blue FAIL fixed live), dock clear of footer. Short-viewport (~845×403) dock, playground file auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED** live. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows), unchanged; same 8 partials. In-app Changelog copy re-synced (live through Round 72 / Round 73 pending, Help-link PASS recorded) — no new catalogue keys.
+- **Design pass 68:** breadcrumb pills were the lone chrome target below the 44px family (29.6px); shared pill block padding .15rem→.65rem gives 45.6px at default font, inline padding/wrap unchanged, no new colour/class/token/motion. CSS 12,940→**12,942 gzip-9, margin 258** vs unchanged 13,200 guard. Contrast 48 pairs worst 5.05:1. No screenshot — rendered height/tray appearance pending live eyeball.
+- **Tool deepening pass 68 (A10/V08/I08/C01/D06/E12, measured thinnest eligible, one per studio; D06 owed from pass 67 and thinnest document):** derived-not-trusted, hostile downgrade, forged/bidi/control names/stamps/labels/findings dropped whole (SECRET never exported), bounded export lists with true counts, fuller exports, caption/document text never exported. No new i18n keys; catalogue total unchanged **3,668**. Five lazy export-hash pins (A10/V08/C01/D06/E12) + behaviour pins updated.
+- Integration: `SW_VERSION` v55→v56. Tests **1798/1798** (1787 baseline + 5 design-pass68 + 6 round73-tools). Catalogue total unchanged **3,668**. Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 73 (parent pushes live, then QAs breadcrumb tray + playground auto-load).
+
 ## 1.1.x — Live through Round 71 (SW v54); Round 72 local, pending push
 
 ### Round 72 (Help in-content link contrast fix + design/tool pass 67 + QA evidence; local, pending push)

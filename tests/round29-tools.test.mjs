@@ -152,7 +152,7 @@ test('A10 WAV convert: upmix warning, hostile bytes, passed reason',()=>{
   const ex=wavConvertExports({durationSec:60,sourceRate:48000,
     sourceChannels:2},{fileName:'a\nb.m4a'});
   assert.match(ex.csv,/bytes_per_second,192000/);
-  assert.equal(JSON.parse(ex.json).fileName,'a b.m4a');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 73 pass 68: control-char name dropped whole
 });
 
 test('C04 shift: dropped derived, counts capped, hostile span',()=>{

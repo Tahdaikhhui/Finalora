@@ -144,7 +144,7 @@ test('A10: derived source rate/size, passed reason, fuller exports',()=>{
   assert.ok(ex.analysis.wavMiB>0);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
 });
 
 test('A10 hostile: absurd rates refused, fractional/zero source',()=>{

@@ -2,6 +2,25 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 73 docs/QA; Round 72 live QA, SW v55)
+
+Round 72 is live (SW v55, per parent; tests 1787/1787,
+margin 260). Parent live QA all PASS, recorded as
+reported: SW update toast accepted, homepage clean,
+Help in-content links ('all 75 tools', 'Publishing
+Passport') pale lavender/periwinkle, underlined and
+readable on the dark ground — the Round 71 dark-blue
+FAIL is fixed live — dock clear of footer on homepage
+and Help. Ledger stays 20/100; compliance re-counted
+Round 73 at 79/8/0, unchanged.
+NOT VERIFIED: short-viewport ~845×403 dock, playground
+auto-load/hand-off per studio, A01/V01/A07 file
+operations/downloads, console errors, viewport×theme
+matrix, keyboard journeys, screen-reader behaviour,
+offline lifecycle beyond toast, reduced-motion/
+forced-colours. Next slice: playground auto-load,
+short-viewport dock, A01/V01/A07 operations.
+
 ## Evidence recorded 2026-12-19 (Round 72 docs/QA; Round 71 live QA, SW v54)
 
 Round 71 is live (SW v54, per parent; tests 1774/1774,

@@ -135,9 +135,10 @@ test('I08 hostile: clean summary cannot hide GPS finding',()=>{
   assert.match(ex.analysis.verdict,/GPS/);
   const j=JSON.parse(ex.json);
   assert.equal(j.sizeBytes,null);
-  assert.ok(oneLine(j.fileName)&&oneLine(j.fileType)
-    &&oneLine(j.generatedAt)&&oneLine(j.lastModified)
-    &&oneLine(j.findings[0]));
+  // Round 73 pass 68: forged/control fields dropped whole (null/'').
+  assert.equal(j.fileName,'');assert.equal(j.fileType,null);
+  assert.equal(j.generatedAt,null);assert.equal(j.lastModified,null);
+  assert.ok(oneLine(j.findings[0]));
   assert.ok(!ex.txt.includes('Verdict: Passed\n'));
 });
 
@@ -246,7 +247,7 @@ test('D06: derived scale facts, passed reason, exports',()=>{
   assert.equal(ex.analysis.maxScalePct,65.4);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/derived_cropped_pct/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
 });
 
 test('D06 hostile: invented options, overflow placed geometry',()=>{

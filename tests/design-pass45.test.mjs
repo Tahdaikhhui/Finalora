@@ -283,11 +283,12 @@ test('target audit: every CSS-controlled target is >=24px',()=>{
   assert.ok(px('.swatch','height')>=24,'swatch height below 24');
   assert.ok(px('[type=checkbox]','width')>=24,'checkbox width below 24');
   assert.ok(px('[type=checkbox]','height')>=24,'checkbox height below 24');
-  // Breadcrumb pills: .15rem block padding x2 + 16px/1.55
-  // body line-height = 29.6px, no explicit min-height.
-  must('.breadcrumb a','padding','.15rem .6rem');
+  // Breadcrumb pills: .65rem block padding x2 + 16px/1.55
+  // body line-height = 45.6px, no explicit min-height
+  // (padding raised from .15rem/29.6px in design pass 68).
+  must('.breadcrumb a','padding','.65rem .6rem');
   must('body','font','16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif');
-  assert.ok(.15*16*2+16*1.55>=24,'breadcrumb pill below 24');
+  assert.ok(.65*16*2+16*1.55>=24,'breadcrumb pill below 24');
 });
 
 test('RTL, forced-colours, print and reduced-motion guards',()=>{

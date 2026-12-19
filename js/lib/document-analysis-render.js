@@ -4,7 +4,7 @@
 // instead of shipping every verdict/export builder with the studio.
 // Measured facts only, Node-testable, no browser globals.
 import {toCsv} from './text.js';
-import {finite,round,numOrNull,strOrEmpty,PAGE_SIZES,metricCsv,reportExports} from './analysis-shared.js';
+import {finite,round,numOrNull,strOrEmpty,PAGE_SIZES,WINDOWS_RESERVED,mdSafe,metricCsv,reportExports} from './analysis-shared.js';
 
 // Round 26 pass 25 (D07): capped is derived from requested vs used
 // scale (a caller flag cannot hide it), hostile scale/DPI/pixel facts
@@ -222,6 +222,13 @@ export function pagePreviewExports(input,{fileName='',generatedAt=null}={}){
 // single-line, scale/aspect/overflow-crop derived from placed
 // geometry; caller crop/upscale flags can add but never hide the
 // derived facts, and disagreements downgrade the verdict.
+// Round 73 pass 68 (D06, owed from pass 67): caller verdict/
+// reasons/flag/scale-summary copies that disagree, a page size
+// that is not the named size (either orientation) or the fit
+// size, and traversal/reserved page names downgrade (previously
+// Ready); forged/bidi/control page/unreadable names and stamp
+// drop whole (SECRET previously exported); page/unreadable
+// lists bounded with true counts. No document text exported.
 // Round 53 pass 52 (D06): non-string/bidi/control/forged/over-long
 // page and unreadable names, string page geometry, a non-boolean
 // upscaled flag, a string margin and caller page/crop/upscale
@@ -232,7 +239,16 @@ export function pagePreviewExports(input,{fileName='',generatedAt=null}={}){
 export function imagePdfAnalysis({pages=[],unreadable=[],pageSize='a4',
     orientation='auto',fitMode='fit',margin=36,background='white',
     pageCount:callerPageCount=null,croppedCount:callerCropped=null,
-    upscaledCount:callerUpscaled=null}={}){
+    upscaledCount:callerUpscaled=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    unreadableCount:callerUnreadable=null,
+    maxCropPct:callerMaxCrop=null,maxScalePct:callerMaxScale=null,
+    averageScalePct:callerAvgScale=null,
+    minScalePct:callerMinScale=null,
+    totalSourcePixels:callerPixels=null,
+    nameIssueCount:callerNameIssues=null,
+    duplicateNames:callerDupNames=null}={}){
   if(!Array.isArray(pages))throw new Error('pages must be a list.');
   if(!Array.isArray(unreadable))throw new Error('unreadable must be a list.');
   if(pages.length>100000||unreadable.length>100000)
@@ -240,12 +256,12 @@ export function imagePdfAnalysis({pages=[],unreadable=[],pageSize='a4',
   if(!pages.length&&!unreadable.length)
     throw new Error('pages must be a non-empty list.');
   const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
-  const cleanName=v=>(typeof v==='string'?v:'')
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().slice(0,255);
   const nameBad=v=>typeof v!=='string'||v.length>255
     ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
-    ||/^\s*-?\s*(passed|verdict)\s*:/i.test(v);
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ||v.includes('/')||v.includes('\\')
+    ||WINDOWS_RESERVED.test(v.trim());
+  const cleanName=v=>nameBad(v)?'':v.trim().slice(0,255);
   let nameIssueCount=0;
   const optionBad=[pageSize,orientation,fitMode,background]
     .some(v=>typeof v!=='string'
@@ -294,6 +310,16 @@ export function imagePdfAnalysis({pages=[],unreadable=[],pageSize='a4',
       inconsistent=true;
     const availW=pageWidthPt-marginPt*2,availH=pageHeightPt-marginPt*2;
     if(availW<=0||availH<=0)inconsistent=true;
+    const named={a4:[595,842],letter:[612,792],a5:[420,595],
+      legal:[612,1008]}[pageSize];
+    const dimsOk=pageSize==='fit'
+      ?Math.abs(pageWidthPt-(imgWidth+marginPt*2))<=1
+        &&Math.abs(pageHeightPt-(imgHeight+marginPt*2))<=1
+      :named&&((Math.abs(pageWidthPt-named[0])<=1
+          &&Math.abs(pageHeightPt-named[1])<=1)
+        ||(Math.abs(pageWidthPt-named[1])<=1
+          &&Math.abs(pageHeightPt-named[0])<=1));
+    if(!dimsOk)inconsistent=true;
     const visible=availW>0&&availH>0
       ?Math.min(placedWidthPt,availW)*Math.min(placedHeightPt,availH)
         /(placedWidthPt*placedHeightPt):0;
@@ -325,16 +351,38 @@ export function imagePdfAnalysis({pages=[],unreadable=[],pageSize='a4',
   if(duplicateNames.length)inconsistent=true;
   const cropped=rows.filter(r=>r.croppedPct>0),
     upscaled=rows.filter(r=>r.upscaled);
-  const callerMismatch=(numOrNull(callerPageCount)!==null
+  const maxCropPct=rows.length
+    ?Math.max(...rows.map(r=>r.croppedPct)):null;
+  const maxScalePct=rows.length
+    ?Math.max(...rows.map(r=>r.scalePct)):null;
+  const averageScalePct=rows.length
+    ?round(rows.reduce((s,r)=>s+r.scalePct,0)/rows.length,1):null;
+  const minScalePct=rows.length
+    ?Math.min(...rows.map(r=>r.scalePct)):null;
+  const totalSourcePixels=rows.reduce(
+    (s,r)=>s+r.imgWidth*r.imgHeight,0);
+  const dis=(v,d,tol=0.11)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  let callerMismatch=(numOrNull(callerPageCount)!==null
       &&numOrNull(callerPageCount)!==rows.length)
     ||(numOrNull(callerCropped)!==null
       &&numOrNull(callerCropped)!==cropped.length)
     ||(numOrNull(callerUpscaled)!==null
-      &&numOrNull(callerUpscaled)!==upscaled.length);
+      &&numOrNull(callerUpscaled)!==upscaled.length)
+    ||dis(callerUnreadable,bad.length,0)
+    ||dis(callerMaxCrop,maxCropPct)
+    ||dis(callerMaxScale,maxScalePct)
+    ||dis(callerAvgScale,averageScalePct)
+    ||dis(callerMinScale,minScalePct)
+    ||dis(callerPixels,totalSourcePixels,0)
+    ||dis(callerNameIssues,nameIssueCount,0)
+    ||(callerDupNames!==null&&(!Array.isArray(callerDupNames)
+      ||callerDupNames.length!==duplicateNames.length
+      ||callerDupNames.some((x,i)=>x!==duplicateNames[i])));
   if(callerMismatch)inconsistent=true;
   const brief=list=>list.slice(0,5).join(', ')
     +(list.length>5?`, … (${list.length-5} more)`:'');
-  const maxCropPct=rows.length?Math.max(...rows.map(r=>r.croppedPct)):null;
   const reasons=[`${rows.length} page(s) planned, one image per page in the order chosen (${pageSize}, ${orientation}, ${fitMode}, ${marginPt} pt margins, ${background} background). PNG/JPEG bytes embed without re-encoding.`];
   if(bad.length)reasons.push(`${bad.length} image(s) could not be decoded for the layout preview (${brief(bad)}); creation embeds by content check and will refuse non-PNG/JPEG data.`);
   if(cropped.length)reasons.push(`Fill mode crops ${cropped.length} image(s) at the margin box (most: ${maxCropPct}% of the placed area outside the page); cropped pixels stay in the embedded image data, outside the page area.`);
@@ -342,31 +390,47 @@ export function imagePdfAnalysis({pages=[],unreadable=[],pageSize='a4',
   if(duplicateNames.length)reasons.push(`Duplicate image name(s): ${brief(duplicateNames)}.`);
   if(inconsistent)reasons.push('Layout options or placed geometry disagreed with the derived scale/crop facts (or an option was not a known value); derived geometry wins.');
   reasons.push('EXIF orientation is not applied; sideways photos must be rotated first (I12).');
-  const verdict=bad.length?'Warning — some images could not be previewed'
+  let verdict=bad.length?'Warning — some images could not be previewed'
       :cropped.length?'Warning — fill mode crops some images'
       :upscaled.length?'Warning — some images are placed above native size'
       :inconsistent?'Warning — inconsistent layout facts'
       :'Ready — every image fits its page';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${rows.length} page(s) fit inside the margin box at ${rows.length?Math.max(...rows.map(r=>r.scalePct)):0}% maximum scale with no crop or upscale.`);
-  return {pageCount:rows.length,pages:rows,unreadable:bad,
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch);
+  if(copyMismatch){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived layout facts; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent layout facts';}
+  return {pageCount:rows.length,pages:rows.slice(0,1000),
+    pagesTruncated:Math.max(0,rows.length-1000),
+    unreadable:bad.slice(0,1000),
+    unreadableTruncated:Math.max(0,bad.length-1000),
     unreadableCount:bad.length,pageSize,orientation,fitMode,
-    margin:marginPt,background,duplicateNames,
+    margin:marginPt,background,
+    duplicateNames:duplicateNames.slice(0,1000),
+    duplicateNameCount:duplicateNames.length,
     inconsistentFacts:inconsistent,
     croppedCount:cropped.length,upscaledCount:upscaled.length,maxCropPct,
-    maxScalePct:rows.length?Math.max(...rows.map(r=>r.scalePct)):null,
-    averageScalePct:rows.length
-      ?round(rows.reduce((s,r)=>s+r.scalePct,0)/rows.length,1):null,
-    minScalePct:rows.length?Math.min(...rows.map(r=>r.scalePct)):null,
-    totalSourcePixels:rows.reduce((s,r)=>s+r.imgWidth*r.imgHeight,0),
+    maxScalePct,averageScalePct,minScalePct,totalSourcePixels,
     nameIssueCount,callerMismatch,
     verdict,reasons};
 }
 export function imagePdfExports(input,{generatedAt=null}={}){
   const a=imagePdfAnalysis(input);
-  const oneLine=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim():'';
+  const oneLine=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':v.trim().slice(0,300);
   return reportExports({title:'Finalora D06 — Image to PDF',
     tool:'Finalora D06 Image to PDF',
     generatedAt:oneLine(generatedAt)||null,analysis:a,
@@ -382,15 +446,24 @@ export function imagePdfExports(input,{generatedAt=null}={}){
         caller_mismatch:a.callerMismatch,
         min_scale_pct:a.minScalePct??'',
         total_source_pixels:a.totalSourcePixels,
+        page_count:a.pageCount,pages_truncated:a.pagesTruncated,
+        unreadable_count:a.unreadableCount,
+        duplicate_name_count:a.duplicateNameCount,
         inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['page','name','img_width','img_height','page_width_pt',
         'page_height_pt','placed_width_pt','placed_height_pt','scale_pct',
         'cropped_pct','upscaled','scale_y_pct','derived_cropped_pct',
         'page_size','fit_mode','margin_pt','name_issue_count',
-        'caller_mismatch','min_scale_pct','total_source_pixels',
-        'inconsistent_facts','verdict']),
+        'caller_mismatch','min_scale_pct','total_source_pixels','page_count',
+        'pages_truncated','unreadable_count',
+        'duplicate_name_count','inconsistent_facts','verdict']),
     lines:[`Pages: ${a.pageCount} (${a.pageSize}, ${a.orientation}, ${a.fitMode}, ${a.margin} pt margins, ${a.background} background)`,
-      `Cropped: ${a.croppedCount} (most ${a.maxCropPct??'—'}%); placed above native size: ${a.upscaledCount}; unreadable in preview: ${a.unreadableCount}; scale average/max: ${a.averageScalePct??'—'}%/${a.maxScalePct??'—'}%`],
+      `Cropped: ${a.croppedCount} (most ${a.maxCropPct??'—'}%); placed above native size: ${a.upscaledCount}; unreadable in preview: ${a.unreadableCount}; scale average/max: ${a.averageScalePct??'—'}%/${a.maxScalePct??'—'}%`,
+      `Inconsistent facts: ${a.inconsistentFacts} · Pages listed: ${a.pages.length} of ${a.pageCount}`],
+    mdLines:a.pages.length?['','## Pages','',
+      ...a.pages.slice(0,100).map(r=>`- ${mdSafe(r.name||'(unnamed)')}: ${r.imgWidth}x${r.imgHeight} px at ${r.scalePct}%`),
+      ...(a.pageCount>100
+        ?[`- … (${a.pageCount-100} more page(s))`]:[])]:[],
     limitations:'Layout plan from decoded pixel sizes; the PDF is written by pdf-lib at creation and its file size is known only then. EXIF orientation is not applied and embedded image data is not re-encoded or stripped.'});
 }
 // Round 32 pass 31: duplicates and the 200-page cap are derived

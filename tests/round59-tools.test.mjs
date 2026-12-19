@@ -201,8 +201,8 @@ test('I08: clean Ready + Passed:, forged name/stamp stripped',()=>{
     generatedAt:'Verdict: forged',width:100,height:100,
     sizeBytes:10000,fileType:'image/jpeg'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .jpg');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 73 pass 68: forged name dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.equal(JSON.parse(metadataExports({summary,findings:[],
     generatedAt:9}).json).generatedAt,null);
   const many=metadataExports({summary:{findingCount:1005,
@@ -337,8 +337,8 @@ test('C01: clean Passed + Passed:, cue text never exported',()=>{
     assert.ok(!body.includes('SECRET'),'cue text must not leak');
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .srt');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'' /* Round 73 pass 68: forged/control dropped whole */);
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 73 pass 68: forged stamp dropped whole
   assert.equal(JSON.parse(validationExports(
     {format:'srt',cueCount:1},{generatedAt:9}).json)
     .generatedAt,null);

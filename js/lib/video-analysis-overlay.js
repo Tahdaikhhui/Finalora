@@ -219,6 +219,11 @@ export function thumbnailGenExports(input,{fileName='',generatedAt=null}={}){
 // (union sweep is quadratic in zone edges) downgrade/throw;
 // Passed: reason added; stamp was exported raw (verdict-line
 // forgery) and is now string-only single-line like the name.
+// Round 73 pass 68 (V08): caller verdict/reasons/flag/mode/
+// largest/outside-list copies that disagree and a zone rounding
+// to 0 px downgrade (previously Ready); forged/bidi/control
+// zone labels and name/stamp drop whole (SECRET previously
+// exported).
 // Round 58 pass 57 (V08): caller clear/obscured/zone-count/
 // largest/aspect/clear-area copies that disagree, an extreme
 // strip or sub-16px frame (16384x16 / 1x1 previously Ready) and
@@ -228,7 +233,13 @@ export function safeZonePlan({preset='shorts',width,height,zones,
     clearPct:callerClear=null,obscuredPct:callerObscured=null,
     zoneCount:callerZones=null,largestZonePct:callerLargest=null,
     aspectDecimal:callerAspect=null,clearAreaPx:callerClearPx=null,
-    outsideCount:callerOutside=null}={}){
+    outsideCount:callerOutside=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,mode:callerMode=null,
+    largestZone:callerLargestZone=null,
+    outsideZones:callerOutsideZones=null,
+    duplicateLabels:callerDup=null,labelIssues:callerLabel=null,
+    extremeStrip:callerStrip=null,tinyFrame:callerTiny=null}={}){
   const w=Math.round(finite(width,'width')),
     h=Math.round(finite(height,'height'));
   if(w<1||h<1)throw new Error('Frame dimensions must be positive.');
@@ -259,9 +270,12 @@ export function safeZonePlan({preset='shorts',width,height,zones,
     const cx0=clip(nums[0],0,100),cy0=clip(nums[1],0,100),
       cx1=clip(nums[0]+nums[2],0,100),cy1=clip(nums[1]+nums[3],0,100);
     const px=(v,total)=>Math.round(v/100*total);
-    return {label:(typeof label==='string'?cleanLine(label)
-        .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-        .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,120):'')
+    if((cx1-cx0>0&&px(cx1-cx0,w)===0)
+      ||(cy1-cy0>0&&px(cy1-cy0,h)===0))inconsistent=true;
+    return {label:(typeof label==='string'
+        &&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(label)
+        &&!/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(label)
+        ?cleanLine(label).slice(0,120):'')
         ||`zone ${i+1}`,
       xPct:round(nums[0],2),yPct:round(nums[1],2),
       widthPct:round(nums[2],2),heightPct:round(nums[3],2),
@@ -275,7 +289,11 @@ export function safeZonePlan({preset='shorts',width,height,zones,
       heightPx:px(Math.max(0,cy1-cy0),h),
       areaPct:round(Math.max(0,cx1-cx0)*Math.max(0,cy1-cy0)/100,1)};
   });
-  const labelKeys=rows.map(r=>r.label.normalize('NFC').toLowerCase());
+  const labelKeys=zones.map((z,i)=>{
+    const raw=Array.isArray(z)?z[0]:z?.label;
+    return (typeof raw==='string'?raw:rows[i].label)
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .normalize('NFC').trim().toLowerCase();});
   const duplicateLabels=labelKeys.length-new Set(labelKeys).size;
   if(duplicateLabels)inconsistent=true;
   const broadcast=name==='broadcast';
@@ -310,7 +328,7 @@ export function safeZonePlan({preset='shorts',width,height,zones,
     ||dis(callerOutside,outside.length,0);
   if(callerMismatch)inconsistent=true;
   if(inconsistent)
-    reasons.push('Some supplied frame/zone facts were non-number, fractional, duplicated or implausibly large; whole derived values above replace the caller copies.');
+    reasons.push('Some supplied frame/zone facts were non-number, fractional, duplicated, sub-pixel or implausibly large; whole derived values above replace the caller copies.');
   if(name==='custom')
     reasons.push('Unrecognised overlay preset — zones are measured as supplied, with no platform shape assumed.');
   if(name==='shorts'&&w>=h)
@@ -327,7 +345,7 @@ export function safeZonePlan({preset='shorts',width,height,zones,
     reasons.push('Keep action inside the 93% box and text inside the 90% (title-safe) box.');
   else if(clearPct>=55&&!outside.length&&name!=='custom')
     reasons.push(`${clearPct}% of the frame stays clear of all ${rows.length} zone(s); the largest is ${largest.label} at ${largest.areaPct}% of the frame.`);
-  const verdict=reasons.some(r=>/not portrait|not landscape|outside square/.test(r))
+  let verdict=reasons.some(r=>/not portrait|not landscape|outside square/.test(r))
       ?'Warning — overlay preset does not match the frame shape'
       :outside.length?'Warning — a zone extends outside the frame'
       :name==='custom'?'Warning — unrecognised overlay preset'
@@ -336,8 +354,34 @@ export function safeZonePlan({preset='shorts',width,height,zones,
       :'Ready — clear area measured';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${clearPct}% of the ${w}x${h} frame stays clear of all ${rows.length} ${name} zone(s), none extending outside the frame.`);
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch)
+    ||(callerMode!==null
+      &&callerMode!==(broadcast?'keep-inside':'obscured'))
+    ||(callerLargestZone!==null&&callerLargestZone!==largest.label)
+    ||(callerOutsideZones!==null
+      &&(!Array.isArray(callerOutsideZones)
+        ||callerOutsideZones.length!==outside.length
+        ||callerOutsideZones.some((x,i)=>x!==outside[i].label)))
+    ||(callerDup!==null&&callerDup!==duplicateLabels)
+    ||(callerLabel!==null&&callerLabel!==labelIssues)
+    ||(callerStrip!==null&&callerStrip!==extremeStrip)
+    ||(callerTiny!==null&&callerTiny!==tinyFrame);
+  let finalMismatch=callerMismatch;
+  if(copyMismatch){inconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived safe-zone facts; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent safe-zone facts';}
   return {preset:name,width:w,height:h,inconsistentFacts:inconsistent,
-    duplicateLabels,callerMismatch,extremeStrip,tinyFrame,labelIssues,
+    duplicateLabels,callerMismatch:finalMismatch,extremeStrip,tinyFrame,labelIssues,
     outsideCount:outside.length,
     aspectDecimal:round(ratio,4),zones:rows,zoneCount:rows.length,
     mode:broadcast?'keep-inside':'obscured',
@@ -348,10 +392,10 @@ export function safeZonePlan({preset='shorts',width,height,zones,
 }
 
 export function safeZoneExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>typeof v==='string'
-    ?cleanLine(v)
-      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':cleanLine(v).slice(0,300);
   fileName=clean(fileName);generatedAt=clean(generatedAt)||null;
   const a=safeZonePlan(input);
   return reportExports({title:'Finalora V08 — Safe Zone Checker',
@@ -367,13 +411,14 @@ export function safeZoneExports(input,{fileName='',generatedAt=null}={}){
       caller_mismatch:a.callerMismatch,extreme_strip:a.extremeStrip,
       tiny_frame:a.tinyFrame,label_issues:a.labelIssues,
       outside_count:a.outsideCount,aspect_decimal:a.aspectDecimal,
-      clear_area_px:a.clearAreaPx})),
+      clear_area_px:a.clearAreaPx,mode:a.mode,
+      largest_zone:a.largestZone,largest_zone_pct:a.largestZonePct})),
       ['zone','x_px','y_px','width_px','height_px','area_pct','x_pct',
        'y_pct','width_pct','height_pct','outside_frame','preset',
        'clear_pct','obscured_pct','verdict','zone_count',
        'duplicate_labels','inconsistent_facts','caller_mismatch',
        'extreme_strip','tiny_frame','label_issues','outside_count',
-       'aspect_decimal','clear_area_px']),
+       'aspect_decimal','clear_area_px','mode','largest_zone','largest_zone_pct']),
     lines:[`Preset: ${a.preset} · Frame: ${a.width}x${a.height} (aspect ${a.aspectDecimal}:1)`,
       `Clear area: ${a.clearPct}% (${a.mode}, ${a.clearAreaPx} px) · Obscured: ${a.obscuredPct}%`,
       `Zones: ${a.zoneCount} · Largest: ${a.largestZone} (${a.largestZonePct}%) · Outside frame: ${a.outsideZones.length}`],
