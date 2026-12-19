@@ -94,8 +94,7 @@ const ALLOW={
     'studio.${…}.short','Home','End','Escape', // KeyboardEvent.key (R60)
     'btn ghost','btn primary','skeleton-bar w60',
     'skeleton-bar w40','page-section related-tools','.top-nav a',
-    'status info',
-    'max-width:34rem;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.25)',
+    'status info toast', // Round 61: toast layout moved to CSS
     'Loading…', // fallback mirroring common.loading, key-missing only
   ],
   'js/command-center.js':[

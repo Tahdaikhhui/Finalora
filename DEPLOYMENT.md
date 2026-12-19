@@ -46,6 +46,36 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 61 pre-push audit (2026-12-19, supersedes Round 60 numbers)
+
+Live re-QA of v1.1.1: all Round 60 defects PASS after SW
+update, except the SW update toast buttons wrapped
+letter-by-letter in the narrow pill. Round 61 fixes it
+locally: `.toast` layout (wrapping rows, flexible message,
+non-shrinking nowrap buttons, above-dock `--ds` offset),
+shared by the offline banner which had the same bug.
+No push was made in Round 61 — the parent agent pushes,
+then the toast must be re-inspected live before it is
+called fixed in production.
+
+| Measure | Value |
+|---|---|
+| Files in tree | 322 |
+| **Push set** | **316 files** at audit time; re-run on frozen tree |
+| Limits | ≤ 2,000 files, ≤ 16,777,216 bytes / 16 MiB |
+| Binary exclusions | 5 PNGs, 294,897 B total (separate upload) |
+| `.github` exclusions | 1 file: `.github/workflows/ci.yml` (1,255 B, manual add) |
+| Invalid UTF-8 / symlinks | 0 / 0 |
+| References checked | 918; 0 missing, 7 pointing at binary-excluded PNGs |
+| Registry vs handlers | 75 tool ids, 75 handlers, 0 missing, 0 orphan |
+| Secret / local-path scan | 0 failures; 1 listed mention (`tests/security-fuzz.test.mjs:87`) |
+| Tests | 1624/1624 (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,874 gzip-9 (guard ≤13,200, margin 326); budgets not raised |
+| Service worker | `SW_VERSION` v46 (shell CSS/JS changed Round 61) |
+
+Suggested commit message: "Finalora Round 61: update-toast
+button layout fix (nowrap buttons, wrapping toast rows)".
+
 ## Round 60 pre-push audit (2026-12-19, supersedes Round 59 numbers)
 
 v1.1.0 (Rounds 2–59) is live at head `0dd08bab`. Live browser QA

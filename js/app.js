@@ -92,9 +92,8 @@ function showOffline(){
   netDismissBtn=el('button',{class:'btn ghost',type:'button',
     onclick:()=>{netBanner.remove();netBanner=null;
       main.focus({preventScroll:true});}},t('common.dismiss'));
-  netBanner=el('div',{id:'net-offline-notice',class:'status info',
-    style:'position:fixed;left:1rem;right:1rem;bottom:5.75rem;z-index:60;'
-      +'max-width:34rem;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.25)'},
+  netBanner=el('div',{id:'net-offline-notice',
+    class:'status info toast'},
     netBannerText,netDismissBtn);
   document.body.append(netBanner);
 }
@@ -520,9 +519,8 @@ if('serviceWorker' in navigator&&window.isSecureContext
   const showUpdateNotice=worker=>{
     if(document.getElementById('sw-update-notice'))return;
     // Live region wraps the message only, never the buttons.
-    const notice=el('div',{id:'sw-update-notice',class:'status info',
-      style:'position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:60;'
-        +'max-width:34rem;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.25)'},
+    const notice=el('div',{id:'sw-update-notice',
+      class:'status info toast'},
       el('span',{role:'status','aria-live':'polite'},t('update.ready')),
       el('button',{class:'btn primary',type:'button',
         onclick:()=>worker.postMessage({type:'SKIP_WAITING'})},t('update.reloadNow')),

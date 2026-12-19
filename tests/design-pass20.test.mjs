@@ -9,6 +9,9 @@
 // updated to the renamed/factored equivalents; behaviour, contrast
 // and budget assertions are unchanged in force. See
 // tests/design-pass47.test.mjs for the compaction ledger.
+// Round 61 pin revision: 'toast' added to the class
+// inventory -- new SW-update/offline toast layout class
+// (live-QA button-wrap fix), no new colour tokens.
 // Round 42 pin revision (design pass 41): 'page' added to the
 // class inventory below -- it is a pre-existing JS route-root
 // hook (js/app.js div.page[data-studio]) styled for the first
@@ -181,7 +184,7 @@ test('class inventory unchanged; no new colour tokens',()=>{
     'state-not-applicable','state-not-tested','state-passed',
     'state-unsupported','state-warning','status','studio-card',
     'studio-hero','studio-icon','studio-tag','swatch','table-wrap',
-    'text-preview','thumb-sim','tool-card','tool-card-top','tool-head',
+    'text-preview','thumb-sim','toast','tool-card','tool-card-top','tool-head',
     'tool-id','tool-mount','tool-out','top-nav','visually-hidden',
     'w40','w60','warn','wordmark'],'class inventory changed');
   const rootBlock=css.match(/:root\{([^}]*)\}/)[1];

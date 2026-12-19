@@ -56,7 +56,9 @@ test('round55: offline/online messaging with dismiss + recovery',()=>{
   // Dismissible (fixed banner must not trap 320px content) and
   // offset above the dock; live region wraps message, not button.
   assert.match(app,/id:'net-offline-notice'/);
-  assert.match(app,/bottom:5\.75rem/);
+  // Round 61: banner shares .toast layout (bottom:var(--ds)
+  // in CSS, above dock; buttons nowrap) instead of inline style.
+  assert.match(app,/class:'status info toast'/);
   assert.match(app,/netBannerText=el\('span',\{role:'status'/);
   assert.match(app,/t\('common\.dismiss'\)/);
   // Online announce only after a real offline (no boot noise).

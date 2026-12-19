@@ -24,7 +24,7 @@
 // - No automatic skipWaiting: a new worker waits until the user accepts
 //   the update notice in app.js (Reload posts SKIP_WAITING), so an open
 //   tool is never swapped mid-task.
-const SW_VERSION='v45';
+const SW_VERSION='v46';
 const SHELL_CACHE=`finalora-shell-${SW_VERSION}`;
 const RUNTIME_CACHE=`finalora-runtime-${SW_VERSION}`;
 // Relative to this worker's scope, so the GitHub Pages /Finalora/ subpath

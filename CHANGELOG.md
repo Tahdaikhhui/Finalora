@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.1.0 — Live (Rounds 2–59 deployed, head `0dd08bab`; Round 60 QA fixes local, pending push)
+## 1.1.0 — Live (Rounds 2–59 deployed, head `0dd08bab`; Rounds 60–61 QA fixes local, pending push)
+
+### Round 61 (live re-QA toast fix; local, pending push)
+- **Update toast buttons:** live re-QA of v1.1.1 passed every Round 60 defect after SW update, except the SW update toast buttons wrapped letter-by-letter ("Later" stacked, "Reload now" broken) in the narrow pill. Cause: `.status` is a non-wrapping flex row, so the long message squeezed both buttons. Fix: dedicated `.toast` layout (rows wrap, message flexes on a 12rem basis and takes its own row ≤400px, buttons `flex:none` + `white-space:nowrap`, toast sits above the dock via `--ds`); inline layout styles removed. The offline banner had the same squeeze bug on its Dismiss button and now shares `.toast`.
+- CSS 12,778 → **12,874 gzip-9, margin 326** vs unchanged 13,200 guard (margin-floor pins revised 400 → 300, documented; guard not raised). `SW_VERSION` v45→v46. Tests: **1624/1624** pass. Release audit PASS (see DEPLOYMENT.md Round 61). No push made in Round 61 (parent pushes); fix is Node/static-verified only until live re-inspection. Quality ledger unchanged at 20/100 verified; compliance stays **79 Done / 8 Partial / 0 Missing**.
 
 ### Round 60 (live-QA defect fixes; local, pending push)
 - **Passport checklist rendering:** rows rendered as literal `[object HTMLDivElement],...` because `Node.append(array)` stringifies its argument; mapped rows are now spread into `append`. Regression-guarded generally (no shipped `.append(<chain>.map(...))` without spread).
