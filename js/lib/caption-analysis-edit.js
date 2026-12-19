@@ -31,6 +31,11 @@ const countOr0=v=>Math.max(0,Math.floor(numOrNull(v)??0));
 // as counts only, forged name/stamp labels stripped.
 const clean50=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+// Round 74 pass 69 (C09): caller verdict/reasons/flag and
+// derived share/rate/text-volume/list copies that disagree
+// downgrade (previously Ready); forged/bidi/control name/
+// stamp drop whole (SECRET previously exported). Cue text
+// is still never exported.
 export function cueEditorAnalysis(cues,{originalCount=null,editCap=500,
     format='',cueCount:callerCues=null,validCount:callerValid=null,
     invalidCount:callerInvalid=null,emptyCount:callerEmpty=null,
@@ -38,7 +43,19 @@ export function cueEditorAnalysis(cues,{originalCount=null,editCap=500,
     longLineCues:callerLong=null,validPct:callerValidPct=null,
     spanSec:callerSpan=null,firstStartMs:callerFirst=null,
     lastEndMs:callerLast=null,beyondCap:callerBeyond=null,
-    totalCueDurationSec:callerDur=null}={}){
+    totalCueDurationSec:callerDur=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    netChange:callerNet=null,spanCoveragePct:callerCoverage=null,
+    emptyPct:callerEmptyPct=null,tooFastPct:callerFastPct=null,
+    avgDurationSec:callerAvg=null,cuesPerMinute:callerCpm=null,
+    outOfOrderCues:callerOutOfOrder=null,
+    totalTextChars:callerTextChars=null,
+    maxCueChars:callerMaxChars=null,bidiTextCues:callerBidi=null,
+    hugeTextCues:callerHuge=null,invalidTruncated:callerInvTrunc=null,
+    emptyTruncated:callerEmptyTrunc=null,
+    invalidCues:callerInvalidCues=null,
+    emptyCues:callerEmptyCues=null}={}){
   if(!Array.isArray(cues))throw new Error('Cues must be a list.');
   if(cues.length>100000)
     throw new Error('Cues list is implausibly large.');
@@ -102,7 +119,7 @@ export function cueEditorAnalysis(cues,{originalCount=null,editCap=500,
   const dis=(v,d,tol=0.011)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=dis(callerCues,cues.length,0)
+  let callerMismatch=dis(callerCues,cues.length,0)
     ||dis(callerValid,timed.length,0)
     ||dis(callerInvalid,invalid.length,0)
     ||dis(callerEmpty,empty.length,0)
@@ -126,13 +143,51 @@ export function cueEditorAnalysis(cues,{originalCount=null,editCap=500,
   if(cues.length>cap)reasons.push(`Only the first ${cap} of ${cues.length} cues are editable in the table; the rest export unchanged.`);
   if(outOfOrder)reasons.push(`${outOfOrder} cue(s) start before the previous cue — export order is kept as shown, so players may reorder or drop them.`);
   if(inconsistent)reasons.push('Some supplied editor facts were fractional, absurd or out of range (times, edit cap, original count or format); whole derived values above replace the caller copies.');
-  const verdict=!cues.length?'Failed — no cues to export'
+  let verdict=!cues.length?'Failed — no cues to export'
       :(invalid.length||empty.length)?'Failed — fix invalid or empty cues'
       :reasons.length?'Warning — exportable, with the notes below'
       :'Ready — edited cues pass timing checks';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${cues.length} cue(s) pass invalid/empty, overlap, 20 chars/sec and 42-char line checks; span ${firstStartMs}–${lastEndMs} ms.`);
   const cueMs=timed.reduce((n,c)=>n+(c.end-c.start),0);
+  const disB69=(v,d)=>v!==null&&v!==undefined
+    &&(typeof v!=='boolean'||v!==d);
+  const arrDis69=(v,d)=>v!==null&&v!==undefined
+    &&(!Array.isArray(v)||v.length!==d.length
+      ||v.some((x,i)=>x!==d[i]));
+  const copyMismatch69=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB69(callerInc,inconsistent)
+    ||disB69(callerMismatchCopy,callerMismatch)
+    ||dis(callerNet,original===null?null:cues.length-original,0)
+    ||dis(callerCoverage,firstStartMs!==null&&lastEndMs>firstStartMs
+      ?round(cueMs/(lastEndMs-firstStartMs)*100,1):null,0.11)
+    ||dis(callerEmptyPct,cues.length
+      ?round(empty.length/cues.length*100,1):null,0.11)
+    ||dis(callerFastPct,cues.length
+      ?round(tooFast/cues.length*100,1):null,0.11)
+    ||dis(callerAvg,timed.length
+      ?round(cueMs/timed.length/1000,2):null)
+    ||dis(callerCpm,firstStartMs!==null&&lastEndMs>firstStartMs
+      ?round(cues.length/((lastEndMs-firstStartMs)/60000),1):null,0.11)
+    ||dis(callerOutOfOrder,outOfOrder,0)
+    ||dis(callerTextChars,totalTextChars,0)
+    ||dis(callerMaxChars,maxCueChars,0)
+    ||dis(callerBidi,bidiTextCues,0)
+    ||dis(callerHuge,hugeTextCues,0)
+    ||disB69(callerInvTrunc,invalid.length>100)
+    ||disB69(callerEmptyTrunc,empty.length>100)
+    ||arrDis69(callerInvalidCues,invalid.slice(0,100))
+    ||arrDis69(callerEmptyCues,empty.slice(0,100));
+  if(copyMismatch69){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived cue timing facts; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — exportable, with the notes below';}
   return {cueCount:cues.length,originalCount:original,
     netChange:original===null?null:cues.length-original,
     invalidCues:invalid.slice(0,100),emptyCues:empty.slice(0,100),
@@ -164,9 +219,10 @@ export function cueEditorAnalysis(cues,{originalCount=null,editCap=500,
 export function cueEditorExports(cues,opts={}){
   const {fileName='',generatedAt=null,...rest}=opts;
   const a=cueEditorAnalysis(cues,rest);
-  const clean=v=>clean50(typeof v==='string'
-    ?v.replace(/[\u202a-\u202e\u2066-\u2069]+/g,' '):v)
-    .replace(/^(Passed|Verdict):\s*/i,'').slice(0,300);
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':clean50(v).slice(0,300);
   return reportExports({title:'Finalora C09 — Cue Editor Report',
     tool:'Finalora C09 Cue Editor',fileName:clean(fileName),
     generatedAt:clean(generatedAt)||null,

@@ -33,6 +33,12 @@ const clean50=v=>typeof v==='string'
 // and caller container/pixel/bitrate/orientation copies that
 // disagree with the derived facts downgrade (previously Passed);
 // name/type/stamp bidi-free and capped. V12 spreads this analysis.
+// Round 74 pass 69 (V01): caller verdict/reasons/flag/GiB/hour/
+// per-megapixel/per-minute/ISO copies that disagree and a
+// sub-16px frame downgrade (previously Passed); forged/bidi/
+// control name, type and stamp drop whole (SECRET previously
+// exported). V12 strips verdict/reasons/flags before reusing
+// this analysis, as its own copies have report semantics.
 const clean55=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().slice(0,300):'';
@@ -42,7 +48,17 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
     megapixels:callerMp,evenDimensions:callerEven,
     aspectDecimal:callerAspect,orientation:callerOrientation,
     averageBitrateMbps:callerBitrate,sizeMiB:callerMiB,
-    durationMinutes:callerDurMin,bytesPerSecond:callerBps}={}){
+    durationMinutes:callerDurMin,bytesPerSecond:callerBps,
+    sizeGiB:callerGiB,durationHours:callerDurHours,
+    bytesPerMegapixel:callerBpm,bytesPerMinute:callerBpmn,
+    lastModifiedIso:callerIso,absurdFrame:callerAbsurdFrame,
+    absurdDuration:callerAbsurdDur,absurdSize:callerAbsurdSize,
+    modifiedOutOfRange:callerModRange,
+    nonNumberFacts:callerNonNum,controlCharFacts:callerCtrl,
+    implausiblyLowBitrate:callerLowBit,extremeAspect:callerExtreme,
+    modifiedInFuture:callerModFuture,tinyFrame:callerTiny,
+    verdict:callerVerdict,reasons:callerReasons,
+    inconsistentFacts:callerInc,callerMismatch:callerMismatchCopy}={}){
   // Dimensions/sizes are whole units; fractional or negative-epoch
   // caller values are normalised instead of leaking into the report.
   const whole=v=>{const n=numOrNull(v);return n===null?null:Math.round(n);};
@@ -59,13 +75,16 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
   const nonNumberFacts=[sizeBytes,width,height,durationSec,
     lastModified].some(v=>v!==null&&v!==undefined
       &&typeof v!=='number');
-  const controlCharFacts=[fileName,type].some(v=>
-    typeof v!=='string'
-    ||/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
-      .test(v)||v.length>300)
-    ||(typeof fileName==='string'
-      &&/^\s*(passed|verdict)\s*:/i.test(fileName));
-  const mime=clean55(type).toLowerCase()||null;
+  const forged69=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||v.length>300
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v);
+  const controlCharFacts=(fileName!==''&&forged69(fileName))
+    ||(type!==''&&forged69(type));
+  const mimeRaw=clean55(type).toLowerCase()||null;
+  const mime=mimeRaw&&/^video\/[a-z0-9][a-z0-9.+-]*$/.test(
+      mimeRaw.split(';')[0].trim())?mimeRaw:null;
   const container=mime&&mime.includes('/')
     ?clean55(mime.split('/')[1].split(';')[0])||null:null;
   const reasons=[];
@@ -91,11 +110,12 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
     &&bitrate<0.005;
   const extremeAspect=!!(w&&h
     &&Math.max(w,h)/Math.min(w,h)>10);
+  const tinyFrame=!!(w&&h&&(w<16||h<16));
   const orientation=w&&h?(w>h?'Landscape':w<h?'Portrait':'Square'):null;
   const disagree=(v,d,tol=0.011)=>v!==undefined&&v!==null
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=disagree(callerPixels,pixels,0)
+  let callerMismatch=disagree(callerPixels,pixels,0)
     ||disagree(callerMp,pixels?round(pixels/1e6,2):null)
     ||disagree(callerAspect,w&&h?round(w/h,4):null,0.0011)
     ||disagree(callerBitrate,bitrate,0.0011)
@@ -110,11 +130,11 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
       &&callerEven!==(w&&h?!(w%2||h%2):null))
     ||(callerOrientation!==undefined&&callerOrientation!==null
       &&callerOrientation!==orientation);
-  const inconsistent=fractional||absurdFrame||absurdDuration
+  let inconsistent=fractional||absurdFrame||absurdDuration
     ||absurdSize||modifiedOutOfRange||modifiedInFuture
     ||nonNumberFacts||callerMismatch
     ||controlCharFacts||implausiblyLowBitrate||extremeAspect
-    ||(!!mime&&(!mime.startsWith('video/')||!container))
+    ||tinyFrame||(!!mimeRaw&&!mime)
     ||(bitrate!==null&&bitrate>10000);
   if(inconsistent)
     reasons.push('Some metadata facts are fractional, non-numeric, control/bidi/forged, non-video or container-less, future-dated, caller totals that disagree, or beyond any plausible browser-decoded video (over 16K/256 MP, 7 days, 8 GiB, 10 Gbps or under 5 kbps average, or a frame over 10:1), so the report is downgraded instead of presenting them as measured.');
@@ -122,7 +142,47 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
     reasons.push(`${w}×${h} frame, ${round(dur,2)}s declared duration and a reported container type — every browser-observable fact was readable. Codec and frame rate remain unobservable here.`);
     reasons.push(`Passed: even dimensions need no padding for chroma-subsampled encoders, and the ${bitrate} Mbps average is derived from size ÷ duration (whole file), not read from a stream header.`);
   }
-  return {fileName:clean55(fileName),type:mime,container,
+  let verdict=!(w&&h)?'Failed — dimensions unreadable'
+      :inconsistent?'Warning — inconsistent metadata facts'
+      :hasWarnings?'Warning':'Passed (browser-observable facts complete)';
+  const disB69=(v,d)=>v!==undefined&&v!==null
+    &&(typeof v!=='boolean'||v!==d);
+  const iso69=modified!==null&&!modifiedOutOfRange
+    ?new Date(modified).toISOString():null;
+  const copyMismatch69=(callerVerdict!==undefined
+      &&callerVerdict!==null&&callerVerdict!==verdict)
+    ||(callerReasons!==undefined&&callerReasons!==null
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB69(callerInc,inconsistent)
+    ||disB69(callerMismatchCopy,callerMismatch)
+    ||disagree(callerGiB,size===null?null:round(size/1073741824,3),0.0011)
+    ||disagree(callerDurHours,
+      dur!==null&&dur>0?round(dur/3600,3):null,0.0011)
+    ||disagree(callerBpm,size!==null&&pixels
+      ?Math.round(size/(pixels/1e6)):null,0)
+    ||disagree(callerBpmn,
+      size!==null&&dur>0?Math.round(size/dur*60):null,0)
+    ||(callerIso!==undefined&&callerIso!==null&&callerIso!==iso69)
+    ||disB69(callerAbsurdFrame,absurdFrame)
+    ||disB69(callerAbsurdDur,absurdDuration)
+    ||disB69(callerAbsurdSize,absurdSize)
+    ||disB69(callerModRange,modifiedOutOfRange)
+    ||disB69(callerNonNum,nonNumberFacts)
+    ||disB69(callerCtrl,controlCharFacts)
+    ||disB69(callerLowBit,implausiblyLowBitrate)
+    ||disB69(callerExtreme,extremeAspect)
+    ||disB69(callerModFuture,modifiedInFuture)
+    ||disB69(callerTiny,tinyFrame);
+  if(copyMismatch69){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived metadata facts; derived values above replace them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — inconsistent metadata facts';}
+  return {fileName:fileName!==''&&forged69(fileName)
+      ?'':clean55(fileName),type:mime,container,
     nonNumberFacts,controlCharFacts,implausiblyLowBitrate,
     extremeAspect,callerMismatch,modifiedInFuture,
     sizeBytes:size,sizeMiB:size===null?null:round(size/1048576,3),
@@ -144,16 +204,15 @@ export function videoMetadataAnalysis({fileName='',type='',sizeBytes=null,
     lastModifiedIso:modified!==null&&!modifiedOutOfRange
       ?new Date(modified).toISOString():null,
     modifiedOutOfRange,absurdFrame,absurdDuration,absurdSize,
-    inconsistentFacts:inconsistent,
-    verdict:!(w&&h)?'Failed — dimensions unreadable'
-      :inconsistent?'Warning — inconsistent metadata facts'
-      :hasWarnings?'Warning':'Passed (browser-observable facts complete)',
-    reasons};
+    tinyFrame,inconsistentFacts:inconsistent,verdict,reasons};
 }
 
 export function videoMetadataExports(input,{generatedAt=null}={}){
   const a=videoMetadataAnalysis(input);
-  generatedAt=clean55(generatedAt)||null;
+  generatedAt=typeof generatedAt!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(generatedAt)?null:clean55(generatedAt)||null;
   const limitations='Browser-observable facts only; codec, frame rate and per-stream data are not exposed by standard browser APIs and were not guessed. Average bitrate is file size ÷ duration (whole file, including audio/container).';
   const rows=[['file',a.fileName],['type',a.type],['container',a.container],
     ['size_bytes',a.sizeBytes],['size_mib',a.sizeMiB],
@@ -175,6 +234,7 @@ export function videoMetadataExports(input,{generatedAt=null}={}){
     ['extreme_aspect',a.extremeAspect],
     ['caller_mismatch',a.callerMismatch],
     ['modified_in_future',a.modifiedInFuture],
+    ['tiny_frame',a.tinyFrame],
     ['inconsistent_facts',a.inconsistentFacts],
     ['verdict',a.verdict]];
   const facts=[`Resolution: ${a.width??'—'}×${a.height??'—'} (${a.megapixels??'—'} MP, ${a.orientation||'—'}, aspect ${a.aspectDecimal??'—'}, even: ${a.evenDimensions??'unknown'})`,
@@ -458,7 +518,9 @@ export function videoReportExports(input,{generatedAt=null,
     &&inp.fileName!=='';
   const forgedType=forged66(inp.type)&&inp.type!==undefined
     &&inp.type!=='';
-  const base0=videoMetadataAnalysis(input);
+  const base0=videoMetadataAnalysis({...inp,verdict:undefined,
+    reasons:undefined,inconsistentFacts:undefined,
+    callerMismatch:undefined});
   const base=forgedType?{...base0,type:null,container:null}:base0;
   const g=forged66(presetGuidance)?''
     :strip(presetGuidance).slice(0,200);

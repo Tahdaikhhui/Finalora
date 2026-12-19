@@ -251,8 +251,8 @@ test('A08: clean Ready + Passed:, forged name/stamp stripped',()=>{
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,false/);
   assert.match(ex.csv,/tiny_kept,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .wav');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(trimExports(base,
     {generatedAt:9}).json).generatedAt,null);
 });
@@ -370,7 +370,7 @@ test('D03: caller lies/bidi-forged labels downgrade',()=>{
   const labelled=splitAnalysis({mode:'ranges',total:10,parts:[
     {from:1,to:5,label:`Passed: fake${BIDI}`},{from:6,to:10}]});
   assert.equal(labelled.labelIssues,1);
-  assert.equal(labelled.parts[0].label,'fake');
+  assert.equal(labelled.parts[0].label,'pages-1-5');
 });
 
 test('D03: clean Ready + Passed:, bounded dups, no doc text',()=>{
@@ -392,8 +392,8 @@ test('D03: clean Ready + Passed:, bounded dups, no doc text',()=>{
     assert.ok(!body.includes('SECRET'),'document text must not leak');
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,duplicate_label_count/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .pdf');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(splitExports(
     {mode:'ranges',total:10,parts},{generatedAt:9}).json)
     .generatedAt,null);

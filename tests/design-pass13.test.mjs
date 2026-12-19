@@ -119,7 +119,7 @@ test('design pass 13: material depth, state parity, guards',()=>{
   must('.empty-state .controls','background','none');
   must('.status','box-shadow',
     'inset 0 -12px 18px color-mix(in srgb,currentColor 8%,#0000)');
-  must('.btn:not(.primary):hover','background',
+  must('.btn:not(.primary):is(:hover,:focus-visible)','background',
     'color-mix(in srgb,var(--accent)9%,var(--s))');
   must('.btn:active','box-shadow','inset 0 2px 6px rgba(0,0,0,.18)');
   must('.btn:disabled','box-shadow','none');
@@ -187,7 +187,7 @@ const sheenPct=pct(/\.result-table thead th\{[^}]*rgba\(255,255,255,\.(\d+)\)/,'
 const rowHeadPct=pct(/tbody th\{[^}]*color-mix\(in srgb,var\(--accent\)(\d+)%,var\(--s\)\)/,'row-head %');
 const zebraPct=pct(/nth-child\(even\)\{\s*background:color-mix\(in srgb,var\(--s2\) (\d+)%,var\(--s\)\)/,'zebra %');
 const hintPct=pctCss(/\.hint\{font-size:\.9rem;border-inline-start:3px solid color-mix\(in srgb,var\(--accent-text\)(\d+)%/,'hint spine %');
-const hoverPct=pct(/\.btn:not\(\.primary\):hover\{\s*background:color-mix\(in srgb,var\(--accent\)(\d+)%,var\(--s\)\)/,'btn hover %');
+const hoverPct=pct(/\.btn:not\(\.primary\):is\(:hover,:focus-visible\)\{\s*background:color-mix\(in srgb,var\(--accent\)(\d+)%,var\(--s\)\)/,'btn hover %');
 const statusInsetPct=pct(/inset 0 -12px 18px color-mix\(in srgb,currentColor (\d+)%/,'status inset %');
 
 test('pass 13 contrast: touched pairs pass AA (tokens parsed)',()=>{

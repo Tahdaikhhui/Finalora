@@ -144,7 +144,7 @@ test('A08: non-number/absurd/caller-lie downgrade, stamp',()=>{
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.equal(ex.analysis.durationMinutes,2);
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

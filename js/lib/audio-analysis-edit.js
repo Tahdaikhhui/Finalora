@@ -218,6 +218,10 @@ export function normalizeExports(input,{fileName='',generatedAt=null}={}){
       `Loudest-channel RMS: ${a.rmsDb??'—'} dBFS -> ${a.resultRmsDb??'—'} dBFS · Crest: ${a.crestFactorDb??'—'} dB · RMS/peak: ${a.rmsToPeakPct??'—'}%`],
     limitations:'Peak normalization only — it does not measure or match loudness (LUFS), change dynamics, or remove clipping already in the source. Use A11 to measure loudness.'});
 }
+// Round 74 pass 69 (A08): caller verdict/reasons/flag/end-
+// clamped/requested-end copies that disagree downgrade
+// (previously Ready); forged/bidi/control name/stamp drop
+// whole in exports (SECRET previously exported).
 // Round 59 pass 58 (A08): caller removed/start/end percent,
 // samples, WAV MiB/GiB, fade-ms/share, unfaded and whole-file
 // copies that disagree and a sub-millisecond kept selection
@@ -234,7 +238,14 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
     wholeFile:callerWhole=null,keptMinutes:callerKeptMin=null,
     durationMinutes:callerDurMin=null,
     removedBeforeSec:callerBefore=null,
-    removedAfterSec:callerAfter=null}={}){
+    removedAfterSec:callerAfter=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    callerFactsConsistent:callerConsistent=null,
+    requestedEndSec:callerReqEnd=null,
+    endClamped:callerEndClamped=null,
+    riffLimitExceeded:callerRiff=null,tinyKept:callerTiny=null,
+    formatFactsInvalid:callerFmtInvalid=null}={}){
   // Round 45 pass 44: non-number facts, caller kept/removed/pct/
   // WAV copies that contradict the derived geometry, an absurd
   // duration, an end far past the file, a sub-sample selection
@@ -289,7 +300,7 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
     ||(typeof v==='number'&&Math.abs(v-derived)<=tol);
   const nearNull=(v,d,tol)=>v===null||v===undefined
     ||(typeof v==='number'&&d!==null&&Math.abs(v-d)<=tol);
-  const callerBad=!near(keptSec,kept,0.01)
+  let callerBad=!near(keptSec,kept,0.01)
     ||!near(removedSec,round(dur-kept,3),0.01)
     ||!near(keptPercent,keptPct,0.2)
     ||!near(callerRemovedPct,round(100-keptPct,1),0.2)
@@ -313,7 +324,7 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
         ||(ch&&sr&&wavBytes!==wav)));
   const tinyKept=(e-s)<0.001;
   const riffLimitExceeded=wav!==null&&wav>4294967295;
-  const inconsistent=nonNumber||callerBad||dur>604800||tinyKept
+  let inconsistent=nonNumber||callerBad||dur>604800||tinyKept
     ||e0>dur+0.1||riffLimitExceeded
     ||(samplesKept!==null&&samplesKept<1);
   const reasons=[`Keeping ${kept}s of ${round(dur,2)}s (${keptPct}%); removing ${round(dur-kept,3)}s (${round(s,3)}s before, ${round(dur-e,3)}s after).`];
@@ -330,7 +341,7 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
   if(s===0&&e>=dur)reasons.push('The selection is the whole file — trimming only re-saves it as WAV (plus the edge fades).');
   else if(fade>0&&keptPct>=5)
     reasons.push('Selection is inside the file with click-guard fades at both cuts.');
-  const verdict=fade<=0?'Warning — no edge fade, cuts may click'
+  let verdict=fade<=0?'Warning — no edge fade, cuts may click'
       :keptPct<5?'Warning — selection keeps under 5% of the file'
       :formatFactsInvalid?'Warning — channel/sample-rate facts are implausible'
       :inconsistent?'Warning — inconsistent trim facts'
@@ -338,6 +349,27 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
       :'Ready — selection and edge fades set';
   if(verdict==='Ready — selection and edge fades set')
     reasons.push(`Passed: start/end lie inside the ${round(dur,2)}s file in order, and the ${Math.round(fade*1000)} ms fades fit within the ${kept}s selection without clamping.`);
+  const disB69=(v,d)=>v!==null&&v!==undefined
+    &&(typeof v!=='boolean'||v!==d);
+  const copyMismatch69=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB69(callerInc,inconsistent)
+    ||disB69(callerMismatchCopy,callerBad)
+    ||disB69(callerConsistent,!callerBad)
+    ||!near(callerReqEnd,e0,0.0011)
+    ||disB69(callerEndClamped,e0>dur)
+    ||disB69(callerRiff,riffLimitExceeded)
+    ||disB69(callerTiny,tinyKept)
+    ||disB69(callerFmtInvalid,formatFactsInvalid);
+  if(copyMismatch69){inconsistent=true;callerBad=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived trim geometry; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent trim facts';}
   return {durationSec:round(dur,3),start:round(s,3),end:round(e,3),
     requestedEndSec:e0,endClamped:e0>dur,keptSec:kept,
     keptMinutes:round(kept/60,3),
@@ -359,9 +391,10 @@ export function trimAnalysis({durationSec,start,end,keptSec=null,
     verdict,reasons};
 }
 export function trimExports(input,{fileName='',generatedAt=null}={}){
-  const strip=v=>typeof v==='string'?oneLine(v)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+  const strip=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':oneLine(v).slice(0,300);
   fileName=strip(fileName);
   const a=trimAnalysis(input);
   return reportExports({title:'Finalora A08 — Trim Plan',

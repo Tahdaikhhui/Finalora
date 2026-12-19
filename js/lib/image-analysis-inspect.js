@@ -635,6 +635,12 @@ export function compareExports(input,{generatedAt=null}={}){
 // derived from each hex (caller copies that disagree are flagged,
 // never believed), percent shares range/sum-checked, duplicate
 // hexes flagged, single-line names, passed-reason on Ready.
+// Round 74 pass 69 (I10): caller verdict/reasons/flag/
+// unaccounted/duplicate copies and per-row best-contrast
+// copies that disagree, a zero total share and one-sided
+// sampled dimensions downgrade (previously Ready); forged/
+// bidi/control swatch names and name/stamp drop whole
+// (SECRET previously exported).
 // Round 55 pass 54 (I10): string percent/requested/sampled facts,
 // bidi/forged/over-long swatch names, an absurd sampled frame
 // (over 16K/256 MP) and caller count/dominant/total copies that
@@ -644,7 +650,11 @@ export function paletteAnalysis({colours=[],requested=null,
     sampledWidth=null,sampledHeight=null,
     colourCount:callerCount,dominantHex:callerDominant,
     dominantPct:callerDominantPct,percentTotal:callerTotal,
-    aaPassCount:callerAa,sampledPixels:callerSampledPixels}={}){
+    aaPassCount:callerAa,sampledPixels:callerSampledPixels,
+    verdict:callerVerdict,reasons:callerReasons,
+    inconsistentFacts:callerInc,callerMismatch:callerMismatchCopy,
+    unaccountedPct:callerUnaccounted,
+    duplicateHexes:callerDupHexes,duplicateCount:callerDupCount}={}){
   if(!Array.isArray(colours)||!colours.length)
     throw new Error('colours must be a non-empty list.');
   if(colours.length>64)
@@ -666,6 +676,7 @@ export function paletteAnalysis({colours=[],requested=null,
     const near=(v,d)=>v===null||v===undefined
       ||(numOrNull(v)!==null&&Math.abs(numOrNull(v)-d)<=0.01);
     if(!near(c?.contrastOnBlack,onBlack)
+        ||!near(c?.bestContrast,Math.max(onBlack,onWhite))
         ||!near(c?.contrastOnWhite,onWhite)
         ||!near(c?.luminance,round(lum,2))
         ||(c?.recommendedText!==undefined
@@ -677,12 +688,16 @@ export function paletteAnalysis({colours=[],requested=null,
         &&typeof c.percent!=='number')inconsistent=true;
     if(percent!==null&&(percent<0||percent>100)){
       inconsistent=true;percent=null;}
-    if(c?.name!==undefined&&(typeof c.name!=='string'
-        ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
+    const nameBad69=c?.name!==undefined
+      &&(typeof c.name!=='string'
+        ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
           .test(c.name)
-        ||/^\s*(passed|verdict)\s*:/i.test(c.name)
-        ||c.name.length>80))inconsistent=true;
-    return {name:clean50(c?.name).slice(0,80)||`colour-${i+1}`,
+        ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+          .test(c.name)
+        ||c.name.length>80);
+    if(nameBad69)inconsistent=true;
+    return {name:nameBad69?`colour-${i+1}`
+        :clean50(c?.name).slice(0,80)||`colour-${i+1}`,
       hex:upper,percent:percent===null?null:round(percent,1),
       luminance:round(lum,4),recommendedText:recommended,
       contrastOnBlack:onBlack,contrastOnWhite:onWhite,
@@ -695,6 +710,8 @@ export function paletteAnalysis({colours=[],requested=null,
   const percentTotal=known.length
     ?round(known.reduce((s,r)=>s+r.percent,0),1):null;
   if(percentTotal!==null&&percentTotal>100.1)inconsistent=true;
+  if(known.length===rows.length&&percentTotal===0)
+    inconsistent=true;
   if(known.length&&known.length<rows.length)inconsistent=true;
   if(requested!==null&&requested!==undefined
       &&typeof requested!=='number')inconsistent=true;
@@ -712,6 +729,9 @@ export function paletteAnalysis({colours=[],requested=null,
   const sw=dim(sampledWidth),sh=dim(sampledHeight);
   if(sw>16384||sh>16384||(sw!==null&&sh!==null&&sw*sh>268435456))
     inconsistent=true;
+  if((sampledWidth!==null&&sampledWidth!==undefined)
+      !==(sampledHeight!==null&&sampledHeight!==undefined))
+    inconsistent=true;
   const dominant=known.length&&percentTotal!==null
       &&percentTotal<=100.1
     ?known.reduce((m,r)=>r.percent>m.percent?r:m,known[0]):null;
@@ -719,7 +739,7 @@ export function paletteAnalysis({colours=[],requested=null,
   const disagree=(v,d,tol=0.11)=>v!==undefined&&v!==null
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=disagree(callerCount,rows.length,0)
+  let callerMismatch=disagree(callerCount,rows.length,0)
     ||disagree(callerDominantPct,dominant?dominant.percent:null)
     ||disagree(callerTotal,percentTotal)
     ||disagree(callerAa,aaPassCount,0)
@@ -744,7 +764,7 @@ export function paletteAnalysis({colours=[],requested=null,
       &&!(percentTotal!==null&&percentTotal>100.1))
     reasons.push('Some supplied palette facts contradicted the derived contrast/share values (or were string/bidi/forged/absurd-sample facts); derived values above replace the caller copies.');
   reasons.push('Every swatch passes WCAG AA 4.5:1 with its recommended black or white text (the better of the two ratios is always at least about 4.58:1).');
-  const verdict=dominant&&dominant.percent>=50
+  let verdict=dominant&&dominant.percent>=50
       ?'Warning — one colour dominates the sampled pixels'
       :inconsistent?'Warning — inconsistent palette facts'
       :req!==null&&rows.length<req
@@ -752,6 +772,29 @@ export function paletteAnalysis({colours=[],requested=null,
         :'Ready — palette extracted';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${rows.length} distinct swatch(es) with derived AA-passing text colours${percentTotal!==null?`, shares totalling ${percentTotal}% of sampled opaque pixels`:''}.`);
+  const disB69=(v,d)=>v!==undefined&&v!==null
+    &&(typeof v!=='boolean'||v!==d);
+  const copyMismatch69=(callerVerdict!==undefined
+      &&callerVerdict!==null&&callerVerdict!==verdict)
+    ||(callerReasons!==undefined&&callerReasons!==null
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB69(callerInc,inconsistent)
+    ||disB69(callerMismatchCopy,callerMismatch)
+    ||disagree(callerUnaccounted,percentTotal!==null
+      &&percentTotal<=100.1?round(100-percentTotal,1):null)
+    ||disagree(callerDupCount,dupHexes.length,0)
+    ||(callerDupHexes!==undefined&&callerDupHexes!==null
+      &&(!Array.isArray(callerDupHexes)
+        ||callerDupHexes.length!==dupHexes.length
+        ||callerDupHexes.some((x,i)=>x!==dupHexes[i])));
+  if(copyMismatch69){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived palette; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent palette facts';}
   return {requested:req,colourCount:rows.length,colours:rows,
     dominantHex:dominant?dominant.hex:null,
     dominantPct:dominant?dominant.percent:null,
@@ -767,9 +810,13 @@ export function paletteAnalysis({colours=[],requested=null,
 }
 export function paletteReportExports(input,{fileName='',generatedAt=null}={}){
   const a=paletteAnalysis(input);
+  const clean69=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':clean50(v);
   return reportExports({title:'Finalora I10 — Palette Report',
-    tool:'Finalora I10 Palette',fileName:clean50(fileName),
-    generatedAt:clean50(generatedAt)||null,
+    tool:'Finalora I10 Palette',fileName:clean69(fileName),
+    generatedAt:clean69(generatedAt)||null,
     analysis:a,
     csv:toCsv(a.colours.map(r=>({name:r.name,hex:r.hex,
       percent:r.percent??'',recommended_text:r.recommendedText,

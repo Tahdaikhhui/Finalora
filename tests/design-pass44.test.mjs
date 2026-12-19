@@ -276,7 +276,7 @@ test('cascade: rail precedes reset and state rules that must win',()=>{
   const rail=css.indexOf('.tool-card-top,.btn.ghost{background:repeating-linear-gradient');
   const reset=css.indexOf(
     '.btn.ghost,.field,.field:focus-within,[type=checkbox],caption,.command-group,figcaption,.passport,.tool-card-top,.tool-mount,.page{background:none;box-shadow:none}');
-  const hover=css.indexOf('.btn:not(.primary):hover{background:');
+  const hover=css.indexOf('.btn:not(.primary):is(:hover,:focus-visible){background:');
   const active=css.indexOf('.btn:active{box-shadow:');
   const disabled=css.indexOf('.btn:disabled{box-shadow:none');
   assert.ok(rail!==-1&&reset!==-1&&hover!==-1&&active!==-1&&disabled!==-1,

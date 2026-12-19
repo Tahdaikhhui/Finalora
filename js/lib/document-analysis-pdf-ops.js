@@ -778,6 +778,13 @@ export function extractExports(input,{fileName='',generatedAt=null}={}){
 // control-free. Document text is never exported.
 const clean50=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+// Round 74 pass 69 (D03): caller verdict/reasons/flag/range/
+// duplicate-list/mode/label-issue/gap copies that disagree
+// and a reserved/traversal output label downgrade
+// (previously Ready); forged/bidi/control labels and name/
+// stamp drop whole (SECRET previously exported); exported
+// part list bounded at 1,000 with true counts, markdown
+// parts bounded at 100. Document text never exported.
 // Round 59 pass 58 (D03): caller part/coverage/unique/output/
 // size copies and per-part page copies that disagree and bidi/
 // forged output labels downgrade (previously Ready); labels
@@ -796,7 +803,19 @@ export function splitAnalysis({mode='ranges',total,parts=[],
     extraPageCopies:callerExtra=null,
     duplicatedPageCount:callerDupPages=null,
     gapRangeCount:callerGaps=null,
-    medianPartPages:callerMedian=null}={}){
+    medianPartPages:callerMedian=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    partSizeRange:callerRange=null,
+    duplicateLabels:callerDupLabels=null,
+    duplicateLabelCount:callerDupLabelCount=null,
+    duplicateLabelsTruncated:callerDupTrunc=null,
+    modeMismatch:callerModeMismatch=null,
+    labelIssues:callerLabelIssues=null,
+    gapsTruncated:callerGapsTrunc=null,
+    uncoveredRanges:callerGapsList=null,
+    duplicatedPages:callerDupPagesList=null,
+    duplicatedTruncated:callerDupPagesTrunc=null}={}){
   const t=Math.floor(finite(total,'total'));
   if(t<1)throw new Error('total must be at least 1.');
   if(!Array.isArray(parts)||!parts.length||parts.length>100000)
@@ -816,20 +835,21 @@ export function splitAnalysis({mode='ranges',total,parts=[],
     if(Number(p.from)!==from||Number(p.to)!==to
       ||typeof p?.from!=='number'||typeof p?.to!=='number')
       inconsistentFacts=true;
-    if(p?.label!==undefined&&p?.label!==null
-        &&(typeof p.label!=='string'
-          ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069/\\]/.test(p.label)
-          ||/^\s*(Passed|Verdict):/i.test(p.label)
-          ||/[. ]$/.test(p.label.trim())
-          ||clean50(p.label).length>120)){
-      inconsistentFacts=true;labelIssues++;}
+    const labelBad69=p?.label!==undefined&&p?.label!==null
+      &&(typeof p.label!=='string'
+        ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069/\\]/.test(p.label)
+        ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(p.label)
+        ||/[. ]$/.test(p.label.trim())
+        ||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i
+          .test(p.label.trim())
+        ||p.label.trim()==='..'||p.label.trim()==='.'
+        ||clean50(p.label).length>120);
+    if(labelBad69){inconsistentFacts=true;labelIssues++;}
     if(p?.pages!==undefined&&p?.pages!==null
         &&p.pages!==to-from+1)inconsistentFacts=true;
     if(from<1||to<from||to>t)
       throw new Error(`parts[${i}] must satisfy 1 <= from <= to <= ${t}.`);
-    const label=clean50(p?.label)
-      .replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .replace(/^(Passed|Verdict):\s*/i,'').trim().slice(0,120);
+    const label=labelBad69?'':clean50(p?.label).trim().slice(0,120);
     return {from,to,pages:to-from+1,
       label:label||(from===to?`page-${from}`:`pages-${from}-${to}`)};});
   // Round 31 pass 30: interval sweep instead of a per-page loop, so a
@@ -876,7 +896,7 @@ export function splitAnalysis({mode='ranges',total,parts=[],
   const sizes=rows.map(r=>r.pages).sort((x,y)=>x-y);
   const median=sizes.length%2?sizes[(sizes.length-1)/2]
     :round((sizes[sizes.length/2-1]+sizes[sizes.length/2])/2,1);
-  const callerMismatch=dis(callerParts,rows.length)
+  let callerMismatch=dis(callerParts,rows.length)
     ||dis(callerCoverage,round(unique/t*100,1),0.11)
     ||dis(callerUnique,unique)||dis(callerFiles,rows.length)
     ||dis(callerPageCount,pageCount)
@@ -904,7 +924,7 @@ export function splitAnalysis({mode='ranges',total,parts=[],
     reasons.push(`Mode "${cleanMode}" contradicts the ${rows.length} part(s) supplied, so the plan is described by its parts, not the mode label.`);
   if(inconsistentFacts)
     reasons.push('A page total, mode or output label fact was fractional, non-numeric, absurd, unknown, mode-contradicting or unsafe as a file name, so no clean Ready verdict is given.');
-  const verdict=dupCount?'Warning — pages duplicated across parts'
+  let verdict=dupCount?'Warning — pages duplicated across parts'
       :uncovered?'Warning — some pages are not included'
       :dupLabels.length?'Warning — duplicate output labels would collide'
       :rows.length>100?'Warning — very many output files'
@@ -912,6 +932,35 @@ export function splitAnalysis({mode='ranges',total,parts=[],
       :'Ready — split covers every page once';
   if(verdict.startsWith('Ready')&&rows.length>1)
     reasons.push(`Passed: parts partition all ${t} page(s) exactly once with unique output labels (${adjacent} adjacent boundary/boundaries).`);
+  const disB69=(v,d)=>v!==null&&v!==undefined
+    &&(typeof v!=='boolean'||v!==d);
+  const arrDis69=(v,d)=>v!==null&&v!==undefined
+    &&(!Array.isArray(v)||v.length!==d.length
+      ||v.some((x,i)=>JSON.stringify(x)!==JSON.stringify(d[i])));
+  const copyMismatch69=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||disB69(callerInc,inconsistentFacts)
+    ||disB69(callerMismatchCopy,callerMismatch)
+    ||dis(callerRange,Math.max(...rows.map(r=>r.pages))
+      -Math.min(...rows.map(r=>r.pages)))
+    ||arrDis69(callerDupLabels,dupLabels.slice(0,50))
+    ||dis(callerDupLabelCount,dupLabels.length)
+    ||disB69(callerDupTrunc,dupLabels.length>50)
+    ||disB69(callerModeMismatch,modeMismatch)
+    ||dis(callerLabelIssues,labelIssues)
+    ||disB69(callerGapsTrunc,gapRanges>gaps.length)
+    ||arrDis69(callerGapsList,gaps)
+    ||arrDis69(callerDupPagesList,duplicated)
+    ||disB69(callerDupPagesTrunc,dupCount>duplicated.length);
+  if(copyMismatch69){inconsistentFacts=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived split plan; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent split facts';}
   const sortedSizes=rows.map(r=>r.pages).sort((x,y)=>x-y);
   return {mode:['ranges','every','single'].includes(cleanMode)
       ?cleanMode:'ranges',inconsistentFacts,
@@ -941,10 +990,13 @@ export function splitAnalysis({mode='ranges',total,parts=[],
     verdict,reasons};
 }
 export function splitExports(input,{fileName='',generatedAt=null}={}){
-  const a=splitAnalysis(input);
-  const clean=v=>clean50(v)
-    .replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .replace(/^(Passed|Verdict):\s*/i,'').trim().slice(0,300);
+  const a0=splitAnalysis(input);
+  const a={...a0,parts:a0.parts.slice(0,1000),
+    partsTruncated:Math.max(0,a0.partCount-1000)};
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|[\r\n])\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+    ?'':clean50(v).trim().slice(0,300);
   return reportExports({title:'Finalora D03 — Split Plan',
     tool:'Finalora D03 Split Plan',fileName:clean(fileName),
     generatedAt:clean(generatedAt)||null,analysis:a,
@@ -954,16 +1006,23 @@ export function splitExports(input,{fileName='',generatedAt=null}={}){
       mode_mismatch:a.modeMismatch,label_issues:a.labelIssues,
       gap_ranges:a.gapRangeCount,caller_mismatch:a.callerMismatch,
       duplicate_label_count:a.duplicateLabelCount,
+      parts_truncated:a.partsTruncated,
       part_count:a.partCount,unique_pages:a.uniquePages,
       uncovered_pages:a.uncoveredPages,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['part','label','from','to','pages','share_pct','coverage_pct',
        'median_part_pages','mode_mismatch','label_issues','gap_ranges',
-       'caller_mismatch','duplicate_label_count','part_count',
+       'caller_mismatch','duplicate_label_count','parts_truncated',
+       'part_count',
        'unique_pages','uncovered_pages',
        'inconsistent_facts','verdict']),
     lines:[`Mode: ${a.mode}; ${a.partCount} part(s) from ${a.total} page(s)`,
       `Coverage: ${a.coveragePct}% (${a.uniquePages} unique pages) · Output pages: ${a.pageCount} · Extra copies: ${a.extraPageCopies}`,
       `Part sizes: largest ${a.largestPartPages}, smallest ${a.smallestPartPages}, average ${a.averagePartPages} · Duplicated pages: ${a.duplicatedPageCount} · Uncovered: ${a.uncoveredPages}`],
+    mdLines:['','| Part | Label | Pages |','|---|---|---|',
+      ...a.parts.slice(0,100).map((p,i)=>
+        `| ${i+1} | ${p.label} | ${p.from}-${p.to} |`),
+      ...(a.partCount>100
+        ?[`… and ${a.partCount-100} more part(s)`]:[])],
     limitations:'Plan only — output file sizes are known only after each part is written. Split copies pages with pdf-lib; encrypted or signed PDFs are refused, never silently altered.'});
 }

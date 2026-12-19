@@ -132,6 +132,32 @@ playground auto-load and A01/V01/A07 operations still
 unverified; ledger 20/100). In-app Changelog copy re-synced
 this round to "live through Round 72; Round 73 pending
 deployment" (same keys), so no lag outstanding.
+Round 74 re-check (2026-12-19): table rows re-counted
+programmatically (status cell of every table row parsed),
+exactly 79 Done / 8 Partial / 0 Missing of 87, **count
+unchanged, no row changed status**, same 8 Partials
+(CSS-3D hero/no WebGL §11, Accessibility/no screen-reader
+pass §12, Video Lab/no vendored WebCodecs §13, Audio
+Lab WAV-only §15, Document Lab/no OCR §17, Complete
+English/only complete locale §23, Unicode filenames/no
+embedded Unicode PDF font §23, RTL readiness unverified
+rendered §23). Round 73 is live (SW v56, tests 1798/1798,
+margin 258, per parent; live QA reported ALL PASS with
+no per-item breakdown recorded — breadcrumb tray covered
+only by that all-PASS report; short-viewport dock,
+playground auto-load per studio and A01/V01/A07 file
+operations/downloads still unverified; ledger 20/100).
+None of that moves a compliance row. One lag re-opened
+by deployment, not hidden: the in-app Changelog copy
+last recorded re-synced in Round 73 reads "live through
+Round 72; Round 73 pending deployment"
+(`js/lib/i18n-longform.js`) now that Round 73/v56 is
+live — it understates what is deployed by one round and
+does not overclaim, so the Changelog row stays Done
+this round with a coordinator re-sync owed (this docs
+slice does not own `js/`); downgrade to Partial at the
+next sweep if it still lags then, per the Round 38/57
+precedent.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport

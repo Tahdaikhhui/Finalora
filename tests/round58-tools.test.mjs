@@ -322,8 +322,8 @@ test('C09: clean Ready + Passed:, cue text never exported',()=>{
   for(const body of [ex.txt,ex.csv,ex.markdown,ex.json])
     assert.ok(!body.includes('SECRET'),'cue text must not leak');
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .srt');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.match(ex.csv,/total_text_chars,12/);
   assert.equal(JSON.parse(cueEditorExports(cues,
     {format:'srt',generatedAt:9}).json).generatedAt,null);

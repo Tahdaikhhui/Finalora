@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.x — Live through Round 72 (SW v55); Round 73 local, pending push
+## 1.1.x — Live through Round 73 (SW v56); Round 74 local, pending push
+
+### Round 74 (design/tool pass 69 + Round 73 QA evidence; local, pending push)
+- **QA evidence:** Round 73 live QA (SW v56, 2026-12-19) reported ALL PASS, recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A exactly as reported, no per-item detail invented. Short-viewport (~845×403) dock, playground auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED**. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows), unchanged; same 8 partials. In-app Changelog copy re-synced (live through Round 73 / Round 74 pending) — no new catalogue keys.
+- **Design pass 69:** `.btn` keyboard-focus spatial parity — border/lift/primary depth/plate tint now `:is(:hover,:focus-visible)`, exact hover values, no new colour/class/token/motion. CSS 12,942→**12,945 gzip-9, margin 255** vs unchanged 13,200 guard. Contrast 84 pairs worst text 4.65:1. Parsed-CSS only, no screenshot claim.
+- **Tool deepening pass 69 (A08/V01/I10/C09/D03/E07, measured thinnest eligible, one per studio):** derived-not-trusted, hostile downgrade, forged/bidi/control names/stamps/labels dropped whole (SECRET never exported), bounded export lists with true counts, caption/document text never exported. No new i18n keys; catalogue unchanged **3,668**. Lazy + behaviour pins updated.
+- Integration: `SW_VERSION` v56→v57. Tests **1809/1809** (1798 baseline + 5 design-pass69 + 6 round74-tools). Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 74 (parent pushes live, then QAs button focus parity + playground auto-load).
 
 ### Round 73 (breadcrumb target + design/tool pass 68 + QA evidence; local, pending push)
 - **QA evidence:** Round 72 live QA (SW v55, 2026-12-19) recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A: all PASS — SW update toast accepted, homepage clean, Help in-content links ('all 75 tools', 'Publishing Passport') pale lavender/periwinkle and readable (Round 71 dark-blue FAIL fixed live), dock clear of footer. Short-viewport (~845×403) dock, playground file auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED** live. Ledger stays **20/100** honest, no inflation.

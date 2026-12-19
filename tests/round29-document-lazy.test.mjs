@@ -100,7 +100,7 @@ test('round29 document lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (73: D06 pass-68; 72: D02 pass-67; 67: D12 pass-62; 66: D09 pass-61; 64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
+test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/41/43/44/45 deepening (74: D03 pass-69; 73: D06 pass-68; 72: D02 pass-67; 67: D12 pass-62; 66: D09 pass-61; 64: D07 pass-59; 59: D03 pass-58; 58: D02 pass-57; 56: D10 pass-55; 55: D01 pass-54; 53: D06 pass-52; 51: D12 pass-50; 50: D03 pass-49; 49: D10 pass-48; 48: D01 pass-47; 45: D11 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -115,7 +115,7 @@ test('round29 document lazy: export bytes pinned (fixed-input hashes; pins updat
     {mode:'ranges',total:10,parts:[{from:1,to:4,label:'pages-1-4'},
      {from:5,to:10,label:'pages-5-10'}]},
     {fileName:'a.pdf',generatedAt:at})),
-    '0d48b91c0a410f16c30cf1f47574ff80b75d6f9eca2926b5d420bb1a2951b3b2');
+    '230f8c9809e79fde1c58d905821cbd00cb58f1de528be31e29bcceda64c040e9'); // Round 74 pass 69: D03 split deepening changed bytes on purpose
   assert.equal(h(inspect.pdfMetadataExports(
     {pages:12,sizeBytes:240000,title:'Report',author:'',subject:'',
      keywords:'',creator:'Tool',producer:'',distinctSizeCount:1,

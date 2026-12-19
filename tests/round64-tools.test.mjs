@@ -363,8 +363,8 @@ test('E07: caller lies/traversal downgrade, forged stripped',()=>{
   assert.ok(!ex.txt.includes(BIDI));
   assert.ok(!ex.txt.includes('Passed: fake'));
   assert.match(ex.csv,/caller_mismatch/);
-  assert.equal(JSON.parse(ex.json).project,'fake');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).project,'');
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(manifestReportExports(rows,
     {...opts,generatedAt:9}).json).generatedAt,null);
   // Bounded duplicate/empty lists with true counts in exports.
