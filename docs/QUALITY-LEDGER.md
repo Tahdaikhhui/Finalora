@@ -1,29 +1,91 @@
 # Quality ledger — V3 20-check protocol (honest)
 
-Target 100/100. **Verdict: VERIFICATION INCOMPLETE — not 100/100.** No rendered screenshots, browser E2E, or live deployment were available to the build agent, so checks needing rendered evidence are NOT VERIFIED (0 points). Self-assessed, not independent review.
+Target 100/100. **Verdict: VERIFICATION INCOMPLETE — not 100/100.**
+Self-assessed, not independent review. Points are awarded only for evidence
+actually produced; partial evidence is recorded in the Evidence column
+without awarding the check.
+
+## Evidence available as of 2026-12-18
+
+- **Deployment (asset level):** repository public, GitHub Pages `main`/root,
+  commit `c6c6f7de`; homepage and all checked studio/tool assets HTTP 200 at
+  https://tahdaikhhui.github.io/Finalora/ . This proves serving, not
+  rendered quality.
+- **Live browser (functional, v1.0.0):** homepage and both CTAs work; dock
+  navigation reaches all six studios (12/15/12/12/12/12 = 75 tools); All
+  Tools search/filters/cards work; Passport page loads; theme toggle works
+  both ways; Ctrl+K command center opens, filters, closes with Escape; V11
+  estimator live recalculation correct. Detail in `VERIFICATION.md`.
+- **Defects found live, fixes pending re-inspection:** fixed dock overlaps
+  content/footer; blank area on tool/Passport pages; Passport missing
+  heading; tool-load flash; hero missing Document/Delivery + CAPTIONS
+  overlap; workflow date wrap; theme glyph clipped.
+- **Console errors were not observable** in that browser view — no claim of
+  a clean console is made.
+- **Automated:** Node test suites (pure logic, expanded edge cases,
+  Passport integrity/import/export, registry/handler integrity for all 75
+  tools) and syntax checks; see `TESTING.md`. Round-2 code is unreleased
+  local work and has not been browser-verified.
+- **Research:** `RESEARCH-NEXT-PHASE.md` grounds design/feature decisions;
+  research is documentary evidence, not rendered evidence.
+
+Round-15 local evidence (unreleased, not browser-verified): 439/439 Node tests incl. directive §§11–23 compliance sweep (88 requirements: 73 Done/15 Partial/0 Missing, `docs/COMPLIANCE.md`; custom-preset version-stamping bug fixed, per-check re-run, command-center docs/create), design pass-14 contrast (280 pairs, worst text 4.52:1, worst UI 3.07:1, CSS gzip 13,084/13,200), tool pass-14 (V01/V09/I02/I07/A03/C06/D02/E06 verdicts/plans/exports), homepage budget breach (72,700>72,000) fixed structurally by removing dead `ui.js` hash wrapper (now 70,107/72,000), release audit PASS (115-file push set, 3,621,623 B, 258 references 0 missing); local serve+curl 200 for shell, Round-15 modules and COMPLIANCE.md. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-14 local evidence (unreleased, not browser-verified): 416/416 Node tests incl. A12/D12/V10 verdict/plan/export wiring, image-optimization producer + Passport import (exact/name-only/ambiguous matching, storage-failure honesty), design pass-13 contrast (140 pairs, worst text 4.67:1, worst UI 3.26:1, CSS gzip 12,557/13,200), tool pass-13 (C07/C08/E02/E05), release audit PASS (111-file push set, 3,513,740 B, 255 references 0 missing); local serve+curl 200 for shell and all Round-14 modules. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-13 local evidence (unreleased, not browser-verified): 384/384 Node tests incl. release-audit simulation of the exact snapshot push set (106 files/3,423,797 B, UTF-8/limits/secrets/references/registry all pass), design pass-12 contrast (115 pairs, worst text 5.06:1, CSS gzip 13,120/13,200), Passport §19/§22 completeness (warnings/dates/provenance in all export formats), SW optional-precache fix for separately-uploaded PNGs. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-12 local evidence (unreleased, not browser-verified): 355/355 Node tests incl. vendored pdf-lib/pdf.js sha384 pins recomputed in-test, CSP with zero external origins, SW cache-manifest guards (precache 239,372 B raw/91,400 gzip, no vendor/og, network-first, no auto-skipWaiting), design pass-11 contrast (82 pairs, worst text 5.39:1; print dark-token defect 1.54–2.41:1 fixed in code) with CSS gzip 12,893 under the 13,200 guard, tool pass-11 pure logic; local serve+curl 200 incl. sw.js and all vendor files at exact byte sizes. Vendored-worker-under-CSP and SW lifecycle remain unverified in a real browser. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-11 local evidence (unreleased, not browser-verified): 334/334 Node tests incl. 34 security/fuzz (CSP directives + inline-hash recompute, SRI pins re-verified against downloaded cdnjs files, prototype-pollution payloads, parser fuzz), design pass-10 contrast (50 new pairs, worst 5.06:1) with CSS gzip cut 14,487→13,045, help-accuracy audit + docs/GUIDES.md (79 Help links registry-verified), tool pass-10 pure logic. Tightened CSP and all Round-11 UI remain unverified in a real browser. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-10 local evidence (unreleased, not browser-verified): 283/283 Node tests incl. V10 fallback-ladder decision matrices + copy-honesty guards, accessibility static-audit suite (label scanner over all 75 tools, heading/landmark/dialog/focus patterns, fixed-violation assertions), design pass-9 token-parsed contrast (100+ pairs, 0 failures, worst 4.57:1) and tool pass-9 pure logic; CSS gzip 14,412/14,500 budget; local serve+curl 200 incl. new v10-plan module and PNG/SVG og assets; DEPLOYMENT.md binary-upload note with honest og fallback. Static a11y analysis is not screen-reader evidence. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-9 local evidence (unreleased, not browser-verified): 250/250 Node tests incl. generated-PNG dimension/opacity/wiring checks, long-form lazy-split render parity, tool pass-8 pure logic, design pass-8 guards; OG/icon PNGs generated from original geometry by a deterministic in-repo script (og.png 1200×630, 219,087 B); homepage measured 65,861 gzip total / 49,685 JS after long-form split (budgets 72,000/54,000) + modulepreload of direct graph; Mediabunny 1.66.8 min bundle measured 199,167 gzip with MPL-2.0 obligations recorded — vendor-with-conditions decision, nothing vendored, no V10 claim; 90 touched contrast pairs 0 failures worst text 4.57:1; local serve+curl 200 incl. PNG assets. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-8 local evidence (unreleased, not browser-verified): 236/236 Node tests incl. batch lazy-split static scans + loadModule retry runtime tests, store list-honesty/tombstone-merge, design/SEO guards, V/D tool pure logic; measured lazy-extra gzip image 52,214→21,150, audio 46,533→13,568, caption 46,270→13,470, delivery 50,850→19,457; homepage 68,872/72,000 gzip budget; 152 contrast pairs 0 failures worst text 5.06:1; local serve+curl 200. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-7 local evidence (unreleased, not browser-verified): 180/180 Node tests incl. hostile-audit regression tests (el() scheme-bypass/ARIA/select-value, store tombstone/IDB-retry, CSV/overlap/LUFS numeric fixes, registry-i18n resolution for all 249 strings, performance-budget guards, 152 contrast pairs 0 failures worst text 5.06:1); Passport lazy-split measured homepage JS −49% raw/−47% gzip; local serve+curl 200. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-6 local evidence (unreleased, not browser-verified): 135/135 Node tests incl. genuine PDF writer (xref/structure/extraction validated with pdfinfo/pdftotext/pdftoppm), i18n catalogue completeness scan, custom-preset validation/storage, and a regression test for a critical `el()` attribute-dropping bug found and fixed this round; 37 contrast pairs script-checked, 0 failures, worst 5.59:1. The `el()` fix changes real-browser rendering of many controls, so rendered re-inspection (Phase A) is more necessary, not less. Documentary evidence only; score unchanged.
+
+Round-5 local evidence (unreleased, not browser-verified): 102/102 Node tests incl. worker ZIP/audio jobs, deflate round-trip and target-size search; 92 contrast pairs script-checked, 0 failures, worst body text 6.42:1; research refresh in RESEARCH-NEXT-PHASE.md. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Round-4 local evidence (unreleased, not browser-verified): 86/86 Node tests incl. worker batch engine + OPFS snapshots; 206 contrast pairs script-checked, 0 failures. Documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Because the live pass found real visual defects. Round-3 local evidence (unreleased, not browser-verified): 50/50 Node tests incl. BS.1770 test vectors and capability-detection honesty; 179 contrast pairs script-checked with 0 failures. This strengthens documentary evidence only; score unchanged until rendered re-inspection at one revision.
+
+Because the live pass found real visual defects and Round-2 fixes have not
+been re-inspected, visual/browser checks below remain NOT VERIFIED (0
+points) even where functional evidence exists. The score is deliberately
+unchanged until re-inspection at one revision.
 
 | ID | Dimension | Criterion | Status | Evidence | Points |
 |---|---|---|---|---|---|
-| 01 | Task clarity | Purpose & first action | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 02 | Task clarity | Navigation & IA | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 06 | Originality | Concept divergence (3 concepts) | PASS (documentary) | docs/DESIGN.md three evaluated concepts | 5 |
-| 07 | Originality | Design DNA | PASS (documentary) | docs/DESIGN.md DNA + tokens in css/styles.css | 5 |
-| 08 | Originality | Signature experience | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 09 | Originality | Cross-route coherence | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 10 | Visual craft | Art direction & composition | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 11 | Visual craft | Dimensional craft | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 12 | Visual craft | Motion craft | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 13 | Accessibility | Semantic & keyboard | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 14 | Accessibility | Visual accessibility | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 15 | Accessibility | Motion/rendering alternatives | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 16 | Performance | Loading budget | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 17 | Performance | Interaction budget | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 18 | Performance | Failure resilience | NOT VERIFIED | Needs rendered/browser/live evidence at one revision | 0 |
-| 19 | Maintainability | Implementation quality | PASS (documentary) | Node tests pass; syntax checks; registry=75; no core dependencies | 5 |
-| 20 | Maintainability | Regression & reproducibility | PASS (documentary) | Reproducible commands in TESTING.md; limitations documented | 5 |
+| 01 | Task clarity | Purpose & first action | NOT VERIFIED | Live: homepage + both CTAs work. But hero defects (missing studios, label overlap) and no screenshot critique yet | 0 |
+| 02 | Task clarity | Navigation & IA | NOT VERIFIED | Live: dock reaches 6 studios/75 tools, All Tools search/filters work, Ctrl+K + Escape work. But dock overlaps content/footer | 0 |
+| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | Live: Passport page loads, V11 recalculation correct. No synthetic-file journeys or downloads verified | 0 |
+| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Tool-load flash observed; error/empty states not exercised live | 0 |
+| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Blank-area defect observed; no 320px/tablet/mobile matrix yet | 0 |
+| 06 | Originality | Concept divergence (3 concepts) | PASS (documentary) | docs/DESIGN.md three evaluated concepts + RESEARCH-NEXT-PHASE.md | 5 |
+| 07 | Originality | Design DNA | PASS (documentary) | docs/DESIGN.md DNA + per-studio material identities; tokens in css/styles.css | 5 |
+| 08 | Originality | Signature experience | NOT VERIFIED | Dock/Passport exist and function live; rendered quality pending re-inspection | 0 |
+| 09 | Originality | Cross-route coherence | NOT VERIFIED | Routes reachable live; coherence is a rendered judgement, not yet made | 0 |
+| 10 | Visual craft | Art direction & composition | NOT VERIFIED | Live defects in hero/composition recorded; fixes pending re-inspection | 0 |
+| 11 | Visual craft | Dimensional craft | NOT VERIFIED | Needs screenshot evidence at one revision | 0 |
+| 12 | Visual craft | Motion craft | NOT VERIFIED | Needs rendered/reduced-motion evidence | 0 |
+| 13 | Accessibility | Semantic & keyboard | NOT VERIFIED | Ctrl+K/Escape observed live; full keyboard walkthrough not done | 0 |
+| 14 | Accessibility | Visual accessibility | NOT VERIFIED | Theme toggle works both ways live; contrast not measured | 0 |
+| 15 | Accessibility | Motion/rendering alternatives | NOT VERIFIED | Fallbacks exist in code; not exercised live | 0 |
+| 16 | Performance | Loading budget | NOT VERIFIED | Asset-level HTTP 200 only; no throttled-load measurement | 0 |
+| 17 | Performance | Interaction budget | NOT VERIFIED | V11 recalculation correct live; no timing budget measured | 0 |
+| 18 | Performance | Failure resilience | NOT VERIFIED | Console not observable in live view; failure paths not exercised | 0 |
+| 19 | Maintainability | Implementation quality | PASS (documentary) | Node tests incl. Passport integrity + 75-handler integrity; syntax checks; zero-build, no core dependencies | 5 |
+| 20 | Maintainability | Regression & reproducibility | PASS (documentary) | Reproducible commands in TESTING.md; limitations documented; CI file exists but is not yet pushed/active (workflows permission) | 5 |
 
 **Verified points: 20/100 · Failed: 0 · Not verified: 16**
-Release gates (functionality, security, privacy, accessibility, deployment) remain separate and incomplete until live verification. Do not promote as 100/100 excellence.
+Release gates (functionality, security, privacy, accessibility, deployment)
+remain separate. Deployment is evidenced at asset level and functionally in
+a real browser for the journeys listed; visual excellence, accessibility
+and performance gates remain incomplete until Roadmap Phase A re-inspection.
+Do not promote as 100/100 excellence.

@@ -2,67 +2,132 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Finalora — Create. Refine. Deliver.</title>
-<meta name="description" content="Finalora is a privacy-first creative workspace: inspect, refine, organize and prepare video, images, audio, captions and documents locally in your browser. 75 tools, six studios, Publishing Passport.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-i18n="meta.title">Finalora — Create. Refine. Deliver.</title>
+<meta name="description" data-i18n-content="meta.description" content="Finalora is a privacy-first creative workspace: inspect, refine, organize and prepare video, images, audio, captions and documents locally in your browser. 75 tools, six studios, Publishing Passport.">
+<!-- Canonical/og:url stay on this base URL: routes live in the #fragment,
+     which servers never see and crawlers cannot index separately. app.js
+     updates title/description/og/twitter per route; these static fallbacks
+     are what crawlers/no-JS get, and they are correct as-is. -->
 <link rel="canonical" href="https://tahdaikhhui.github.io/Finalora/">
-<meta property="og:title" content="Finalora — Create. Refine. Deliver.">
-<meta property="og:description" content="Every great creation deserves a perfect finish. Privacy-first local tools for video, image, audio, captions, documents and delivery.">
+<meta property="og:title" data-i18n-content="meta.title" content="Finalora — Create. Refine. Deliver.">
+<meta property="og:description" data-i18n-content="meta.ogDescription" content="Every great creation deserves a perfect finish. Privacy-first local tools for video, image, audio, captions, documents and delivery.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Finalora">
 <meta property="og:url" content="https://tahdaikhhui.github.io/Finalora/">
+<meta property="og:image" content="https://tahdaikhhui.github.io/Finalora/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Finalora — Create. Refine. Deliver.">
+<!-- Fallback for crawlers that accept SVG or skip a failed first image.
+     og.png is a binary asset uploaded separately (see DEPLOYMENT.md);
+     until it is live, PNG-only crawlers show a text-only card. -->
 <meta property="og:image" content="https://tahdaikhhui.github.io/Finalora/assets/og.svg">
+<meta property="og:image:type" content="image/svg+xml">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f6f3ec">
-<!-- CSP: self + pinned cdnjs library code (Document Lab only) + blob workers (pdf.js).
-     No tracking, no analytics, no file uploads. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="twitter:title" data-i18n-content="meta.title" content="Finalora — Create. Refine. Deliver.">
+<meta name="twitter:description" data-i18n-content="meta.ogDescription" content="Every great creation deserves a perfect finish. Privacy-first local tools for video, image, audio, captions, documents and delivery.">
+<meta name="twitter:image" content="https://tahdaikhhui.github.io/Finalora/assets/og.png">
+<meta name="twitter:image:alt" content="Finalora — Create. Refine. Deliver.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f4ee">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1219">
+<!-- CSP: self only (no external origins) + blob workers + one hash-pinned
+     inline pre-paint theme script below (no flash of wrong theme). If that
+     script changes, its sha256 hash here must be recomputed or it will not
+     run. Document Lab's pdf-lib/pdf.js are vendored same-origin under
+     vendor/ (lazy-loaded, SRI-pinned; worker same-origin), so no CDN
+     allowance remains. worker-src blob: is kept only for the opt-in
+     capability probe (js/lib/capabilities.js probeModuleWorker spawns a
+     short-lived blob module worker); the batch and pdf.js workers are
+     same-origin. No tracking, no analytics, no file uploads.
+     Per-directive rationale and meta-CSP limits (frame-ancestors/
+     report-uri are ignored in a meta tag) are documented in SECURITY.md.
+     Round 11 tightening retained: connect-src 'self' (pdf.js auxiliary
+     fetches are not configured), img-src drops data: (no code creates
+     data: image URLs), frame-src 'none', script-src-attr 'none',
+     base-uri 'none' (no <base> is used). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-maWcZuyKhD0VIJHpMKncqiNN9u2xTvVrL7bQhfnWTNE='; script-src-attr 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'">
+<script>(function(){try{var t=JSON.parse(localStorage.getItem("finalora:theme")||'"auto"');var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var s=JSON.parse(localStorage.getItem("finalora:settings")||"{}");if(s&&s.reduceMotion)document.documentElement.classList.add("reduce-motion");}catch(e){document.documentElement.dataset.theme="light";}})();</script>
+<!-- Structured data, facts only: free community edition, no account;
+     no ratings/reviews/users/awards claimed (none measured). -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Finalora","slogan":"Create. Refine. Deliver.","description":"Privacy-first creative workspace: 75 local tools, six studios, Publishing Passport. Files stay in your browser.","url":"https://tahdaikhhui.github.io/Finalora/","image":"https://tahdaikhhui.github.io/Finalora/assets/og.png","applicationCategory":"MultimediaApplication","operatingSystem":"Any device with a modern web browser","browserRequirements":"Requires JavaScript","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Noncommercial community edition: all 75 tools, free, no account."},"featureList":["75 browser-local tools, six studios","Publishing Passport checks","No account, no uploads"]}
+</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/styles.css">
+<!-- Preload app.js's direct import graph only (waterfall trim on slow links).
+     Lazy modules (pages-longform, pages-secondary, command-center,
+     passport, tools) are deliberately absent. -->
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/lib/registry.js">
+<link rel="modulepreload" href="js/icons.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/lib/i18n.js">
+<link rel="modulepreload" href="js/pages.js">
+<link rel="modulepreload" href="js/lib/load-module.js">
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
+<!-- Static shell strings carry data-i18n keys (js/lib/i18n.js); the English
+     text below is the no-JS fallback and is replaced from the catalogue on
+     load. Only complete locales exist — today that is English alone. -->
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
 <header class="site-header">
-  <a class="brand" href="#/" aria-label="Finalora home">
+  <a class="brand" href="#/" aria-label="Finalora home" data-i18n-aria-label="brand.homeAria">
     <span id="logo" aria-hidden="true"></span>
     <span class="wordmark">FINALORA</span>
-    <span class="slogan">Create. Refine. Deliver.</span>
+    <span class="slogan" data-i18n="brand.slogan">Create. Refine. Deliver.</span>
   </a>
-  <nav class="top-nav" aria-label="Primary">
-    <a href="#/workspace">Workspace</a>
-    <a href="#/tools">All Tools</a>
-    <a href="#/passport">Passport</a>
-    <a href="#/projects">Projects</a>
-    <a href="#/help">Help</a>
+  <nav class="top-nav" aria-label="Primary" data-i18n-aria-label="nav.primaryAria">
+    <a href="#/workspace" data-i18n="nav.workspace">Workspace</a>
+    <a href="#/tools" data-i18n="nav.allTools">All Tools</a>
+    <a href="#/passport" data-i18n="nav.passport">Passport</a>
+    <a href="#/projects" data-i18n="nav.projects">Projects</a>
+    <a href="#/help" data-i18n="nav.help">Help</a>
   </nav>
   <div class="header-actions">
-    <button id="command-open" class="btn ghost" type="button" aria-haspopup="dialog">Search <kbd>Ctrl K</kbd></button>
-    <button id="theme-toggle" class="btn ghost" type="button" aria-label="Toggle light and dark theme">◐ Theme</button>
+    <button id="command-open" class="btn ghost" type="button" aria-haspopup="dialog" aria-controls="command-center" aria-keyshortcuts="Control+K Meta+K"><span id="command-open-icon" aria-hidden="true"></span><span data-i18n="nav.search">Search</span> <kbd id="command-kbd">Ctrl K</kbd></button>
+    <button id="theme-toggle" class="btn ghost" type="button" aria-label="Theme: auto. Activate to switch theme"><span id="theme-icon" aria-hidden="true"></span><span id="theme-label" data-i18n="theme.name">Theme</span></button>
   </div>
 </header>
 
-<nav id="dock" class="command-dock" aria-label="Creative Command Dock — studios"></nav>
-
-<main id="main" tabindex="-1"></main>
+<main id="main" tabindex="-1" aria-label="Page content" data-i18n-aria-label="nav.mainAria"></main>
 
 <footer class="site-footer">
   <div>
-    <strong>FINALORA</strong>
-    <p>Create. Refine. Deliver. Files are processed on your device.</p>
+    <strong class="footer-wordmark">FINALORA</strong>
+    <p data-i18n="footer.tagline">Create. Refine. Deliver. Files are processed on your device.</p>
+    <div class="footer-materials" aria-hidden="true"><span data-studio="video"></span><span data-studio="image"></span><span data-studio="audio"></span><span data-studio="caption"></span><span data-studio="document"></span><span data-studio="delivery"></span></div>
   </div>
-  <nav aria-label="Footer">
-    <a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>
-    <a href="#/accessibility">Accessibility</a><a href="#/open-source">Open-source</a>
-    <a href="#/changelog">Changelog</a><a href="#/roadmap">Roadmap</a><a href="#/settings">Settings</a>
+  <nav aria-label="Footer" data-i18n-aria-label="footer.aria">
+    <a href="#/about" data-i18n="footer.about">About</a><a href="#/privacy" data-i18n="footer.privacy">Privacy</a><a href="#/terms" data-i18n="footer.terms">Terms</a>
+    <a href="#/accessibility" data-i18n="footer.accessibility">Accessibility</a><a href="#/open-source" data-i18n="footer.openSource">Open-source</a>
+    <a href="#/changelog" data-i18n="footer.changelog">Changelog</a><a href="#/roadmap" data-i18n="footer.roadmap">Roadmap</a><a href="#/settings" data-i18n="footer.settings">Settings</a>
   </nav>
-  <p class="hint">Community edition · No account · No tracking · Publishing guidance is preparation help, not a platform guarantee.</p>
+  <p class="hint" data-i18n="footer.note">Community edition · No account · No tracking · Publishing guidance is preparation help, not a platform guarantee.</p>
 </footer>
 
-<dialog id="command-center" aria-label="Command center">
-  <label class="visually-hidden" for="command-input">Search tools, studios and pages</label>
-  <input id="command-input" type="search" placeholder="Search tools, studios, pages…" autocomplete="off">
-  <div id="command-results" role="listbox" aria-label="Results"></div>
-  <form method="dialog"><button class="btn ghost" type="submit">Close (Esc)</button></form>
+<!-- Dock is after main/footer in DOM order (fixed visually) so keyboard users
+     reach page content before the seven studio shortcuts. -->
+<nav id="dock" class="command-dock" aria-label="Creative Command Dock — studios" data-i18n-aria-label="dock.aria"></nav>
+
+<p id="route-announcer" class="visually-hidden" role="status" aria-live="polite"></p>
+
+<dialog id="command-center" aria-label="Command center" data-i18n-aria-label="command.aria">
+  <label class="visually-hidden" for="command-input" data-i18n="command.inputLabel">Search tools, studios and pages</label>
+  <input id="command-input" type="search" data-i18n-placeholder="command.placeholder" placeholder="Search tools, studios, pages…" autocomplete="off"
+    aria-describedby="command-hint">
+  <p id="command-count" class="visually-hidden" role="status" aria-live="polite"></p>
+  <!-- role=group: aria-label on a plain div is naming-prohibited and ignored -->
+  <div id="command-results" role="group" aria-label="Results" data-i18n-aria-label="command.resultsAria"></div>
+  <div class="command-foot">
+    <p id="command-hint" class="hint" data-i18n="command.hint">↑↓ move · Enter open · Esc close</p>
+    <form method="dialog"><button class="btn ghost" type="submit" data-i18n="command.close">Close (Esc)</button></form>
+  </div>
 </dialog>
 
 <noscript><p style="padding:2rem">Finalora tools run locally in your browser and need JavaScript. No files are uploaded.</p></noscript>

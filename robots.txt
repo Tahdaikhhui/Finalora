@@ -1,3 +1,6 @@
+# Finalora is a hash-routed static app: crawlers can fetch this document
+# (the homepage in sitemap.xml); #fragment routes are not separate URLs
+# for robots rules to allow or disallow. Nothing is blocked.
 User-agent: *
 Allow: /
 Sitemap: https://tahdaikhhui.github.io/Finalora/sitemap.xml

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Only the homepage is listed, deliberately: every Finalora route lives
+     after the #fragment (#/tools, #/studio/video, ...), fragments are never
+     sent to a server, and hash routes are not separately indexable URLs.
+     Listing them here would claim indexable pages that do not exist as
+     documents. 404.html is excluded (it carries noindex). No lastmod /
+     changefreq / priority: no verified update cadence to claim. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://tahdaikhhui.github.io/Finalora/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+<url><loc>https://tahdaikhhui.github.io/Finalora/</loc></url>
 </urlset>

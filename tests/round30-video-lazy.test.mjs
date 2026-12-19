@@ -1,0 +1,202 @@
+// Round 30 worker A: Video Studio lazy structural split.
+// Before (gzip-9, static graph of js/tools/video.js minus homepage
+// graph, same method as tests/round29-delivery-lazy.test.mjs):
+//   video lazy extra 47,651 gz (margin 7,349 under the 55,000 budget)
+//     js/tools/video.js 17,410 + lib/i18n-video.js 9,561
+//     + lib/analysis-video.js 16,233 + lib/analysis-shared.js 1,737
+//     + lib/image-math.js 2,710
+// After: 27,753 gz (video.js 18,192 incl. loader glue +
+// i18n-video 9,561) — a 19,898 gz saving, margin 27,247. The
+// verdict/report builders moved verbatim into five per-tool-group
+// modules (video-analysis-inspect/geometry/frames/encode/
+// overlay.js), dynamically imported on file pick or tool open
+// (V11) via createLazyLoader (Round 28/29 pattern: loading state,
+// honest failure copy + Retry, superseded guard); image-math.js
+// also went pick/open-only lazy (merged into the inspect/geometry/
+// encode loaders that use it), and V10's segment builders ride its
+// existing merged V10 load. presets.js stays static (already on
+// the homepage graph) and i18n-video stays static like the other
+// studio catalogues. Budgets not raised. V01/V09 were deepened in
+// the same round (pass 29, tests/round30-video-tools.test.mjs), so
+// their export bytes — and V12's, which spreads the V01 analysis —
+// intentionally differ from the pre-split hashes; every other
+// builder below is hash-identical to the pre-split module.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {dirname,resolve,relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import * as barrel from '../js/lib/analysis-video.js';
+import * as inspect from '../js/lib/video-analysis-inspect.js';
+import * as geometry from '../js/lib/video-analysis-geometry.js';
+import * as frames from '../js/lib/video-analysis-frames.js';
+import * as encode from '../js/lib/video-analysis-encode.js';
+import * as overlay from '../js/lib/video-analysis-overlay.js';
+import {videoTools} from '../js/tools/video.js';
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const read=p=>readFileSync(resolve(root,p),'utf8');
+const gz=p=>gzipSync(readFileSync(resolve(root,p)),{level:9}).length;
+
+// Static graph: `import ... from` and `export ... from` both load the
+// target eagerly, so both count; dynamic import() is lazy and is
+// deliberately not followed (round27-compaction method).
+function staticGraph(entry){
+  const seen=new Set(),queue=[resolve(root,entry)];
+  while(queue.length){
+    const f=queue.pop();if(seen.has(f))continue;seen.add(f);
+    for(const m of readFileSync(f,'utf8').matchAll(
+      /^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s*)?'([^']+)'/gm))
+      if(m[1].startsWith('.'))queue.push(resolve(dirname(f),m[1]));
+  }
+  return [...seen].map(f=>relative(root,f)).sort();
+}
+const sumGz=files=>files.reduce((a,f)=>a+gz(f),0);
+
+test('round30 video lazy: analysis groups out of the studio graph',()=>{
+  const home=new Set(staticGraph('js/app.js'));
+  const extra=staticGraph('js/tools/video.js').filter(f=>!home.has(f));
+  for(const lazy of ['js/lib/analysis-video.js',
+      'js/lib/analysis-shared.js','js/lib/image-math.js',
+      'js/lib/video-analysis-inspect.js',
+      'js/lib/video-analysis-geometry.js',
+      'js/lib/video-analysis-frames.js',
+      'js/lib/video-analysis-encode.js',
+      'js/lib/video-analysis-overlay.js'])
+    assert.ok(!extra.includes(lazy),lazy+' must not load with the studio');
+  const total=sumGz(extra);
+  assert.ok(total<=55_000,`video lazy extra gz ${total} > 55000 budget`);
+  // Round 33 re-baseline: lib/text.js (3,451 gz) moved from the
+  // homepage graph to lazy-only, so this extra (studio minus
+  // homepage) grows by that accounting shift alone; route bytes
+  // are unchanged. Target raised by the shift, slack preserved;
+  // the 55,000 budget above is untouched.
+  assert.ok(total<=35_600,
+    `video lazy extra gz ${total} > 35600 Round-30 target re-baselined Rounds 33/54 (54: segment.js via text.js + V06 pass-53) (was 47651)`);
+  assert.ok(55_000-total>15_000,
+    `video lazy margin ${55_000-total} must exceed 15000`);
+  const video=read('js/tools/video.js');
+  for(const mod of ['video-analysis-inspect','video-analysis-geometry',
+      'video-analysis-frames','video-analysis-encode',
+      'video-analysis-overlay','image-math'])
+    assert.ok(video.includes(`import('../lib/${mod}.js')`),
+      mod+' is dynamically imported');
+  assert.doesNotMatch(video,
+    /^\s*import[^;]*from\s+'\.\.\/lib\/(analysis-video|video-analysis-|image-math\.js)/m,
+    'no static analysis/image-math import remains');
+  // Loading + honest failure + working Retry (existing i18n keys only),
+  // superseded pick / Reset / navigation guard.
+  assert.match(video,
+    /createLazyLoader\(\(\)=>import\('\.\.\/lib\/video-analysis-inspect\.js'\)\)/);
+  assert.match(video,/t\('common\.loading'\)/);
+  assert.match(video,/t\('tool\.loadFailed'\)/);
+  assert.match(video,/t\('tool\.loadFailedHint'\)/);
+  assert.match(video,/t\('common\.retry'\)/);
+  assert.match(video,/if\(!box\.isConnected\)return null;/);
+  // Eleven tools lazy-load their group through loadAnalysis (V01-V09
+  // and V12 on file pick, V11 on open); V10's segment builders ride
+  // its existing merged loadV10 (plan + capabilities + encode group)
+  // behind the same loading/failure/Retry panel.
+  assert.equal((video.match(/await loadAnalysis\(load/g)||[]).length,11);
+  assert.match(video,
+    /import\('\.\.\/lib\/video-analysis-encode\.js'\)\]\);/);
+  assert.deepEqual(Object.keys(videoTools).sort(),
+    Array.from({length:12},(_,i)=>'V'+String(i+1).padStart(2,'0')));
+});
+
+test('round30 video lazy: barrel exports unchanged, groups partition them',()=>{
+  const groups=[inspect,geometry,frames,encode,overlay];
+  const names=groups.flatMap(g=>Object.keys(g));
+  assert.equal(names.length,24);
+  assert.equal(new Set(names).size,24,'no export duplicated across groups');
+  assert.deepEqual([...names].sort(),Object.keys(barrel).sort());
+  for(const g of groups)
+    for(const [name,fn] of Object.entries(g))
+      assert.equal(barrel[name],fn,name+' is the same function via barrel');
+  // Group membership is by tool: inspect V01/V04/V12, geometry
+  // V02/V03, frames V05/V07, encode V09/V10/V11, overlay V06/V08.
+  assert.deepEqual(Object.keys(inspect).sort(),
+    ['specCheckAnalysis','specCheckExports','videoMetadataAnalysis',
+     'videoMetadataExports','videoReportExports']);
+  assert.deepEqual(Object.keys(geometry).sort(),
+    ['aspectRatioAnalysis','aspectRatioExports',
+     'presetComparisonAnalysis','presetComparisonExports']);
+  assert.deepEqual(Object.keys(frames).sort(),
+    ['contactSheetAnalysis','contactSheetExports',
+     'frameExtractAnalysis','frameExtractExports']);
+  assert.deepEqual(Object.keys(encode).sort(),
+    ['bitrateAnalysis','bitrateExports','segmentExportPlan',
+     'segmentPlanExports','segmentVerdictAnalysis',
+     'sizeEstimateAnalysis','sizeEstimateExports']);
+  assert.deepEqual(Object.keys(overlay).sort(),
+    ['safeZoneExports','safeZonePlan','thumbnailGenAnalysis',
+     'thumbnailGenExports']);
+});
+
+test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/40/41/42/44/45 deepening (59: V10 pass-58; 58: V08 pass-57; 57: V11 pass-56; 56: V02/V03 pass-55; 55: V05 pass-54; 54: V06 pass-53; 53: V07 pass-52; 52: V11 pass-51; 51: V04/V06 pass-50; 49: V05 pass-48; 48: V03 pass-47; 46: pass-45 deepening; 45: V07 pass-44))',()=>{
+  const at='2026-12-19T00:00:00.000Z';
+  const h=x=>createHash('sha256')
+    .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
+  // One or two builders per lazy group; hashes of the pre-split
+  // analysis-video.js output for these exact inputs. V01/V09/V12
+  // are excluded: pass-29 deepening changed their bytes on purpose
+  // (asserted in tests/round30-video-tools.test.mjs).
+  assert.equal(h(inspect.specCheckExports(
+    [['Landscape 16:9','Passed','1920x1080'],
+     ['Duration readable','Failed','unknown'],
+     ['Vertical 9:16','Not applicable','not vertical']],
+    {width:1920,height:1080,sizeBytes:12000000,durationSec:60},
+    {fileName:'clip.mp4',generatedAt:at,guidance:'guidance-v1'})),
+    'ff4bc2c90c06e2141849809a912eefc32a79cea84479effd30290d55834a637e');
+  assert.equal(h(geometry.presetComparisonExports(
+    [{preset:'1080p',width:1920,height:1080,scale:1,fitW:1920,
+      fitH:1080,padX:0,padY:0,fillCropW:1920,fillCropH:1080,
+      fillRetainedPercent:100,verdict:'Exact match'},
+     {preset:'720p',width:1280,height:720,scale:0.6667,fitW:1280,
+      fitH:720,padX:0,padY:0,fillCropW:1280,fillCropH:720,
+      fillRetainedPercent:100,verdict:'Same aspect'}],
+    {width:1920,height:1080,fileName:'clip.mp4',generatedAt:at})),
+    '63f9709ff054086040516dba2dae5da54e2faac4d3a135dba670badab012821c');
+  assert.equal(h(geometry.aspectRatioExports(
+    {width:1920,height:1080,crops:[{name:'16:9',width:1920,height:1080},
+      {name:'9:16',width:608,height:1080},
+      {name:'1:1',width:1080,height:1080}]},
+    {fileName:'clip.mp4',generatedAt:at})),
+    'c144c9030d046e8b4c7d053f8f1b761a4dc5c4f0d4c75ab449bf9b3aa785f40c');
+  assert.equal(h(frames.frameExtractExports(
+    {timestampSec:65,durationSec:120,width:1920,height:1080,
+     scalePct:50,format:'image/jpeg',qualityPct:92,fps:25},
+    {fileName:'clip.mp4',generatedAt:at})),
+    '7e4697c1d43741a89d5a8faacad4d028bd8d619615e8b9dd4ac2bdeeb66c1c80');
+  assert.equal(h(frames.contactSheetExports(
+    {durationSec:120,count:12,cols:4,startPct:0,endPct:100,
+     width:1920,height:1080,labelMode:'index-timestamp',
+     format:'image/jpeg',qualityPct:88},
+    {fileName:'clip.mp4',generatedAt:at})),
+    'acb5e291672099b6e0819952a5ab4c513ded13bb746b43aa32b9e156a5c0c024');
+  // Round 47 pass 46: V11 bitrate-mix guard + fuller exports changed bytes on purpose.
+  assert.equal(h(encode.sizeEstimateExports(
+    {durationSec:600,videoMbps:16,audioKbps:192,
+     targetBytes:500_000_000},{generatedAt:at})),
+    '67370671de4a26fe58498707b1253652f9b6e3ee31928f3da003c4d5970b1003');
+  // Round 41 pass 40: V10/V06 absurd-fact guards + fuller exports changed bytes on purpose.
+  // Round 47 pass 46: V10 non-number/format/lying-total guards + fuller exports changed bytes on purpose.
+  assert.equal(h(encode.segmentPlanExports(
+    {durationSec:120,startSec:10,endSec:40,sourceBytes:12_000_000,
+     maxSegmentSec:600,format:'webm'},
+    {fileName:'clip.webm',generatedAt:at})),
+    'e8d69525ed1a6e4b10c1aa7f0eb4e94f0cbe1e1a7d2fb95c8389b17494244533');
+  assert.equal(h(overlay.safeZoneExports(
+    {preset:'shorts',width:1080,height:1920,
+     zones:[['Top UI',0,0,100,12],['Bottom caption',0,78,100,22],
+       ['Right rail',86,45,14,35]]},
+    {fileName:'clip.mp4',generatedAt:at})),
+    '23d21531e039536a2a4f69fcab2840b81d5e82e34da4ac435962c73608d77f18');
+  assert.equal(h(overlay.thumbnailGenExports(
+    {width:1920,height:1080,durationSec:120,timestampSec:5,
+     title:'Hello world',position:'bottom',textScale:1,
+     barOpacity:0.55},{fileName:'clip.mp4',generatedAt:at})),
+    '7ae2db1813dcb04a39cb0dadf391e0d72f8ba487b19a21d5f680d325964ed8df');
+});
