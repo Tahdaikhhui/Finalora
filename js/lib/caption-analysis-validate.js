@@ -289,13 +289,36 @@ export function validationExports(input,{fileName='',generatedAt=null}={}){
 }
 
 // ---- Round 24 pass 23: C12 quality + batch reports -----------------------
+// Round 76 pass 71 (C12): caller verdict/reasons/flag/overlap-
+// total/coverage/share copies, stats cue/empty counts that
+// disagree, overlap rows carrying extra (cue-text) fields,
+// batch valid/errors/overlaps copies and row verdict/flag
+// copies that disagree, and forged/bidi/traversal/reserved
+// batch names downgrade (previously Passed, SECRET exported);
+// forged/bidi/control name/stamp/engine drop whole, overlap
+// and batch lists bounded at 500 with true counts. Caption
+// text is still never read or exported.
 // Thinnest caption surface left: C12 offered JSON/Markdown only (batch
 // JSON only), with no CSV/txt. Measured counts, cue numbers and timings
 // only — overlap rows are reduced to cue numbers + overlap ms here, so
 // cue text passed in by mistake cannot leak into any export.
 export function captionQualityAnalysis({format='',cueCount=0,
     structuralErrors=0,overlaps=[],avgCps=null,tooFast=0,
-    longLineCues=0,emptyCues=0,stats={}}={}){
+    longLineCues=0,emptyCues=0,stats={},
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    overlapPairs:callerPairs=null,
+    totalOverlapMs:callerTotalMs=null,
+    maxOverlapMs:callerMaxMs=null,
+    coveragePct:callerCoverageTop=null,
+    uncoveredSec:callerUncovered=null,
+    cuesPerMinute:callerCpm=null,
+    totalOverlapSec:callerTotalSec=null,
+    gapsOver2s:callerGapsTop=null,
+    nonPositiveCues:callerNonPosTop=null,
+    suppliedOverlapPairs:callerSuppliedPairs=null,
+    overlapsTruncated:callerTrunc=null}={}){
   // Round 45 pass 44: non-number/fractional/absurd counts, per-cue
   // counts above the cue count, coverage/span/gap/cue-length
   // contradictions and malformed overlap pairs downgrade Passed
@@ -324,6 +347,7 @@ export function captionQualityAnalysis({format='',cueCount=0,
   const pairs=[];
   for(const o of overlaps){
     if(!o||typeof o!=='object'
+      ||Object.keys(o).some(k=>!['a','b','overlapMs'].includes(k))
       ||typeof o.a!=='number'||typeof o.b!=='number'
       ||!Number.isInteger(o.a)||!Number.isInteger(o.b)
       ||o.a<1||o.b<1||o.a===o.b
@@ -359,6 +383,10 @@ export function captionQualityAnalysis({format='',cueCount=0,
     longestCue=statNum('longestCueSec');
   if([st.gapsOver2s,st.nonPositiveCues].some(
       v=>v!==null&&v!==undefined&&badCount(v)))inconsistent=true;
+  if((st.cueCount!==null&&st.cueCount!==undefined
+      &&st.cueCount!==cues)
+    ||(st.emptyCues!==null&&st.emptyCues!==undefined
+      &&st.emptyCues!==countOf(emptyCues)))inconsistent=true;
   let coverage=null,uncovered=null;
   if(span!==null&&covered!==null&&span>=0&&covered>=0){
     if(covered>span+0.02)inconsistent=true;
@@ -372,7 +400,9 @@ export function captionQualityAnalysis({format='',cueCount=0,
   }
   const a={format,cueCount:cues,
     structuralErrors:countOf(structuralErrors),
-    overlapPairs:pairs.length,overlaps:pairs,
+    overlapPairs:pairs.length,overlaps:pairs.slice(0,500),
+    suppliedOverlapPairs:pairs.length,
+    overlapsTruncated:pairs.length>500,
     totalOverlapMs:pairs.reduce((n,o)=>n+o.overlapMs,0),
     maxOverlapMs:pairs.length
       ?Math.max(...pairs.map(o=>o.overlapMs)):0,
@@ -423,17 +453,49 @@ export function captionQualityAnalysis({format='',cueCount=0,
         ?'Warning — long gaps between cues':base.verdict;
   if(verdict.startsWith('Passed'))
     reasons.push(`Passed: ${a.cueCount} cue(s) passed structural, overlap, reading-speed, line-length and empty-cue checks; coverage is ${a.coveragePct??'—'}% of the ${a.spanSec??'—'} s span.`);
-  return {...a,verdict,reasons};
+  const dis76=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=(callerVerdict!==null
+      &&callerVerdict!==undefined&&callerVerdict!==verdict)
+    ||(callerReasons!==null&&callerReasons!==undefined
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||[callerInc,callerMismatchCopy,callerTrunc]
+      .some((v,i)=>v!==null&&v!==undefined
+        &&(typeof v!=='boolean'
+          ||v!==[inconsistent,false,a.overlapsTruncated][i]))
+    ||dis76(callerPairs,a.overlapPairs)
+    ||dis76(callerTotalMs,a.totalOverlapMs)
+    ||dis76(callerMaxMs,a.maxOverlapMs)
+    ||dis76(callerCoverageTop,a.coveragePct,0.11)
+    ||dis76(callerUncovered,a.uncoveredSec,0.011)
+    ||dis76(callerCpm,a.cuesPerMinute,0.11)
+    ||dis76(callerTotalSec,a.totalOverlapSec,0.0011)
+    ||dis76(callerGapsTop,a.gapsOver2s)
+    ||dis76(callerNonPosTop,a.nonPositiveCues)
+    ||dis76(callerSuppliedPairs,a.suppliedOverlapPairs);
+  if(callerMismatch){a.inconsistentFacts=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/overlap/coverage copies disagreed with the measured counts; derived values above replace them.');
+    return {...a,callerMismatch,verdict:a.cueCount
+      &&verdict.startsWith('Passed')
+      ?'Warning — inconsistent quality facts':verdict,reasons};}
+  return {...a,callerMismatch,verdict,reasons};
 }
 export function captionQualityExports(input,{fileName='',
     generatedAt=null}={}){
-  const strip=v=>oneLine(v)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const strip=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ?'':v.replace(/[\r\n\t]+/g,' ').trim().slice(0,300);
   const a=captionQualityAnalysis(input);
   return reportExports({title:'Finalora C12 — Subtitle Quality Report',
     tool:'Finalora C12 Subtitle Quality Report',
     fileName:strip(fileName),
-    generatedAt:strip(generatedAt)||null,
+    generatedAt:strip(generatedAt).slice(0,64)||null,
     analysis:a,
     csv:metricCsv([['format',a.format],['cue_count',a.cueCount],
       ['structural_errors',a.structuralErrors],
@@ -452,27 +514,39 @@ export function captionQualityExports(input,{fileName='',
       ['total_overlap_sec',a.totalOverlapSec],
       ['max_overlap_ms',a.maxOverlapMs],
       ['inconsistent_facts',a.inconsistentFacts],
+      ['caller_mismatch',a.callerMismatch],
+      ['supplied_overlap_pairs',a.suppliedOverlapPairs],
+      ['overlaps_truncated',a.overlapsTruncated],
       ['verdict',a.verdict],
       ...a.overlaps.map(o=>[`overlap_cue_${o.a}_${o.b}_ms`,o.overlapMs])]),
     lines:[`Format: ${a.format.toUpperCase()} · Cues: ${a.cueCount} · Coverage: ${a.coveragePct??'—'}% of ${a.spanSec??'—'} s span (uncovered ${a.uncoveredSec??'—'} s, ${a.cuesPerMinute??'—'} cues/min)`,
       `Average reading speed: ${a.avgCps??'—'} chars/sec · Overlaps: ${a.overlapPairs} pair(s), ${a.totalOverlapMs} ms total (max ${a.maxOverlapMs} ms)`,
-      `Over 20 cps: ${a.tooFast} · Long lines: ${a.longLineCues} · Empty: ${a.emptyCues} · Invalid ranges: ${a.nonPositiveCues}`],
+      `Over 20 cps: ${a.tooFast} · Long lines: ${a.longLineCues} · Empty: ${a.emptyCues} · Invalid ranges: ${a.nonPositiveCues}`,
+      ...(a.overlapsTruncated
+        ?[`Overlap rows bounded at 500 of ${a.suppliedOverlapPairs} supplied pairs; aggregates cover all.`]:[])],
     mdLines:a.overlaps.length?['','| Cue | Next cue | Overlap (ms) |',
       '|---|---|---|',
-      ...a.overlaps.map(o=>`| ${o.a} | ${o.b} | ${o.overlapMs} |`)]:[],
+      ...a.overlaps.map(o=>`| ${o.a} | ${o.b} | ${o.overlapMs} |`),
+      ...(a.overlapsTruncated
+        ?[`| … (${a.suppliedOverlapPairs-500} more pair(s)) | | |`]:[])]:[],
     limitations:'Structural + timing checks only (20 chars/sec and 42-char lines are common guidance, not universal rules); caption meaning, spelling and sync against the actual audio/video were not judged. Counts, cue numbers and timings only — never cue text.'});
 }
 // Batch rows are the batch engine's per-file summaries; only counts are
 // kept here (error messages and any other fields are dropped).
-export function captionBatchAnalysis(results){
+export function captionBatchAnalysis(results,caller={}){
   if(!Array.isArray(results))throw new Error('Results must be a list.');
   // Round 45 pass 44: non-number/absurd per-file counts, counts
   // above a file's cue count, zero-cue files (previously Passed),
   // duplicate/control-char names and avgCps contradictions are
   // inconsistent; totals/shares are derived, Passed: reason added.
   const ctrl=/[\u0000-\u0008\u000b-\u001f\u007f]/;
-  const strip=v=>oneLine(v)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const badName76=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069\\/]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ||v.trim().length>255
+    ||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(v.trim());
+  const strip=v=>badName76(v)?''
+    :v.replace(/[\r\n\t]+/g,' ').trim();
   const badCount=v=>typeof v!=='number'||!Number.isFinite(v)
     ||v<0||v!==Math.floor(v)||v>1000000;
   let inconsistent=false;
@@ -490,8 +564,17 @@ export function captionBatchAnalysis(results){
       overlapCount:countOf(r?.overlapCount),tooFast:countOf(r?.tooFast),
       longLineCues:countOf(r?.longLineCues),avgCps:numOrNull(r?.avgCps)};
     const rowBad=!r||typeof r!=='object'
-      ||typeof r.name!=='string'||ctrl.test(String(r?.name??''))
+      ||badName76(r?.name)
       ||!name||row.format===null
+      ||(r.valid!==undefined
+        &&(typeof r.valid!=='boolean'
+          ||r.valid!==(row.errorCount===0)))
+      ||(r.errors!==undefined
+        &&(!Array.isArray(r.errors)
+          ||r.errors.length!==row.errorCount))
+      ||(r.overlaps!==undefined
+        &&(!Array.isArray(r.overlaps)
+          ||r.overlaps.length!==row.overlapCount))
       ||[r.cueCount,r.errorCount,r.overlapCount,r.tooFast,
         r.longLineCues].some(badCount)
       ||(r.avgCps!==null&&r.avgCps!==undefined
@@ -501,11 +584,17 @@ export function captionBatchAnalysis(results){
       ||row.overlapCount>Math.max(0,row.cueCount-1)
       ||(row.avgCps!==null&&row.avgCps>20&&!row.tooFast)
       ||(row.avgCps===0&&row.cueCount>0&&!row.errorCount);
-    if(rowBad)inconsistent=true;
-    row.inconsistentFacts=rowBad;
     row.verdict=row.errorCount||!row.cueCount?'Failed'
       :(row.overlapCount||row.tooFast||row.longLineCues||rowBad)
         ?'Warning':'Passed';
+    const copyBad=(r?.verdict!==undefined
+        &&r.verdict!==row.verdict)
+      ||(r?.inconsistentFacts!==undefined
+        &&(typeof r.inconsistentFacts!=='boolean'
+          ||r.inconsistentFacts!==rowBad));
+    if(copyBad&&row.verdict==='Passed')row.verdict='Warning';
+    row.inconsistentFacts=rowBad||copyBad;
+    if(row.inconsistentFacts)inconsistent=true;
     return row;});
   if(duplicateNames)inconsistent=true;
   const totals={files:rows.length,
@@ -530,33 +619,79 @@ export function captionBatchAnalysis(results){
       :'Passed — every file passed structural + timing checks';
   if(verdict.startsWith('Passed'))
     reasons.push(`Passed: all ${totals.files} file(s) passed structural + timing checks with ${totals.cues} cue(s) and no overlaps, fast cues or long lines.`);
-  return {rows,...totals,duplicateNames,
-    inconsistentFacts:inconsistent,
-    passedPct:rows.length?round(totals.passed/rows.length*100,1):null,
-    averageCuesPerFile:rows.length
-      ?round(totals.cues/rows.length,1):null,
-    verdict,reasons};
+  const passedPct=rows.length
+    ?round(totals.passed/rows.length*100,1):null;
+  const averageCuesPerFile=rows.length
+    ?round(totals.cues/rows.length,1):null;
+  const dis76=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch=!!caller&&typeof caller==='object'
+    &&((caller.verdict!==null&&caller.verdict!==undefined
+        &&caller.verdict!==verdict)
+      ||(caller.reasons!==null&&caller.reasons!==undefined
+        &&(!Array.isArray(caller.reasons)
+          ||caller.reasons.length!==reasons.length
+          ||caller.reasons.some((r,i)=>r!==reasons[i])))
+      ||dis76(caller.files,totals.files)
+      ||dis76(caller.cues,totals.cues)
+      ||dis76(caller.errors,totals.errors)
+      ||dis76(caller.overlaps,totals.overlaps)
+      ||dis76(caller.tooFast,totals.tooFast)
+      ||dis76(caller.longLineCues,totals.longLineCues)
+      ||dis76(caller.passed,totals.passed)
+      ||dis76(caller.warnings,totals.warnings)
+      ||dis76(caller.failed,totals.failed)
+      ||dis76(caller.duplicateNames,duplicateNames)
+      ||dis76(caller.passedPct,passedPct,0.11)
+      ||dis76(caller.averageCuesPerFile,averageCuesPerFile,0.11)
+      ||dis76(caller.suppliedRows,rows.length)
+      ||[caller.inconsistentFacts,caller.callerMismatch,
+          caller.rowsTruncated]
+        .some((v,i)=>v!==null&&v!==undefined
+          &&(typeof v!=='boolean'
+            ||v!==[inconsistent,false,rows.length>500][i])));
+  if(callerMismatch){inconsistent=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/batch-total copies disagreed with the per-file counts; derived totals above replace them.');}
+  return {rows:rows.slice(0,500),...totals,duplicateNames,
+    suppliedRows:rows.length,rowsTruncated:rows.length>500,
+    inconsistentFacts:inconsistent,callerMismatch,
+    passedPct,averageCuesPerFile,
+    verdict:callerMismatch&&verdict.startsWith('Passed')
+      ?'Warning — timing issues in batch':verdict,reasons};
 }
 export function captionBatchExports(results,{generatedAt=null,
     engine=null}={}){
-  const strip=v=>oneLine(v)
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim();
+  const strip=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ?'':v.replace(/[\r\n\t]+/g,' ').trim().slice(0,300);
   const a=captionBatchAnalysis(results);
   const engineClean=strip(engine).slice(0,120);
   return reportExports({title:'Finalora C12 — Batch Validation Report',
     tool:'Finalora C12 batch validation',
-    generatedAt:strip(generatedAt)||null,analysis:a,
+    generatedAt:strip(generatedAt).slice(0,64)||null,analysis:a,
     extra:{engine:engineClean||null},
     csv:toCsv(a.rows.map(r=>({file:r.name,format:r.format??'',
       cues:r.cueCount,errors:r.errorCount,overlaps:r.overlapCount,
       over_20_cps:r.tooFast,long_line_cues:r.longLineCues,
-      avg_cps:r.avgCps??'',verdict:r.verdict})),
+      avg_cps:r.avgCps??'',inconsistent_facts:r.inconsistentFacts,
+      supplied_rows:a.suppliedRows,rows_truncated:a.rowsTruncated,
+      caller_mismatch:a.callerMismatch,verdict:r.verdict})),
       ['file','format','cues','errors','overlaps','over_20_cps',
-       'long_line_cues','avg_cps','verdict']),
+       'long_line_cues','avg_cps','inconsistent_facts',
+       'supplied_rows','rows_truncated','caller_mismatch',
+       'verdict']),
     lines:[`Files: ${a.files} · Cues: ${a.cues} (${a.averageCuesPerFile??'—'} per file) · Passed/Warning/Failed: ${a.passed}/${a.warnings}/${a.failed} (${a.passedPct??'—'}% passed)`,
-      ...(engineClean?[`Engine: ${engineClean}`]:[])],
+      ...(engineClean?[`Engine: ${engineClean}`]:[]),
+      ...(a.rowsTruncated
+        ?[`Rows bounded at 500 of ${a.suppliedRows} supplied files; totals cover all.`]:[])],
     mdLines:a.rows.length?['','| File | Cues | Errors | Overlaps | Verdict |',
       '|---|---|---|---|---|',
-      ...a.rows.map(r=>`| ${mdSafe(r.name)} | ${r.cueCount} | ${r.errorCount} | ${r.overlapCount} | ${r.verdict} |`)]:[],
+      ...a.rows.map(r=>`| ${mdSafe(r.name)} | ${r.cueCount} | ${r.errorCount} | ${r.overlapCount} | ${r.verdict} |`),
+      ...(a.rowsTruncated
+        ?[`| … (${a.suppliedRows-500} more file(s)) | | | | |`]:[])]:[],
     limitations:'Per-file counts only — never cue text, and error messages are not carried here (open a failed file in C01/C02 for block-level detail). A header-only CSV means no files were validated.'});
 }

@@ -84,7 +84,7 @@ test('round29 delivery lazy: analysis groups out of the studio graph',()=>{
   // target 43,000 -> 44,500, slack preserved, 55,000 budget
   // untouched. (provenance.js itself is lazy-loaded, off this
   // static graph.)
-  assert.ok(total<=51_200, // Round 68: playground wiring +16 keys, measured 50,653
+  assert.ok(total<=51_500, // Round 76: E05 live-report sanitisation wiring, measured 51,284; 55,000 budget untouched
     `delivery lazy extra gz ${total} > 44500 Round-29 target re-baselined Rounds 33/42/47/51/54/64 (64: E09 provenance + catalogue) (was 52394)`);
   const delivery=read('js/tools/delivery.js');
   for(const mod of ['delivery-analysis-package',
@@ -114,8 +114,10 @@ test('round29 delivery lazy: analysis groups out of the studio graph',()=>{
 test('round29 delivery lazy: barrel exports unchanged, groups partition them',()=>{
   const groups=[pkg,integrity,records,manifest,report];
   const names=groups.flatMap(g=>Object.keys(g));
-  assert.equal(names.length,23);
-  assert.equal(new Set(names).size,23,'no export duplicated across groups');
+  // Round 76 pass 71: E05 hashVerifyAnalysis/Exports added to
+  // the integrity group (23 -> 25 barrel exports).
+  assert.equal(names.length,25);
+  assert.equal(new Set(names).size,25,'no export duplicated across groups');
   assert.deepEqual([...names].sort(),Object.keys(barrel).sort());
   for(const g of groups)
     for(const [name,fn] of Object.entries(g))

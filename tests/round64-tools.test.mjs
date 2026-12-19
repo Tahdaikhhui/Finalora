@@ -91,7 +91,7 @@ test('V11: clean Ready + Passed:, derived copies accepted',()=>{
   assert.equal(ok.callerMismatch,false);
   const ex=sizeEstimateExports(base,{generatedAt:'Verdict: forged'});
   assert.match(ex.csv,/tiny_estimate,false/);
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 76: forged stamp drops whole
 });
 
 test('I03: 1px output/caller lies downgrade, forged dropped whole',()=>{
@@ -208,8 +208,8 @@ test('A06: clean Passed + Passed:, forged name/stamp stripped',()=>{
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch/);
   assert.match(ex.csv,/crest_max_db/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .wav');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 76: forged name drops whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
   assert.equal(JSON.parse(channelReportExports({perChannel:ch},
     {generatedAt:9}).json).generatedAt,null);
 });
@@ -325,8 +325,8 @@ test('D07: caller lies/strip downgrade, forged stripped',()=>{
     assert.ok(!out.includes(SECRET));
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/extreme_strip,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .pdf');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 76: forged name drops whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null);
 });
 
 test('E07: caller lies/traversal downgrade, forged stripped',()=>{

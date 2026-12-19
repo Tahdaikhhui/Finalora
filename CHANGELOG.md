@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.1.x — Live through Round 74 (SW v57); Round 75 local, pending push
+## 1.1.x — Live through Round 75 (SW v58); Round 76 local, pending push
+
+### Round 76 (design/tool pass 71 + Round 75 QA evidence; local, pending push)
+- **QA evidence:** Round 75 live QA (SW v58, 2026-12-19) PASS recorded exactly as reported: toast Later/Reload no loop, dock nav PASS. Short-viewport (~845×403) dock, playground auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED**. Ledger stays **20/100** honest, no inflation.
+- **Compliance re-check:** 79 Done / 8 Partial / 0 Missing re-counted programmatically (87 rows), unchanged; same 8 partials. In-app Changelog copy re-synced (live through Round 75 / Round 76 pending) — no new catalogue keys.
+- **Design pass 71:** reduced-motion repair — in-app `html.reduce-motion` neutraliser list had merged into the card focus ring rule (border/shadow instead of `transform:none`), and OS reduced-motion `.dock-icon` lost specificity to the hover/focus 3D rotate; both fixed, focus visibility preserved without motion. CSS 12,948→**12,950 gzip-9, margin 250** vs unchanged 13,200 guard. Contrast worst 5.59:1 ring / 5.69:1 outline. Parsed-CSS only, no screenshot claim.
+- **Tool deepening pass 71 (A06/V11/I05/C12/D07/E05, measured thinnest eligible, one per studio):** derived-not-trusted, hostile downgrade, forged/bidi/control names/stamps/labels dropped whole (SECRET never exported), bounded lists with true counts, caption/document text never exported. E05 gained lazy `hashVerifyAnalysis`/`hashVerifyExports` and the live `hashVerifyReport` path now applies the same sanitisation (note text never exported). No new i18n keys; catalogue unchanged **3,668**. Lazy + behaviour pins updated.
+- Integration: `SW_VERSION` v58→v59. Tests **1833/1833** (1820 baseline + 5 design-pass71 + 8 round76-tools). Compliance **79/8/0**, ledger **20/100** honest. No push made in Round 76 (parent pushes live, then QAs reduced-motion dock/hero + playground auto-load).
+
 
 ### Round 75 (design/tool pass 70 + Round 74 QA evidence; local, pending push)
 - **QA evidence:** Round 74 live QA (SW v57, 2026-12-19) reported ALL PASS, recorded in QUALITY-LEDGER/VERIFICATION/PHASE-A exactly as reported, no per-item detail invented. Short-viewport (~845×403) dock, playground auto-load/hand-off per studio and A01/V01/A07 file operations/downloads remain **NOT VERIFIED**. Ledger stays **20/100** honest, no inflation.

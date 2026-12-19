@@ -15,6 +15,13 @@ import {finite,round,numOrNull,strOrEmpty,mdSafe,metricCsv,reportExports} from '
 // multi-megapixel row, lying resized flags (re-derived from
 // out vs in width), string quality/format and numeric stamps
 // are inconsistent; output pixels/bytes-per-pixel derived.
+// Round 76 pass 71 (I05): caller verdict/reasons/count/share/
+// pixel/byte/warning copies that disagree, forged/bidi/
+// traversal/reserved/over-long names, a zero-byte or absurd
+// bytes-per-pixel row, aspect-breaking output geometry and a
+// non-image format downgrade (previously Ready, SECRET
+// exported); forged names drop whole, exported rows bounded
+// at 500 with the true count, stamp forged/bidi drops whole.
 // Round 41 pass 40: names single-line, fractional/absurd row facts
 // flagged, and batchImageAnalysis re-derives resized/collisions/
 // totals from the rows (lying caller totals previously produced
@@ -27,6 +34,12 @@ export function batchImagePlan(items,{ext='jpg',maxWidth=1920}={}){
   if(!/^[a-z0-9]{2,5}$/.test(cleanExt))throw new Error('ext must be a short file extension.');
   const oneLine=v=>(typeof v==='string'?v:'')
     .replace(/[\u0000-\u001f\u007f]+/g,' ').trim();
+  const badName76=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069\\/]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ||v.trim().length>255;
+  const reserved76=v=>/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+    .test(String(v??'').trim());
   const seen=new Set();let collisions=0,resized=0,totalBytes=0,
     inconsistentFacts=false;
   const rows=items.map((it,i)=>{
@@ -40,15 +53,18 @@ export function batchImagePlan(items,{ext='jpg',maxWidth=1920}={}){
       ||w*h>268435456||size>2147483648
       ||[it?.width,it?.height,it?.size].some(v=>v!==undefined
         &&typeof v!=='number')
-      ||(it?.name!==undefined&&(typeof it.name!=='string'
-        ||/[\u0000-\u001f\u007f]/.test(it.name)))
+      ||(it?.name!==undefined&&(badName76(it.name)
+        ||reserved76(it.name)))
+      ||size===0||size>w*h*8+16384
       ||(w*h>=1000000&&size<100))inconsistentFacts=true;
     totalBytes+=size;
     const scale=Math.min(1,mw/w);
     const outW=Math.max(1,Math.round(w*scale));
     const outH=Math.max(1,Math.round(h*scale));
     if(scale<1)resized++;
-    const base=fileStem(String(it?.name??'image'));
+    const cleanName=it?.name===undefined||badName76(it.name)
+      ?'':oneLine(it.name);
+    const base=fileStem(cleanName||'image');
     let outputName=`${base}.${cleanExt}`;
     if(seen.has(outputName.toLowerCase())){
       collisions++;
@@ -57,7 +73,7 @@ export function batchImagePlan(items,{ext='jpg',maxWidth=1920}={}){
       outputName=`${base}-${n}.${cleanExt}`;
     }
     seen.add(outputName.toLowerCase());
-    return {name:oneLine(it?.name),width:w,height:h,sizeBytes:size,
+    return {name:cleanName,width:w,height:h,sizeBytes:size,
       outputName,outWidth:outW,outHeight:outH,resized:scale<1};
   });
   return {rows,count:rows.length,resized,unchanged:rows.length-resized,
@@ -480,14 +496,26 @@ export function batchImageAnalysis(plan,{format='',quality=null}={}){
   const whole=v=>{const n=numOrNull(v);
     return n!==null&&n>=0&&n===Math.floor(n)?n:null;};
   let inconsistent=plan.inconsistentFacts===true;
+  const badName76=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069\\/]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ||v.trim().length>255;
+  const reserved76=v=>/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+    .test(String(v??'').trim());
   const resized=rows.filter(r=>numOrNull(r?.outWidth)!==null
     &&numOrNull(r?.width)!==null&&r.outWidth<r.width).length;
   if(rows.some(r=>(r?.resized!==true&&r?.resized!==false)
     ||(typeof r?.resized==='boolean'
       &&r.resized!==(numOrNull(r?.outWidth)!==null
         &&numOrNull(r?.width)!==null&&r.outWidth<r.width))
-    ||(r?.name!==undefined&&(typeof r.name!=='string'
-      ||/[\u0000-\u001f\u007f]/.test(r.name)))
+    ||(r?.name!==undefined&&(badName76(r.name)
+      ||reserved76(r.name)))
+    ||(r?.outputName!==undefined&&(badName76(r.outputName)
+      ||reserved76(r.outputName)||!r.outputName))
+    ||whole(r?.sizeBytes)===0
+    ||(whole(r?.width)&&whole(r?.height)
+      &&whole(r?.sizeBytes)!==null
+      &&r.sizeBytes>r.width*r.height*8+16384)
     ||(whole(r?.width)*whole(r?.height)>=1000000
       &&whole(r?.sizeBytes)!==null&&r.sizeBytes<100)))
     inconsistent=true;
@@ -502,7 +530,11 @@ export function batchImageAnalysis(plan,{format='',quality=null}={}){
   if(rows.some(r=>whole(r?.width)===null||whole(r?.height)===null
     ||r.width>32768||r.height>32768||r.width*r.height>268435456
     ||whole(r?.outWidth)===null||whole(r?.outHeight)===null
-    ||r.outWidth>r.width||r.outHeight>r.height))inconsistent=true;
+    ||r.outWidth>r.width||r.outHeight>r.height
+    ||(whole(r?.width)&&whole(r?.height)&&whole(r?.outWidth)
+      &&whole(r?.outHeight)
+      &&Math.abs(r.outWidth*r.height-r.outHeight*r.width)
+        >(r.width+r.height)/2+1)))inconsistent=true;
   const mwRaw=numOrNull(plan.maxWidth);
   const maxWidth=mwRaw!==null&&mwRaw>=16&&mwRaw<=16384
     &&mwRaw===Math.floor(mwRaw)?mwRaw:null;
@@ -525,9 +557,14 @@ export function batchImageAnalysis(plan,{format='',quality=null}={}){
   if(format!==''&&format!==null&&format!==undefined
     &&(typeof format!=='string'
       ||/[\u0000-\u001f\u007f]/.test(format)))inconsistent=true;
-  const fmt=strOrEmpty(format)
-    .replace(/[\u0000-\u001f\u007f]+/g,' ').trim()
-    .toLowerCase()||null;
+  const fmtRaw=strOrEmpty(format).trim().toLowerCase();
+  const fmt=/^image\/[a-z0-9][a-z0-9.+-]*$/.test(fmtRaw)
+    ?fmtRaw:null;
+  if(fmtRaw&&!fmt)inconsistent=true;
+  if(ext&&rows.some(r=>typeof r?.outputName==='string'
+      &&r.outputName
+      &&!r.outputName.toLowerCase().endsWith('.'+ext)))
+    inconsistent=true;
   const reasons=[];
   if(!count)reasons.push('No images in the batch — nothing would be processed.');
   else{
@@ -543,7 +580,8 @@ export function batchImageAnalysis(plan,{format='',quality=null}={}){
       :'Ready — batch plan set';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${count} image(s) planned at most ${maxWidth}px wide with no name collisions and no upscaling.`);
-  return {count,resized,unchanged:count-resized,collisions,totalBytes,
+  const derived76={count,resized,unchanged:count-resized,collisions,
+    totalBytes,
     totalMiB:totalBytes===null?null:round(totalBytes/1048576,3),
     resizedPct:count?round(resized/count*100,1):null,
     totalMegapixels:round(rows.reduce((sum,r)=>
@@ -561,19 +599,64 @@ export function batchImageAnalysis(plan,{format='',quality=null}={}){
       typeof r?.resized==='boolean'
       &&r.resized!==(numOrNull(r?.outWidth)!==null
         &&numOrNull(r?.width)!==null&&r.outWidth<r.width)),
+    suppliedRows:count,rowsTruncated:count>500,
     inconsistentFacts:inconsistent,verdict,reasons};
+  const dis76=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const expectedWarnings=[
+    ...(plan.inconsistentFacts===true?['Some supplied row facts were fractional or implausible (dimensions or sizes); whole in-range values above replace the caller copies.']:[]),
+    ...(collisions?[`${collisions} output name(s) collided and will be numbered (-2, -3…) in the ZIP.`]:[]),
+    ...(count&&resized===count?['Every image is wider than the max width and will be downscaled.']:[])];
+  const callerMismatch=(plan.verdict!==null
+      &&plan.verdict!==undefined&&plan.verdict!==verdict)
+    ||(plan.reasons!==null&&plan.reasons!==undefined
+      &&(!Array.isArray(plan.reasons)
+        ||plan.reasons.length!==reasons.length
+        ||plan.reasons.some((r,i)=>r!==reasons[i])))
+    ||(plan.warnings!==null&&plan.warnings!==undefined
+      &&(!Array.isArray(plan.warnings)
+        ||plan.warnings.length!==expectedWarnings.length
+        ||plan.warnings.some((r,i)=>r!==expectedWarnings[i])))
+    ||dis76(plan.count,count)||dis76(plan.unchanged,derived76.unchanged)
+    ||dis76(plan.totalMiB,derived76.totalMiB,0.0011)
+    ||dis76(plan.resizedPct,derived76.resizedPct,0.11)
+    ||dis76(plan.totalMegapixels,derived76.totalMegapixels,0.011)
+    ||dis76(plan.outputPixels,derived76.outputPixels)
+    ||dis76(plan.outputMegapixels,derived76.outputMegapixels,0.011)
+    ||dis76(plan.meanBytesPerPixel,derived76.meanBytesPerPixel,0.0011)
+    ||dis76(plan.suppliedRows,count)
+    ||[plan.callerResizedDisagrees,plan.rowsTruncated]
+      .some((v,i)=>v!==null&&v!==undefined
+        &&(typeof v!=='boolean'
+          ||v!==[derived76.callerResizedDisagrees,
+            derived76.rowsTruncated][i]))
+    ||(plan.callerMismatch!==null&&plan.callerMismatch!==undefined
+      &&(typeof plan.callerMismatch!=='boolean'
+        ||plan.callerMismatch!==false))
+    ||(plan.encodedBytes!==null&&plan.encodedBytes!==undefined);
+  if(callerMismatch){inconsistent=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/count/share/pixel/warning copies disagreed with the plan rows; derived values above replace them.');
+    derived76.verdict=count
+      ?'Warning — inconsistent batch plan facts':verdict;}
+  return {...derived76,inconsistentFacts:inconsistent,
+    callerMismatch,reasons};
 }
 export function batchImageExports(items,{ext='jpg',maxWidth=1920,
     format='',quality=null,generatedAt=null}={}){
   const plan=batchImagePlan(items,{ext,maxWidth});
   const a=batchImageAnalysis(plan,{format,quality});
-  const stamp=typeof generatedAt==='string'
-    ?generatedAt.replace(/[\u0000-\u001f\u007f]+/g,' ').trim()||null
-    :null;
+  const stamp=typeof generatedAt!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(generatedAt)
+    ?null:generatedAt.replace(/[\r\n\t]+/g,' ').trim().slice(0,64)||null;
+  const shownRows=plan.rows.slice(0,500);
   return reportExports({title:'Finalora I05 — Batch Image Plan',
     tool:'Finalora I05 Batch Images',
     generatedAt:stamp,analysis:a,
-    csv:toCsv(plan.rows.map(r=>({name:r.name,width:r.width,
+    csv:toCsv(shownRows.map(r=>({name:r.name,width:r.width,
       height:r.height,size_bytes:r.sizeBytes,output_name:r.outputName,
       output_width:r.outWidth,output_height:r.outHeight,
       output_pixels:r.outWidth*r.outHeight,
@@ -582,15 +665,23 @@ export function batchImageExports(items,{ext='jpg',maxWidth=1920,
       output_megapixels:a.outputMegapixels,
       mean_bytes_per_pixel:a.meanBytesPerPixel,
       caller_resized_disagrees:a.callerResizedDisagrees,
+      caller_mismatch:a.callerMismatch,
+      supplied_rows:a.suppliedRows,rows_truncated:a.rowsTruncated,
+      format:a.format??'',quality:a.quality??'',
       verdict:a.verdict})),
       ['name','width','height','size_bytes','output_name',
        'output_width','output_height','output_pixels','scale_pct',
        'resized','inconsistent_facts','output_megapixels',
-       'mean_bytes_per_pixel','caller_resized_disagrees','verdict']),
+       'mean_bytes_per_pixel','caller_resized_disagrees',
+       'caller_mismatch','supplied_rows','rows_truncated',
+       'format','quality','verdict']),
     lines:[`Images: ${a.count} · Input: ${a.totalBytes??'—'} bytes · Output: .${a.ext} at most ${a.maxWidth}px wide`,
-      `Downscaled: ${a.resized} · Unchanged size: ${a.unchanged} · Name collisions numbered: ${a.collisions}`],
+      `Downscaled: ${a.resized} · Unchanged size: ${a.unchanged} · Name collisions numbered: ${a.collisions}`,
+      ...(a.rowsTruncated
+        ?[`Rows bounded at 500 of ${a.suppliedRows} supplied images; aggregates cover all.`]:[])],
     mdLines:['','| File | Output name | Output size |','|---|---|---|',
-      ...plan.rows.map(r=>`| ${mdSafe(r.name)} | ${mdSafe(r.outputName)} | ${r.outWidth}x${r.outHeight} |`)],
-    extra:{rows:plan.rows,warnings:plan.warnings},
+      ...shownRows.map(r=>`| ${mdSafe(r.name)} | ${mdSafe(r.outputName)} | ${r.outWidth}x${r.outHeight} |`),
+      ...(a.rowsTruncated?[`| … (${a.suppliedRows-500} more image(s)) | | |`]:[])],
+    extra:{rows:shownRows,warnings:plan.warnings},
     limitations:'Plan only, from measured dimensions and the same geometry/name de-duplication processing uses. Encoded sizes, quality loss and per-file failures are known only after processing; nothing was processed by generating this plan.'});
 }

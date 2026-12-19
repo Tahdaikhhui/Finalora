@@ -77,12 +77,12 @@ test('C12 batch: per-file verdicts, totals, counts-only exports',()=>{
   for(const body of [ex.json,ex.csv,ex.markdown,ex.txt])
     assert.ok(!body.includes('SECRET'),'error detail must not leak');
   assert.match(ex.csv,/file,format,cues,errors,overlaps/);
-  assert.match(ex.csv,/warn\.vtt,vtt,5,0,1,0,2,15,Warning/);
+  assert.match(ex.csv,/warn\.vtt,vtt,5,0,1,0,2,15,false,3,false,false,Warning/); // Round 76 fuller CSV
   assert.match(ex.markdown,/bad\\\|srt/);
   assert.match(ex.txt,/Passed\/Warning\/Failed: 1\/1\/1/);
   const empty=captionBatchExports([]);
   assert.equal(empty.csv.trim(),
-    'file,format,cues,errors,overlaps,over_20_cps,long_line_cues,avg_cps,verdict');
+    'file,format,cues,errors,overlaps,over_20_cps,long_line_cues,avg_cps,inconsistent_facts,supplied_rows,rows_truncated,caller_mismatch,verdict'); // Round 76 fuller CSV
   assert.match(empty.analysis.verdict,/no files/);
   assert.throws(()=>captionBatchAnalysis('x'),/list/);
 });

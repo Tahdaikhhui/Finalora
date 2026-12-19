@@ -697,14 +697,41 @@ export function hashVerifyReport({fileName='',size=null,actual='',parsed,
     generatedAt}={}){
   if(!parsed||parsed.error||!parsed.hash)
     throw new Error(parsed?.error||t('delivery.e05.errNoExpected'));
+  // Round 76 pass 71 wiring: same hostile-input rules as the lazy
+  // hashVerifyAnalysis — forged/bidi/control/reserved names drop
+  // whole, listing note text is never exported, absurd size/listing
+  // facts normalise, forged stamps are replaced. Catalogued reasons
+  // below stay the user-facing copy.
+  const badName=(v,allowPath=false)=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||(!allowPath&&/[\\/]/.test(v))
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ||v.trim().length>255
+    ||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+      .test(v.trim().split(/[\\/]/).pop()||'');
+  const cleanName=(v,allowPath)=>badName(v,allowPath)?null
+    :v.replace(/[\r\n\t]+/g,' ').trim()||null;
   const cmp=hashComparison(actual,parsed.hash);
-  const report={tool:'E05',file:String(fileName),sizeBytes:size,
-    generatedAt:generatedAt||new Date().toISOString(),
-    expected:parsed.hash,calculated:String(actual).toLowerCase(),
+  const sizeOk=typeof size==='number'&&Number.isFinite(size)
+    &&size>=0&&size===Math.floor(size)&&size<=8589934592;
+  const entriesOk=typeof parsed.candidates==='number'
+    &&Number.isInteger(parsed.candidates)
+    &&parsed.candidates>=1&&parsed.candidates<=100000;
+  const stampOk=typeof generatedAt==='string'&&generatedAt
+    &&!badName(generatedAt,true);
+  const report={tool:'E05',file:cleanName(String(fileName??''))||'',
+    sizeBytes:sizeOk?size:null,
+    generatedAt:stampOk
+      ?generatedAt.replace(/[\r\n\t]+/g,' ').trim().slice(0,64)
+      :new Date().toISOString(),
+    expected:String(parsed.hash).toLowerCase(),
+    calculated:String(actual).toLowerCase(),
     verdict:cmp.match?'Match':'Mismatch',
     firstDifference:cmp.firstDifference,
-    matchedName:parsed.matchedName||null,
-    listingEntries:parsed.candidates||1,note:parsed.note||null,
+    matchedName:parsed.matchedName
+      ?cleanName(String(parsed.matchedName),true):null,
+    listingEntries:entriesOk?parsed.candidates:1,
+    note:null,notePresent:!!parsed.note,
     limitation:t('delivery.e05.limitation')};
   // Round 23 pass 22: measured reasons + CSV/Markdown alongside the
   // existing JSON/txt, all from this one report object.
@@ -715,7 +742,7 @@ export function hashVerifyReport({fileName='',size=null,actual='',parsed,
         ?t('delivery.e05.reasonListingOne',{name:report.matchedName})
         :t('delivery.e05.reasonListingMany',
           {name:report.matchedName,count:report.listingEntries}),
-    ...(report.note?[report.note]:[])];
+    ];
   const text=['SHA-256 verification','',
     `File: ${report.file}`,`Verdict: ${report.verdict}`,
     ...reasons.map(r=>`- ${r}`),

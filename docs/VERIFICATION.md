@@ -2,6 +2,23 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 76 docs/QA; Round 75 live QA, SW v58)
+
+Round 75 is live (SW v58, per parent; tests 1820/1820,
+margin 252). Parent live QA reported **PASS**: toast
+Later/Reload no loop, dock nav PASS — recorded exactly
+as reported, no further per-item detail invented. Ledger
+stays 20/100; compliance re-counted programmatically
+Round 76 at 79 Done / 8 Partial / 0 Missing of 87,
+unchanged, same 8 partials.
+NOT VERIFIED: short-viewport ~845×403 dock, playground
+auto-load/hand-off per studio, A01/V01/A07 file
+operations/downloads, console errors, viewport×theme
+matrix, keyboard journeys, screen-reader behaviour,
+offline lifecycle beyond toast, reduced-motion/
+forced-colours. Next slice: playground auto-load,
+short-viewport dock, A01/V01/A07 operations.
+
 ## Evidence recorded 2026-12-19 (Round 75 docs/QA; Round 74 live QA, SW v57)
 
 Round 74 is live (SW v57, per parent; tests 1809/1809,

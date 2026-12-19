@@ -1,10 +1,10 @@
-// Delivery Studio analysis, lazy group (Round 29): E03 duplicate finder, E04 SHA-256 hash report.
+// Delivery Studio analysis, lazy group (Round 29): E03 duplicate finder, E04 SHA-256 hash report, E05 hash verifier (Round 76).
 // Moved verbatim from analysis-delivery.js so tools/delivery.js can
 // dynamically import only the group a tool needs, on file pick or
 // tool open, instead of shipping every verdict/export builder with
 // the studio. Measured facts only, Node-testable, no browser globals.
 import {toCsv} from './text.js';
-import {mdSafe,numOrNull,round,reportExports} from './analysis-shared.js';
+import {mdSafe,numOrNull,round,metricCsv,reportExports} from './analysis-shared.js';
 
 // ---- E03 duplicate groups ---------------------------------------------------
 // rows: hashed files [{name,size,sha256}]. Keep-first is a suggestion
@@ -544,4 +544,162 @@ export function duplicateAnalysis(result,{filesChecked=null,
     inconsistentFacts:inconsistent,
     hashedCount:hashed,uniqueCount:unique,filesChecked:checked,
     verdict,reasons};
+}
+
+// ---- E05 hash verification analysis + exports ------------------------------
+// Round 76 pass 71 (E05, handler-only until now): the measured
+// actual hash and the parsed expected hash are re-derived here;
+// caller verdict/reasons/match/first-difference/flag copies
+// that disagree, non-hex or short hashes, a fractional/string/
+// absurd size, an implausible listing count, and forged/bidi/
+// control/traversal/reserved file or matched names downgrade
+// (the handler report previously exported them raw, SECRET
+// included). Forged names/stamps drop whole; the parsed note
+// text is never exported (only that a note was present). A
+// match proves byte identity with the expected hash, nothing
+// about who produced the file.
+const badVerifyName76=(v,allowPath=false)=>typeof v!=='string'
+  ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||(!allowPath&&/[\\/]/.test(v))
+  ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+  ||v.trim().length>255;
+const reservedVerify76=v=>/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+  .test(String(v??'').trim().split(/[\\/]/).pop()||'');
+export function hashVerifyAnalysis({fileName='',size=null,
+    sizeBytes=null,actual='',calculated=null,expected=null,
+    parsed=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,match:callerMatch=null,
+    firstDifference:callerFirst=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    listingEntries:callerEntries=null,
+    matchedName:callerMatched=null}={}){
+  const hex=v=>typeof v==='string'&&/^[0-9a-f]{64}$/i.test(v.trim())
+    ?v.trim().toLowerCase():null;
+  const expectedRaw=parsed&&typeof parsed==='object'
+    ?parsed.hash:expected;
+  const expectedHash=hex(expectedRaw),actualHash=hex(actual);
+  const sizeRaw=sizeBytes!==null&&sizeBytes!==undefined
+    ?sizeBytes:size;
+  const sizeOk=typeof sizeRaw==='number'&&Number.isFinite(sizeRaw)
+    &&sizeRaw>=0&&sizeRaw===Math.floor(sizeRaw)
+    &&sizeRaw<=8589934592;
+  const matchedRaw=parsed&&typeof parsed==='object'
+    ?parsed.matchedName:callerMatched;
+  const entriesRaw=parsed&&typeof parsed==='object'
+    &&parsed.candidates!==undefined?parsed.candidates
+    :callerEntries;
+  const entriesOk=entriesRaw===null||entriesRaw===undefined
+    ||(typeof entriesRaw==='number'&&Number.isInteger(entriesRaw)
+      &&entriesRaw>=1&&entriesRaw<=100000);
+  const listingEntries=entriesOk&&entriesRaw!=null
+    ?entriesRaw:1;
+  const nameBad=fileName!==''&&fileName!==null
+    &&fileName!==undefined&&(badVerifyName76(fileName)
+      ||reservedVerify76(fileName));
+  const cleanFileName=badVerifyName76(fileName)?''
+    :String(fileName).replace(/[\r\n\t]+/g,' ').trim();
+  const matchedBad=matchedRaw!==null&&matchedRaw!==undefined
+    &&matchedRaw!==''&&(badVerifyName76(matchedRaw,true)
+      ||reservedVerify76(matchedRaw));
+  const matchedName=matchedRaw&&!badVerifyName76(matchedRaw,true)
+    ?String(matchedRaw).replace(/[\r\n\t]+/g,' ').trim():null;
+  let inconsistent=!expectedHash||!actualHash
+    ||(sizeRaw!==null&&sizeRaw!==undefined&&!sizeOk)
+    ||!entriesOk||nameBad||matchedBad
+    ||(parsed!==null&&parsed!==undefined
+      &&(typeof parsed!=='object'||!!parsed.error))
+    ||(expected!==null&&expected!==undefined
+      &&parsed&&typeof parsed==='object'
+      &&hex(expected)!==expectedHash)
+    ||(calculated!==null&&calculated!==undefined
+      &&hex(calculated)!==actualHash)
+    ||(size!==null&&size!==undefined
+      &&sizeBytes!==null&&sizeBytes!==undefined
+      &&size!==sizeBytes)
+    ||(listingEntries>1&&!matchedName)
+    ||(!!matchedName&&entriesRaw!=null&&entriesOk
+      &&listingEntries<1);
+  const match=!!expectedHash&&!!actualHash
+    &&expectedHash===actualHash;
+  let firstDifference=null;
+  if(expectedHash&&actualHash&&!match){
+    let i=0;while(expectedHash[i]===actualHash[i])i++;
+    firstDifference=i+1;}
+  const notePresent=!!(parsed&&typeof parsed==='object'
+    &&parsed.note);
+  const reasons=[match
+      ?'Calculated SHA-256 matches the expected hash exactly.'
+      :expectedHash&&actualHash
+        ?`Calculated SHA-256 differs from the expected hash at character ${firstDifference} of 64.`
+        :'A valid 64-character hex SHA-256 hash is missing on one or both sides, so no match can be claimed.',
+    !matchedName?'The expected hash was supplied directly, not taken from a checksum listing.'
+      :listingEntries===1
+        ?`The expected hash came from the single listing entry for ${matchedName}.`
+        :`The expected hash came from the listing entry for ${matchedName}, chosen from ${listingEntries} entries.`,
+    ...(notePresent
+      ?['The checksum listing carried a note; its text is not exported here.']:[])];
+  if(inconsistent)
+    reasons.push('Some verification facts are inconsistent (non-hex/short hash, fractional or absurd size, implausible listing facts, or a forged/reserved name); derived values above replace the caller copies.');
+  let verdict=match&&!inconsistent?'Passed — SHA-256 match'
+    :match?'Warning — hash matches but facts are inconsistent'
+    :expectedHash&&actualHash?'Failed — SHA-256 mismatch'
+    :'Failed — hash facts are invalid';
+  if(verdict.startsWith('Passed'))
+    reasons.push(`Passed: the calculated hash matches the expected hash${sizeOk?` for the ${sizeRaw}-byte file`:''}; this proves byte identity with that hash, not who produced the file.`);
+  const callerMismatch=(callerVerdict!==null
+      &&callerVerdict!==undefined&&callerVerdict!==verdict)
+    ||(callerReasons!==null&&callerReasons!==undefined
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||[callerMatch,callerInc,callerMismatchCopy]
+      .some((v,i)=>v!==null&&v!==undefined
+        &&(typeof v!=='boolean'
+          ||v!==[match,inconsistent,false][i]))
+    ||(callerFirst!==null&&callerFirst!==undefined
+      &&callerFirst!==firstDifference)
+    ||(callerEntries!==null&&callerEntries!==undefined
+      &&parsed&&typeof parsed==='object'
+      &&callerEntries!==listingEntries)
+    ||(callerMatched!==null&&callerMatched!==undefined
+      &&parsed&&typeof parsed==='object'
+      &&callerMatched!==matchedName);
+  if(callerMismatch){inconsistent=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/match/flag copies disagreed with the derived hash comparison; derived values above replace them.');
+    if(verdict.startsWith('Passed'))
+      verdict='Warning — hash matches but facts are inconsistent';}
+  return {fileName:cleanFileName,
+    sizeBytes:sizeOk?sizeRaw:null,
+    expected:expectedHash,calculated:actualHash,
+    match,firstDifference,matchedName,listingEntries,
+    notePresent,inconsistentFacts:inconsistent,
+    callerMismatch,verdict,reasons};
+}
+export function hashVerifyExports(input,{generatedAt=null}={}){
+  const a=hashVerifyAnalysis(input);
+  const stamp=typeof generatedAt!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(generatedAt)
+    ?null:generatedAt.replace(/[\r\n\t]+/g,' ').trim()
+      .slice(0,64)||null;
+  return reportExports({title:'Finalora E05 — File Integrity Verifier',
+    tool:'Finalora E05 File Integrity Verifier',
+    fileName:a.fileName,generatedAt:stamp,analysis:a,
+    csv:metricCsv([['file_name',a.fileName],
+      ['size_bytes',a.sizeBytes],['match',a.match],
+      ['first_difference',a.firstDifference],
+      ['expected',a.expected],['calculated',a.calculated],
+      ['matched_name',a.matchedName],
+      ['listing_entries',a.listingEntries],
+      ['note_present',a.notePresent],
+      ['inconsistent_facts',a.inconsistentFacts],
+      ['caller_mismatch',a.callerMismatch],
+      ['verdict',a.verdict]]),
+    lines:[`Expected: ${a.expected??'not a valid SHA-256 hash'}`,
+      `Calculated: ${a.calculated??'not a valid SHA-256 hash'}`,
+      `Size: ${a.sizeBytes??'—'} bytes · Listing entries: ${a.listingEntries}${a.matchedName?` · Matched entry: ${a.matchedName}`:''}`],
+    limitations:'A match proves the file is byte-identical to whatever produced the expected SHA-256 hash; it does not prove who produced the file or that the expected hash itself came from a trustworthy source.'});
 }

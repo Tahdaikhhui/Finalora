@@ -171,6 +171,22 @@ None of that moves a compliance row. In-app Changelog
 copy re-synced this round to "live through Round 74;
 Round 75 pending deployment" (same keys), so no lag
 outstanding.
+Round 76 re-check (2026-12-19): table rows re-counted
+programmatically (status cell of every table row parsed),
+exactly 79 Done / 8 Partial / 0 Missing of 87, **count
+unchanged, no row changed status**, same 8 Partials
+(Interactive 3D hero, Accessibility, §13 Video Lab,
+§15 Audio Lab, §17 Document Lab, Complete English,
+Unicode filenames, RTL readiness). Round 75 is live
+(SW v58, tests 1820/1820, margin 252, per parent; live
+QA reported PASS: toast Later/Reload no loop, dock nav
+PASS, recorded exactly as reported; short-viewport
+dock, playground auto-load per studio and A01/V01/A07
+file operations/downloads still unverified; ledger
+20/100). None of that moves a compliance row. In-app
+Changelog copy re-synced this round to "live through
+Round 75; Round 76 pending deployment" (same keys, no
+new catalogue keys), so no lag outstanding.
 Round 57 re-sweep downgraded Changelog, Help and Open-source to
 Partial for stale in-app copy — Changelog summarised "Rounds 2–38",
 Help stated 200 MB delivery/ZIP limits and RMS-estimate Passport
@@ -207,13 +223,13 @@ limitations) are swept in `docs/MASTER-REQUIREMENTS-SWEEP.md`
 
 Verification for this map is Node/static plus the live-browser
 spot-checks recorded in `docs/VERIFICATION.md` — most recently
-the Round 69 live QA (SW v52, 2026-12-19, per parent): SW
-toast, homepage, A01 pre-file playground hint + metadata
-panel and dock–footer clearance PASS. Still unverified live:
+the Round 75 live QA (SW v58, 2026-12-19, per parent):
+toast Later/Reload no loop and dock nav PASS, recorded
+exactly as reported. Still unverified live:
 short-viewport (~845×403) dock compactness, playground file
 auto-load hand-off per studio, and A01/V01/A07 file
 operations/downloads — the next Phase A slice
-(`docs/PHASE-A-QA-PLAN.md`, Round 70 status section). The
+(`docs/PHASE-A-QA-PLAN.md`, Round 76 status section). The
 quality ledger stays at an honest 20/100 until Phase A
 rendered evidence exists at one revision; none of the above
 moves a compliance row by itself.

@@ -16,6 +16,11 @@ import {finite,round,numOrNull,strOrEmpty,PAGE_SIZES,WINDOWS_RESERVED,mdSafe,met
 // copies that disagree and an extreme-strip page (over 100:1)
 // downgrade (previously Ready at usable DPI); forged/bidi name
 // and stamp stripped/capped. Render facts only, never text.
+// Round 76 pass 71 (D07): caller verdict/reasons/flag/strip
+// copies that disagree, a used scale above the requested
+// scale, and forged/bidi/control warning entries downgrade
+// (previously Ready); forged/bidi/control name/stamp drop
+// whole (SECRET previously exported). Render facts only.
 // Round 47 pass 46 (D07): non-number page/render facts (string and
 // boolean facts previously Ready), a fractional or over-360
 // rotation, a sub-10pt page or over-10x scale (1x1pt at 7200 DPI
@@ -36,7 +41,13 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     megapixels:callerMp=null,renderRgbaBytes:callerRgbaBytes=null,
     renderRgbaMiB:callerRgbaMiB=null,pageAreaPt2:callerArea=null,
     diagonalMm:callerDiagonal=null,scalePct:callerScalePct=null,
-    canvasPixels:callerCanvasPx=null}={}){
+    canvasPixels:callerCanvasPx=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    callerTotalsDisagree:callerTotalsCopy=null,
+    extremeStrip:callerStrip=null,
+    stripAspect:callerStripAspect=null}={}){
   const pgRaw=finite(page,'page'),tRaw=finite(total,'total'),
     wRaw=finite(widthPx,'widthPx'),hRaw=finite(heightPx,'heightPx');
   const pg=Math.floor(pgRaw),t=Math.floor(tRaw),
@@ -70,7 +81,10 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     ||(warnings!==null&&warnings!==undefined
       &&(!Array.isArray(warnings)
         ||(capped&&warnings.length===0)
-        ||(!capped&&warnings.length>0)));
+        ||(!capped&&warnings.length>0)
+        ||warnings.some(w=>typeof w!=='string'
+          ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(w)
+          ||/^\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(w))));
   const inconsistent=pgRaw!==pg||tRaw!==t||wRaw!==wpx||hRaw!==hpx
     ||[page,total,pageWidthPt,pageHeightPt,scale,widthPx,heightPx,dpi]
       .some(v=>typeof v!=='number')
@@ -79,6 +93,7 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     ||(rotRaw!==null&&(rotRaw!==Math.round(rotRaw)
       ||Math.abs(rotRaw)>360))
     ||pw<10||ph<10||sc>10||derivedDpi>720
+    ||(req!==null&&req+0.0005<sc)
     ||callerTotalsDisagree
     ||t>100000||pw>14400||ph>14400
     ||Math.abs(d-derivedDpi)>2||off(wpx,expW)||off(hpx,expH)
@@ -140,13 +155,33 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
   if(extremeStrip)reasons.push('Page is an extreme strip (over 100:1) — check the page box before treating the preview as a usable page.');
   if(callerMismatch)reasons.push('Caller preview summary copies disagree with the derived page/render facts; derived values above replace them.');
   if(inconsistent64)reasons.push(`Some preview facts are inconsistent (DPI/pixels do not match scale ${sc} on this page: expected about ${Math.round(expW)}x${Math.round(expH)} px at ${Math.round(derivedDpi)} DPI, or non-number/fractional/absurd page facts).`);
-  const verdict=capped?'Warning — render scale was capped'
+  let verdict=capped?'Warning — render scale was capped'
       :tooLarge?'Failed — render exceeds the preview guard'
       :d<72?'Warning — below 72 DPI, screen-only preview'
       :inconsistent64?'Warning — inconsistent preview facts'
       :'Ready — preview render plan is sound';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: page ${pg} of ${t} renders at ${wpx}x${hpx} px matching scale ${sc} (about ${Math.round(derivedDpi)} DPI) within the preview guard.`);
+  const verdictMismatch=(callerVerdict!==null
+      &&callerVerdict!==undefined&&callerVerdict!==verdict)
+    ||(callerReasons!==null&&callerReasons!==undefined
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||[callerInc,callerMismatchCopy,callerTotalsCopy,callerStrip]
+      .some((v,i)=>v!==null&&v!==undefined
+        &&(typeof v!=='boolean'
+          ||v!==[inconsistent64,callerMismatch,
+            callerTotalsDisagree,extremeStrip][i]))
+    ||dis64(callerStripAspect,
+      round(Math.max(pw,ph)/Math.min(pw,ph),2),0.011);
+  let inconsistentFinal=inconsistent64;
+  if(verdictMismatch){inconsistentFinal=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag/strip copies disagreed with the derived page/render facts; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent preview facts';}
   return {page:pg,total:t,pagesBefore:pg-1,pagesAfter:t-pg,
     pagePositionPct:round(pg/t*100,1),
     pageWidthPt:round(pw,1),pageHeightPt:round(ph,1),
@@ -160,8 +195,8 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
     canvasWidthPx:canvasW,canvasHeightPx:canvasH,dpi:Math.round(d),
     derivedDpi:round(derivedDpi,1),
     expectedWidthPx:Math.round(expW),expectedHeightPx:Math.round(expH),
-    tooLarge,inconsistentFacts:inconsistent64,callerTotalsDisagree,
-    callerMismatch,extremeStrip,
+    tooLarge,inconsistentFacts:inconsistentFinal,callerTotalsDisagree,
+    callerMismatch:callerMismatch||verdictMismatch,extremeStrip,
     stripAspect:round(Math.max(pw,ph)/Math.min(pw,ph),2),
     renderPixels:wpx*hpx,renderRgbaMiB:round(wpx*hpx*4/1048576,3),
     pageAreaPt2:round(pw*ph,1),
@@ -174,13 +209,13 @@ export function pagePreviewAnalysis({page,total,pageWidthPt,pageHeightPt,
 }
 export function pagePreviewExports(input,{fileName='',generatedAt=null}={}){
   const a=pagePreviewAnalysis(input);
-  const clean=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'')
-      .slice(0,300):'';
+  const clean=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ?'':v.replace(/[\r\n\t]+/g,' ').trim().slice(0,300);
   return reportExports({title:'Finalora D07 — Page Preview',
     tool:'Finalora D07 Page Preview',fileName:clean(fileName),
-    generatedAt:clean(generatedAt)||null,
+    generatedAt:clean(generatedAt).slice(0,64)||null,
     analysis:a,
     csv:metricCsv([['page',a.page],['total_pages',a.total],
       ['pages_before',a.pagesBefore],

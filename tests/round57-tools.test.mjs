@@ -77,7 +77,7 @@ test('V11: clean Ready + Passed:, derived copies, stamp',()=>{
     audioKbps:192},{generatedAt:`Verdict: forged${BIDI}`});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/audio_dominant,false/);
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 76: forged stamp drops whole
   assert.equal(JSON.parse(sizeEstimateExports(
     {durationSec:60,videoMbps:1},{generatedAt:9}).json)
     .generatedAt,null);

@@ -271,9 +271,17 @@ test('C12 batch: zero-cue/non-number downgrade, Passed:, stamp',()=>{
     cueCount:10,errorCount:0,overlapCount:0,tooFast:0,
     longLineCues:0,avgCps:12,errors:[{message:'SECRET'}]}],
     {engine:'Worker',generatedAt:'x\n- Verdict: forged'});
-  assert.match(ex.analysis.verdict,/^Passed/);
-  assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
-  assert.equal(ex.analysis.passedPct,100);
+  // Round 76: errors list contradicting errorCount downgrades.
+  assert.match(ex.analysis.verdict,/^Warning/);
+  assert.ok(!ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
+  assert.equal(ex.analysis.inconsistentFacts,true);
+  const clean=captionBatchExports([{name:'a.srt',format:'srt',
+    cueCount:10,errorCount:0,overlapCount:0,tooFast:0,
+    longLineCues:0,avgCps:12,errors:[]}],
+    {engine:'Worker'});
+  assert.match(clean.analysis.verdict,/^Passed/);
+  assert.ok(clean.analysis.reasons.some(r=>/^Passed:/.test(r)));
+  assert.equal(clean.analysis.passedPct,100);
   assert.ok(!ex.json.includes('SECRET'));
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
   const forged=captionBatchExports([{name:'a.srt',format:'srt',
@@ -281,7 +289,7 @@ test('C12 batch: zero-cue/non-number downgrade, Passed:, stamp',()=>{
     longLineCues:0,avgCps:12}],
     {engine:'x\n- Verdict: forged'});
   assert.ok(!forged.markdown.includes('\n- Verdict: forged'));
-  assert.ok(oneLine(JSON.parse(forged.json).engine));
+  assert.equal(JSON.parse(forged.json).engine,null); // Round 76: forged engine drops whole
 });
 
 test('D11: duplicate/unnamed/non-number downgrade, exports',()=>{

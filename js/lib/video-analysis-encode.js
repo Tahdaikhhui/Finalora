@@ -358,6 +358,10 @@ export function bitrateExports(input,{fileName='',generatedAt=null}={}){
 // copies that disagree, fractional audio kbps, over-precise video
 // Mbps and a sub-4-KiB estimate (container overhead alone exceeds
 // it) downgrade (previously Ready); tiny-estimate fact derived.
+// Round 76 pass 71 (V11): caller verdict/reasons/flag/video-
+// and audio-MiB copies that disagree downgrade (previously
+// Ready); forged/bidi/control stamp and file name drop whole
+// in exports (SECRET previously exported).
 // Round 57 pass 56 (V11): audio over 90% of a video estimate
 // (99.5% previously Ready, the old guard needed >2 Mbps audio)
 // and caller video/audio-byte, share and within-target copies
@@ -376,7 +380,14 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
     targetUtilisationPct:callerUtil=null,headroomPct:callerHeadPct=null,
     requiredTotalMbps:callerReqTotal=null,
     requiredVideoMbps:callerReqVideo=null,
-    audioExceedsTarget:callerAudioExceeds=null}={}){
+    audioExceedsTarget:callerAudioExceeds=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    audioDominant:callerDominant=null,
+    tinyEstimate:callerTiny=null,
+    videoMiB:callerVideoMiB=null,
+    audioMiB:callerAudioMiB=null}={}){
   const d=finite(durationSec,'durationSec'),v=finite(videoMbps,'videoMbps'),
     a=finite(audioKbps,'audioKbps');
   if(d<=0)throw new Error('durationSec must be more than 0.');
@@ -432,7 +443,7 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
       &&(typeof callerAudioExceeds!=='boolean'
         ||callerAudioExceeds!==audioExceedsTarget));
   const tinyEstimate=estimatedBytes>0&&estimatedBytes<4096;
-  const inconsistent=d>604800||v>1000||a>100000||tinyEstimate
+  let inconsistent=d>604800||v>1000||a>100000||tinyEstimate
     ||a!==Math.floor(a)||round(v,3)!==v
     ||d<1||v>200||(v===0&&a>2000)||callerMismatch
     ||(v>0&&v<0.01)||audioDominant
@@ -455,7 +466,13 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
   if(!inconsistent&&withinTarget)reasons.push(`Passed: the estimate fits the target with ${target-estimatedBytes} bytes to spare.`);
   else if(!inconsistent&&target===null&&estimatedBytes>0)
     reasons.push(`Passed: ${v>0&&a>0?'video and audio shares sum to':v>0?'the video-only settings give':'the audio-only settings give'} the ${estimatedBytes}-byte estimate (${totalMbps} Mbps total, ${Math.round(estimatedBytes/d*60)} bytes/min).`);
-  return {durationSec:d,videoMbps:v,audioKbps:a,totalMbps,
+  let verdict=v===0&&a===0?'Warning — both bitrates are zero'
+      :audioExceedsTarget?'Warning — audio alone exceeds the target'
+      :withinTarget===false?'Warning — estimate is over the target'
+      :inconsistent?'Warning — inconsistent estimate facts'
+      :withinTarget?'Ready — estimate is within the target'
+      :'Ready — estimate calculated (no target set)';
+  const derived={durationSec:d,videoMbps:v,audioKbps:a,totalMbps,
     videoBytes,audioBytes,estimatedBytes,
     audioSharePct:estimatedBytes?round(audioBytes/estimatedBytes*100,1):null,
     videoSharePct:estimatedBytes?round(videoBytes/estimatedBytes*100,1):null,
@@ -477,22 +494,40 @@ export function sizeEstimateAnalysis({durationSec,videoMbps,audioKbps=0,
     estimatedBytesPerHour:Math.round(estimatedBytes/d*3600),
     headroomPct:target===null?null
       :round((target-estimatedBytes)/target*100,1),
-    durationHours:round(d/3600,3),
-    verdict:v===0&&a===0?'Warning — both bitrates are zero'
-      :audioExceedsTarget?'Warning — audio alone exceeds the target'
-      :withinTarget===false?'Warning — estimate is over the target'
-      :inconsistent?'Warning — inconsistent estimate facts'
-      :withinTarget?'Ready — estimate is within the target'
-      :'Ready — estimate calculated (no target set)',reasons};
+    durationHours:round(d/3600,3),verdict,reasons};
+  const verdictMismatch=(callerVerdict!==null
+      &&callerVerdict!==undefined&&callerVerdict!==verdict)
+    ||(callerReasons!==null&&callerReasons!==undefined
+      &&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==reasons.length
+        ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||[callerInc,callerMismatchCopy,callerDominant,callerTiny]
+      .some((v,i)=>v!==null&&v!==undefined
+        &&(typeof v!=='boolean'
+          ||v!==[inconsistent,callerMismatch,audioDominant,
+            tinyEstimate][i]))
+    ||dis(callerVideoMiB,derived.videoMiB,0.0011)
+    ||dis(callerAudioMiB,derived.audioMiB,0.0011);
+  if(verdictMismatch){inconsistent=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag/MiB copies disagreed with the duration x bitrate estimate; derived values above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent estimate facts';}
+  return {...derived,inconsistentFacts:inconsistent,
+    callerMismatch:callerMismatch||verdictMismatch,verdict,reasons};
 }
-export function sizeEstimateExports(input,{generatedAt=null}={}){
+export function sizeEstimateExports(input,{fileName='',
+    generatedAt=null}={}){
   const a=sizeEstimateAnalysis(input);
+  const clean76=v=>typeof v!=='string'
+    ||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/(^|\n)\s*-?\s*(passed|verdict|failed|ready|warning)\s*[:\u2014-]/i.test(v)
+    ?'':v.replace(/[\r\n\t]+/g,' ').trim().slice(0,300);
   return reportExports({title:'Finalora V11 — File Size Estimator',
     tool:'Finalora V11 File Size Estimator',
-    generatedAt:(typeof generatedAt==='string'
-      ?cleanLine(generatedAt).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-        .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-        .slice(0,80):'')||null,analysis:a,
+    fileName:clean76(fileName),
+    generatedAt:clean76(generatedAt).slice(0,64)||null,analysis:a,
     csv:metricCsv([['duration_sec',a.durationSec],['video_mbps',a.videoMbps],
       ['audio_kbps',a.audioKbps],['total_mbps',a.totalMbps],
       ['video_bytes',a.videoBytes],['audio_bytes',a.audioBytes],
@@ -519,6 +554,8 @@ export function sizeEstimateExports(input,{generatedAt=null}={}){
       ['audio_dominant',a.audioDominant],
       ['tiny_estimate',a.tinyEstimate],
       ['video_mib',a.videoMiB],['audio_mib',a.audioMiB],
+      ['target_mib',a.targetMiB],
+      ['file_name',clean76(fileName)],
       ['verdict',a.verdict]]),
     lines:[`Estimated size: ${a.estimatedBytes} bytes (${a.estimatedMiB} MiB, ${a.estimatedMB} MB)`,
       `Settings: ${a.durationSec}s, ${a.videoMbps} Mbps video, ${a.audioKbps} kbps audio (${a.totalMbps} Mbps total)`,

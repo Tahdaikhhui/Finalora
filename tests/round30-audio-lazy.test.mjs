@@ -113,7 +113,7 @@ test('round30 audio lazy: barrel exports unchanged, groups partition them',()=>{
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/40/41/42/43/44/45 deepening (73: A10 pass-68; 72: A01 pass-67; 71: A12 pass-66; 67: A09 pass-62; 64: A06 pass-59; 59: A08 pass-58; 58: A01/A10 pass-57; 57: A09 pass-56; 55: A12 pass-54; 54: A02 pass-53; 53: A07/A10 pass-52; 52: A09 pass-51; 51: A03 pass-50; 50: A01 pass-49; 48: A02/A10 pass-47; 46: pass-45 deepening; 45: A05/A08 pass-44))',()=>{
+test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/40/41/42/43/44/45 deepening (73: A10 pass-68; 72: A01 pass-67; 71: A12 pass-66; 67: A09 pass-62; 76: A06 pass-71; 64: A06 pass-59; 59: A08 pass-58; 58: A01/A10 pass-57; 57: A09 pass-56; 55: A12 pass-54; 54: A02 pass-53; 53: A07/A10 pass-52; 52: A09 pass-51; 51: A03 pass-50; 50: A01 pass-49; 48: A02/A10 pass-47; 46: pass-45 deepening; 45: A05/A08 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -138,7 +138,7 @@ test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated 
       {peakDb:-6.5,rmsDb:-21,dcOffset:-0.002,zeroCrossingRate:880}],
      correlation:0.8,stereo:{midRmsDb:-20.5,sideRmsDb:-26,widthDb:-5.5,
       monoPeakDb:-7}},{fileName:'ep.wav',generatedAt:at})),
-    '9e0093f731ba6a1ccd7e6eb9d40b9eb97c7b7ec858dd1b3a89ef5cd96692077b'); // Round 64 pass 59: A06 channel-report deepening changed bytes on purpose
+    '624bb9c635d6b061c6979e8a8dd282b2da35fe893ac7176e961cbaeda83adc2e'); // Round 76 pass 71: A06 channel-report deepening changed bytes on purpose
   assert.equal(h(levels.peakExports(
     [{peak:0.5,peakDb:-6.02,rmsDb:-20},{peak:0.45,peakDb:-6.94,rmsDb:-21}],
     {fileName:'ep.wav',generatedAt:at})),

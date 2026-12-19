@@ -110,7 +110,7 @@ test('round30 caption lazy: barrel exports unchanged, groups partition them',()=
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (73: C01 pass-68; 72: C11 pass-67; 67: C03 pass-62; 75: C05 pass-70; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 45: C12 pass-44))',()=>{
+test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (73: C01 pass-68; 72: C11 pass-67; 67: C03 pass-62; 75: C05 pass-70; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 76: C12 pass-71; 45: C12 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -143,13 +143,14 @@ test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins update
     stats:{coveragePct:75,spanSec:6,coveredSec:4.5,gapsOver2s:1,
       longestGapSec:2.5,nonPositiveCues:1,shortestCueSec:0,
       longestCueSec:2.5}},{fileName:'a.vtt',generatedAt:at})),
-    '516d38b5658a50bed09e47ef66d47a39297c6af1d3deca9b86bc09e7ebc8a85c');
+    'f3c278f9a9ef8d0b86be0c96424c3d6c397672ee0d44c6feb9bc05acff8cdb3c'); // Round 76 pass 71: C12 quality deepening changed bytes on purpose
+
   assert.equal(h(validate.captionBatchExports([
     {name:'a.srt',format:'srt',cueCount:3,errorCount:0,overlapCount:1,
       tooFast:1,longLineCues:0,avgCps:12.5},
     {name:'b.vtt',format:'vtt',cueCount:2,errorCount:2,overlapCount:0,
       tooFast:0,longLineCues:0,avgCps:9}],{generatedAt:at,engine:'main'})),
-    '5e827d81748a3e1dee09f524d1ddf5b2ce9512853b45e075dbc2b77386669777');
+    '0cc22b165ca2bf82557971cdb0835e83c6ff7fb3a8fa2e2fa4ef35d645c75064');
   assert.equal(h(convert.lineLengthExports({cueCount:3,maxLine:42,
     long:[{index:2,longLines:[55],before:1,after:2,oversizeWords:[],
       hasTags:true}]},{fileName:'a.srt',generatedAt:at})),

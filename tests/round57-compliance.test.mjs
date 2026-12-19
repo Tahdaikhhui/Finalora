@@ -188,8 +188,8 @@ test('round57: in-app copy currency pins (re-synced same round)',()=>{
   const longform=read('js/lib/i18n-longform.js');
   // Changelog page range matches CHANGELOG.md heading range.
   assert.match(read('CHANGELOG.md'),
-    /1\.1\.x — Live through Round 74/ /* Round 75: Round 74 live, Round 75 pending */);
-  assert.match(longform,/Rounds 2–74, now live:/ /* Round 75 */);
+    /1\.1\.x — Live through Round 75/ /* Round 76: Round 75 live, Round 76 pending; coordinator syncs CHANGELOG head */);
+  assert.match(longform,/Rounds 2–75, now live:/ /* Round 76 */);
   assert.doesNotMatch(longform,/Rounds 2–38 of local work/);
   // Help limits/loudness match registry + Passport code.
   assert.doesNotMatch(longform,/delivery 200 MB unless stated/);

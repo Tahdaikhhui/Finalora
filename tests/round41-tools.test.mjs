@@ -104,7 +104,7 @@ test('I05: derived totals, passed reason, exports',()=>{
   assert.equal(ex.analysis.inconsistentFacts,false);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/output_pixels/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 76: forged stamp drops whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 
@@ -119,7 +119,7 @@ test('I05 hostile: lying totals and absurd rows downgrade',()=>{
   assert.equal(lying.collisions,0);
   assert.equal(lying.totalBytes,10);
   assert.equal(lying.quality,null);
-  assert.ok(oneLine(lying.format));
+  assert.equal(lying.format,null); // Round 76: non-image format dropped
   assert.equal(lying.inconsistentFacts,true);
   assert.match(lying.verdict,/^Warning — inconsistent/);
   const plan=batchImagePlan([{name:'a\nb.jpg',width:1e6,

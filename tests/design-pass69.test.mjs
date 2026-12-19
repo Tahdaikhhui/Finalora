@@ -297,5 +297,5 @@ test('320px, RTL, forced-colours, print, reduced-motion guards',()=>{
   // lift/depth are no-preference-media gated (above).
   must('*','transition','none!important','prefers-reduced-motion:reduce');
   must('*','animation','none!important','prefers-reduced-motion:reduce');
-  must('.btn:active','transform','none','prefers-reduced-motion:reduce');
+  must('.btn:active','transform','none!important','prefers-reduced-motion:reduce');
 });

@@ -235,7 +235,7 @@ test('A06: derived mean-RMS/range facts, passed reason, exports',()=>{
   assert.equal(ex.analysis.inconsistentFacts,false);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 76: forged stamp drops whole
 });
 
 test('A06 hostile: impossible channel facts downgrade Passed',()=>{

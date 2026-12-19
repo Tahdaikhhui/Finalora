@@ -157,7 +157,7 @@ test('V11: absurd estimate and non-number facts downgrade',()=>{
   assert.ok(ex.analysis.estimatedGiB>0);
   assert.equal(ex.analysis.durationHours,0.167);
   assert.match(ex.csv,/estimated_gib/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 76: forged stamp drops whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 
