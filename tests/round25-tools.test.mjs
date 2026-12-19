@@ -35,7 +35,7 @@ test('E09 register: txt report, empty/passed reasons, hostile records',()=>{
   assert.match(empty.txt,/Finalora E09/);
   assert.match(empty.txt,/Verdict: Not tested/);
   assert.equal(empty.csv.trim(),
-    'index,asset,origin,licence,attribution,recorded_at,complete,missing_fields');
+    'index,asset,origin,licence,attribution,recorded_at,complete,missing_fields,supplied_count,rows_truncated,caller_mismatch,forged_field_records,inconsistent_facts,verdict'); // Round 68 pass 63
   const ok=sourceRegisterExports([
     {asset:'a|b.jpg',origin:'Studio',licence:'__proto__',
      attribution:'Photo by X',recordedAt:'2026-12-01T00:00:00Z'},

@@ -142,7 +142,7 @@ test('round30 audio lazy: export bytes pinned (fixed-input hashes; pins updated 
   assert.equal(h(levels.peakExports(
     [{peak:0.5,peakDb:-6.02,rmsDb:-20},{peak:0.45,peakDb:-6.94,rmsDb:-21}],
     {fileName:'ep.wav',generatedAt:at})),
-    '37616ed81969336718072a10057984695e610a0cd6e1c0e90d14c6560cf4b27c');
+    '83ceb05ab4ab98b8fd8fae93393c1895aaa888b06b3a7c3f65722e66b7f44ad4');
   assert.equal(h(levels.silenceExports(
     levels.silenceSummary([{start:5,end:8},{start:20,end:22}],60),
     {thresholdDb:-45,minSeconds:0.3,durationSec:60,fileName:'ep.wav',

@@ -22,7 +22,7 @@ const file=(name,size,type='audio/mpeg',lastModified=1)=>
   ({name,size,type,lastModified});
 
 test('round67 playground: store keeps one file per studio, isolated',()=>{
-  assert.deepEqual([...SESSION_STUDIOS],['audio','video']);
+  assert.deepEqual([...SESSION_STUDIOS],['audio','video','image','caption','document','delivery']); // Round 68: all six studios
   const store=createSessionFileStore();
   const song=file('ep.mp3',1000),clip=file('clip.mp4',2000,'video/mp4');
   const a=store.set('audio',song);
@@ -45,12 +45,12 @@ test('round67 playground: store keeps one file per studio, isolated',()=>{
   store.clear('video');
   assert.equal(store.get('video'),null);
   // Unknown studios and non-files are refused, nothing stored.
-  assert.equal(store.set('image',song),null);
+  assert.equal(store.set('passport',song),null); // Round 68: image is a studio now
   assert.equal(store.set('audio',null),null);
   assert.equal(store.set('audio',{name:'x'}),null);
   assert.equal(store.set('audio',file('',10)),null);
   assert.equal(store.set('audio',file('x.mp3',-1)),null);
-  assert.equal(store.get('image'),null);
+  assert.equal(store.get('passport'),null);
   assert.equal(isSessionFileLike(song),true);
   assert.equal(isSessionFileLike({name:'x',size:NaN}),false);
   // The app singleton starts empty in a fresh module graph (reload
@@ -221,7 +221,7 @@ test('round67 playground: wrappers auto-load, store after decode, remove',()=>{
     assert.match(src,/onSwitch:\(\)=>picker\.click\(\)/);
     assert.match(src,/onRemove:removeSession/);
     assert.match(src,new RegExp(
-      `otherEntry:sessionFiles\\.get\\('${studio==='audio'?'video':'audio'}'\\)`),
+      `otherEntry:sessionFiles\\.others\\('${studio}'\\)\\[0\\]`), // Round 68
       'other-studio entry is note-only');
     // No accept passed to the session gate: auto-load must not be
     // stricter than a manual pick (wrappers validate size, then decode).

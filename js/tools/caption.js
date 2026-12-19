@@ -1,7 +1,10 @@
-import {el,filePicker,statusBox,validateFiles,resultTable,dataTable,downloadText,field,numInput,selectInput,captureFocus,restoreFocus} from '../ui.js';
+import {el,filePicker,statusBox,validateFiles,resultTable,dataTable,downloadText,field,numInput,selectInput,captureFocus,restoreFocus,formatBytes} from '../ui.js';
 import {parseSubtitles,serializeSubtitles,shiftCues,analyzeCues,repairSubtitles,mergeCues,cuesToText,formatTimestamp,resolveOverlaps} from '../lib/captions.js';
 import {num,fileStem,textStats,readabilityStats,topWords,stripTagsLinear} from '../lib/text.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {formatLimitMB} from '../lib/format.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 import {t} from '../lib/i18n.js';
 // Lazy Caption Studio catalogue: registers caption.* messages on import.
 // Only this studio module imports it, so it stays off the homepage graph.
@@ -58,9 +61,54 @@ const loadTranslate=createLazyLoader(
 
 const MIME={srt:'text/plain;charset=utf-8',vtt:'text/vtt;charset=utf-8'};
 const downloadSubs=(cues,format,name)=>downloadText(serializeSubtitles(cues,format),name,MIME[format]);
-function captionTool(root,tool,build,{multiple=false}={}){
+// Round 68 unified playground (audio/video pattern, Round 67): one
+// in-memory session file shared across Caption Studio tools. The
+// accept gate for session loads matches the picker/manual validation
+// exactly. Pasted text is not a file: it is never stored as the
+// session file, and using it only unloads the session file from THIS
+// tool (the banner then offers it again). Session banner copy,
+// resolved here so every catalogue key is a literal t() call in this
+// file (orphan/placeholder scans). `seed` copy is for C11, which
+// truly needs two or more files: the session file is offered as a
+// starting file, never auto-loaded into a dead end. C12 is multiple
+// but works with one file, so it auto-loads like the single tools.
+const CAPTION_SESSION_ACCEPT='.srt,.vtt,text/plain';
+function captionSessionCopy({seed=false,blockedType=false}={}){
+  return {
+    loaded:(name,size)=>seed
+      ?t('caption.session.loadedSeed',{name,size:formatBytes(size)})
+      :t('caption.session.loaded',{name,size:formatBytes(size)}),
+    available:(name,size)=>seed
+      ?t('caption.session.availableSeed',{name,size:formatBytes(size)})
+      :t('caption.session.available',{name,size:formatBytes(size)}),
+    blocked:(name,size,limit)=>blockedType
+      ?t('caption.session.blockedType',{name,size:formatBytes(size)})
+      :t('caption.session.blockedTooLarge',
+        {name,size:formatBytes(size),limit}),
+    otherStudio:(name,size)=>t('caption.session.otherStudio',
+      {name,size:formatBytes(size)}),
+    get privacy(){return t('caption.session.privacy');},
+    get use(){return seed?t('caption.session.useSeed')
+      :t('caption.session.use');},
+    get switch(){return t('caption.session.switch');},
+    get remove(){return t('caption.session.remove');},
+    get hint(){return t('caption.session.hint');},
+  };
+}
+function captionTool(root,tool,build,{multiple=false,seedOnly=false}={}){
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const bannerBox=el('div',{});
   let generation=0;
+  // `currentFiles` are the files built in THIS tool (empty after a
+  // paste: pasted text is not a file); the session entry is the
+  // single file shared across Caption Studio. Reset unloads this
+  // tool only; removing from the session unloads this tool only if
+  // it shows that file. A failed pick/read never replaces the
+  // session file. `switching` marks a banner Switch pick: in the
+  // seed-only tool (C11) a plain single pick beside a seeded
+  // starting file merges as the next file, while a Switch pick
+  // replaces the starting file.
+  let currentFiles=[],loading=false,blockedReason=null,switching=false;
   const paste=el('textarea',{rows:6,placeholder:t('caption.common.pastePlaceholder'),'aria-label':t('caption.common.pasteAria')});
   const accept=docs=>{
     const container=el('div',{});
@@ -69,33 +117,146 @@ function captionTool(root,tool,build,{multiple=false}={}){
     if(built&&typeof built.catch==='function')
       built.catch(e=>{if(container.isConnected)st.error(e.message);});
   };
-  root.append(filePicker({label:multiple?t('caption.common.chooseFiles'):t('caption.common.chooseFile'),accept:'.srt,.vtt,text/plain',
-    multiple,limitMB:tool.limitMB,onFiles:async files=>{
-      const gen=++generation;
-      try{const list=validateFiles(files,{limitMB:tool.limitMB,accept:'.srt,.vtt,text/plain'});
-        const docs=[];
-        for(const f of list){
-          const text=await f.text();
-          docs.push({file:f,text,parsed:parseSubtitles(text)});
+  const picker=filePicker({label:multiple?t('caption.common.chooseFiles'):t('caption.common.chooseFile'),accept:CAPTION_SESSION_ACCEPT,
+    multiple,limitMB:tool.limitMB,onFiles:files=>loadPicked(files)});
+  function renderBanner(){
+    const entry=sessionFiles.get('caption');
+    const state=blockedReason&&entry?'blocked'
+      :entry&&currentFiles.some(f=>isSameSessionFile(entry.file,f))
+        ?'current':'available';
+    const banner=sessionBanner({el,
+      copy:captionSessionCopy({seed:seedOnly,
+        blockedType:blockedReason==='type-mismatch'}),
+      entry,otherEntry:sessionFiles.others('caption')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('caption');
+        if(e)void loadFiles([e.file],true);},
+      // Switch = open the same picker (choose or drop a replacement);
+      // the session file is replaced only after the new file parses.
+      onSwitch:()=>{switching=true;picker.click();},
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    generation++;loading=false;currentFiles=[];blockedReason=null;
+    switching=false;out.replaceChildren();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('caption');
+    if(!removed)return;
+    // Cancel any in-flight load: it must not re-store the file the
+    // user just removed (or become the new session file unseen).
+    generation++;loading=false;blockedReason=null;switching=false;
+    // Removing a file this tool is showing unloads the tool too; a
+    // paste or a different build here stays.
+    if(currentFiles.some(f=>isSameSessionFile(removed.file,f)))
+      unloadTool();
+    renderBanner();
+    st.info(t('caption.session.removed',{name:removed.name}));
+  }
+  async function loadFiles(files,fromSession){
+    const gen=++generation;loading=true;blockedReason=null;renderBanner();
+    try{
+      let list;
+      if(fromSession){
+        // Per-tool limit + accept gate, exactly as this tool's
+        // picker: a session file over this tool's cap or of a type
+        // this tool cannot open is refused honestly and stays in
+        // the session for other tools (blocked banner), never
+        // evicted. (All Caption Studio tools share the 5 MB cap
+        // today, so the size refusal is a guard, not a common path.)
+        const [file]=files;
+        const check=checkSessionFile(file,{limitMB:tool.limitMB,
+          accept:CAPTION_SESSION_ACCEPT});
+        if(!check.ok){
+          if(check.reason==='too-large'||check.reason==='type-mismatch'){
+            blockedReason=check.reason;
+            throw new Error(check.reason==='too-large'
+              ?t('caption.session.blockedTooLarge',{name:file.name,
+                size:formatBytes(file.size),
+                limit:formatLimitMB(tool.limitMB)})
+              :t('caption.session.blockedType',{name:file.name,
+                size:formatBytes(file.size)}));
+          }
+          validateFiles(files,{limitMB:tool.limitMB,
+            accept:CAPTION_SESSION_ACCEPT}); // throws its message
         }
-        if(gen!==generation)return;
-        const mojibake=docs.some(d=>(d.text.match(/\uFFFD/g)||[]).length>3);
-        st.ok(t('caption.common.filesRead',{count:list.length})+
-          (mojibake?t('caption.common.mojibakeWarning'):''));
-        accept(docs);
-      }catch(e){if(gen===generation)st.error(e.message);}
-    }}),
+        list=[file];
+      }else list=validateFiles(files,{limitMB:tool.limitMB,
+        accept:CAPTION_SESSION_ACCEPT});
+      if(fromSession)
+        st.info(t('caption.session.loading',{name:list[0].name}));
+      const docs=[];
+      for(const f of list){
+        const text=await f.text();
+        docs.push({file:f,text,parsed:parseSubtitles(text)});
+      }
+      if(gen!==generation)return;
+      // Only files that validated, read AND parsed become the
+      // session file, and only a single-file load sets it: the
+      // session holds one file, so a multi-file pick (or C11's
+      // seeded set) leaves the existing session file untouched
+      // rather than silently promoting the first pick. A file with
+      // structural errors still parses (C01/C02/C10 exist to show
+      // and repair them), so it seeds like any readable file.
+      if(list.length===1)sessionFiles.set('caption',list[0]);
+      currentFiles=[...list];loading=false;
+      const mojibake=docs.some(d=>(d.text.match(/\uFFFD/g)||[]).length>3);
+      st.ok(t('caption.common.filesRead',{count:list.length})+
+        (mojibake?t('caption.common.mojibakeWarning'):''));
+      renderBanner();
+      accept(docs);
+    }catch(e){
+      if(gen===generation){loading=false;renderBanner();st.error(e.message);}
+    }
+  }
+  function loadPicked(files){
+    const wasSwitching=switching;switching=false;
+    // Seed-only tool with a starting file loaded: one more plain
+    // pick is the next file to merge, not a replacement.
+    if(seedOnly&&!wasSwitching&&currentFiles.length===1
+        &&files?.length===1
+        &&!isSameSessionFile(files[0],currentFiles[0]))
+      return loadFiles([currentFiles[0],files[0]],false);
+    return loadFiles(files,false);
+  }
+  root.append(bannerBox,picker,
     el('details',{},el('summary',{},t('caption.common.pasteInstead')),paste,
       el('button',{class:'btn',onclick:()=>{
         generation++; // a pending file read must not overwrite the paste
-        if(!paste.value.trim()){st.error(t('caption.common.pasteFirst'));return;}
+        loading=false;
+        if(!paste.value.trim()){renderBanner();
+          st.error(t('caption.common.pasteFirst'));return;}
         if(new Blob([paste.value]).size>tool.limitMB*1024*1024){
+          renderBanner();
           st.error(t('caption.common.pasteTooBig',{limit:tool.limitMB}));return;}
+        // Pasted text is not a file and is never stored in the
+        // session; it only replaces what this tool is showing, so
+        // the banner offers the session file again afterwards.
+        currentFiles=[];blockedReason=null;switching=false;
         st.ok(t('caption.common.pastedRead'));
+        renderBanner();
         accept([{file:{name:'pasted-subtitles'},text:paste.value,parsed:parseSubtitles(paste.value)}]);
       }},t('caption.common.usePasted'))),
     st.box,out,el('button',{class:'btn ghost',
-      onclick:()=>{generation++;out.replaceChildren();st.clear();paste.value='';}},t('caption.common.reset')));
+      onclick:()=>{unloadTool();st.clear();paste.value='';
+        renderBanner();}},t('caption.common.reset')));
+  renderBanner();
+  // Auto-load the session file once the mount is actually in the
+  // document (the router renders detached, then swaps) — except in
+  // the seed-only tool, where the banner honestly offers it as a
+  // starting file instead. Teardown cancels any in-flight read so
+  // it cannot store a session file for a page nobody sees; the
+  // session File itself stays for the next Caption Studio tool.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('caption');
+      if(entry&&!seedOnly&&!currentFiles.length)
+        void loadFiles([entry.file],true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;},
+  });
 }
 // Round 20 pass 19: live verdict panel + 4-format report downloads.
 function reportPanel(build,stem,st,label=t('caption.c04.shiftPlanLabel')){
@@ -1075,7 +1236,9 @@ C11:(r,t)=>captionTool(r,t,async({docs,out,st})=>{
       downloadSubs(merged,fmt.value,`merged-subtitles.${fmt.value}`);
       st.ok(t('caption.c11.mergedStatus',{count:merged.length,overlaps:analyzeCues(merged).overlaps.length}));
     }},t('caption.c11.mergeDownload'))),preview);},
-  {multiple:true}),
+  // seedOnly: merging truly needs two or more files, so the session
+  // file is offered as a starting file, not auto-loaded (Round 68).
+  {multiple:true,seedOnly:true}),
 C12:(r,t)=>captionTool(r,t,async({docs,out,st})=>{
   const analysis=await loadAnalysis(loadValidate,out);
   if(!analysis)return;

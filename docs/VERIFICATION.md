@@ -2,6 +2,18 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 67 live QA, SW v50)
+
+Round 67 is live (service worker v50). Parent live QA reported:
+renames V06/A10/C10/E02 live PASS; dock shrink/restore on scroll
+PASS; homepage/toast clean PASS. Gap found: A01 pre-file page had
+no playground/session wording — Round 68 adds a pre-file
+"Upload once" hint on all studio tool pages (pending live
+verification after push). Ledger stays 20/100; compliance
+79 Done / 8 Partial / 0 Missing unchanged. File operations for
+the playground hand-off remain UNVERIFIED live until exercised
+with real files per studio.
+
 ## Evidence recorded 2026-12-19 (Round 66 live QA, SW v49)
 
 Round 66 is live (service worker v49 pushed). Parent live QA of

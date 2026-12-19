@@ -6,6 +6,8 @@ import {formatLimitMB} from '../lib/format.js';
 // Only this studio module imports it, so it stays off the homepage graph.
 import '../lib/i18n-document.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 // Round 29: verdict/report builders (~48 KB raw), the ZIP writer and
 // the SHA-256 helper load only when a tool that needs them is used,
 // split by tool group, instead of shipping with every Document Studio
@@ -111,28 +113,176 @@ async function openPdfJs(file,st){
     throw new Error(t('document.common.errOpenRender',{name:file.name,error:e?.message||t('document.common.unknownError')}));
   }
 }
-function docTool(root,tool,build,{accept='application/pdf,.pdf',multiple=false,label=t('document.common.choosePdf'),allowEmpty=false}={}){
+// Round 68 unified playground (audio.js pattern): one in-memory
+// session file shared across Document Lab tools. Copy is resolved
+// here so every catalogue key is a literal t() call in this file.
+// getState() supplies the wrapper's seeded/count/blockedReason/accept
+// so the banner can label a seeded multiple-file start, a first-of-
+// many session file, and each blocked reason honestly.
+function documentSessionCopy(getState){
+  return {
+    loaded:(name,size)=>{const s=getState();
+      return s.seeded
+        ?t('document.session.loadedSeed',{name,size:formatBytes(size)})
+        :s.count>1
+          ?t('document.session.loadedFirst',{name,size:formatBytes(size)})
+          :t('document.session.loaded',{name,size:formatBytes(size)});},
+    available:(name,size)=>t('document.session.available',
+      {name,size:formatBytes(size)}),
+    blocked:(name,size,limit)=>{const s=getState();
+      return s.blockedReason==='type'
+        ?t('document.session.blockedType',
+          {name,size:formatBytes(size),accept:s.accept})
+        :s.blockedReason==='empty'
+          ?t('document.session.blockedEmpty',
+            {name,size:formatBytes(size)})
+          :s.blockedReason==='pair'
+            ?t('document.session.blockedPair',
+              {name,size:formatBytes(size)})
+            :t('document.session.blockedTooLarge',
+              {name,size:formatBytes(size),limit});},
+    otherStudio:(name,size)=>t('document.session.otherStudio',
+      {name,size:formatBytes(size)}),
+    get privacy(){return t('document.session.privacy');},
+    get hint(){return t('document.session.hint');},
+    get use(){return t('document.session.use');},
+    get switch(){return t('document.session.switch');},
+    get remove(){return t('document.session.remove');},
+  };
+}
+// Per-tool session gate: null when the file may load here, else the
+// blocked reason. checkSessionFile refuses 0-byte files; decision:
+// bypass that refusal only where the tool legitimately accepts
+// empty files AND accepts any type (D10/D11 allowEmpty + */*), so
+// no limit/accept check is skipped (0 bytes cannot exceed a limit).
+// Everywhere else an empty session file is not auto-loaded and the
+// banner explains. needsPair tools (D02 merge) cannot be seeded
+// with one file because choosing files replaces the selection, so
+// a gate-passing session file is still honestly blocked there.
+function documentSessionGate(file,tool,{accept,allowEmpty,needsPair}){
+  const check=checkSessionFile(file,{limitMB:tool.limitMB,
+    accept:accept==='*/*'?undefined:accept});
+  if(!check.ok&&!(check.reason==='empty'&&allowEmpty&&accept==='*/*'))
+    return check.reason==='type-mismatch'?'type':check.reason;
+  return needsPair?'pair':null;
+}
+function docTool(root,tool,build,{accept='application/pdf,.pdf',multiple=false,label=t('document.common.choosePdf'),allowEmpty=false,needsPair=false}={}){
   const st=statusBox(),out=el('div',{class:'tool-out'});
-  let generation=0;
-  root.append(filePicker({label,accept,multiple,limitMB:tool.limitMB,onFiles:async files=>{
-    const gen=++generation;
+  const bannerBox=el('div',{});
+  // `currentFiles` is the selection built in THIS tool; the session
+  // entry is the file shared across Document Lab. They match (first
+  // file) after any successful load here. Reset unloads this tool
+  // only; removing from the session unloads it too when it is
+  // showing (or loading) that file. A failed pick/build never
+  // replaces the session file, so a bad switch cannot poison others.
+  let generation=0,currentFiles=[],seeded=false,loading=false;
+  let inFlight=null,blockedReason=null;
+  const copy=documentSessionCopy(()=>({seeded,
+    count:currentFiles.length,blockedReason,accept}));
+  const picker=filePicker({label,accept,multiple,limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
+  const gateReason=file=>documentSessionGate(file,tool,
+    {accept,allowEmpty,needsPair});
+  function renderBanner(){
+    const entry=sessionFiles.get('document');
+    const isCurrent=!!entry&&currentFiles
+      .some(f=>isSameSessionFile(entry.file,f));
+    blockedReason=entry&&!isCurrent?gateReason(entry.file):null;
+    const state=isCurrent?'current':blockedReason?'blocked':'available';
+    const banner=sessionBanner({el,copy,entry,
+      otherEntry:sessionFiles.others('document')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('document');
+        if(e)void loadFiles([e.file],true);},
+      // Switch = open the same picker; the session file is replaced
+      // only after the new selection builds successfully.
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    generation++;loading=false;inFlight=null;
+    currentFiles=[];seeded=false;
+    // Release this build's resources (D07/D08 pdf.js documents and
+    // render tasks listen for this). No object URLs are created in
+    // this studio, so this event is the dispose path.
+    window.dispatchEvent(new CustomEvent('finalora:cleanup'));
+    out.replaceChildren();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('document');
+    if(!removed)return;
+    // Cancel any in-flight load: it must not re-store the file the
+    // user just removed (or become the new session file unseen).
+    const showing=currentFiles
+        .some(f=>isSameSessionFile(removed.file,f))
+      ||(inFlight&&isSameSessionFile(removed.file,inFlight));
+    generation++;loading=false;inFlight=null;
+    if(showing)unloadTool();
+    renderBanner();
+    st.info(t('document.session.removed',{name:removed.name}));
+  }
+  async function loadFiles(list,fromSession){
+    const gen=++generation;loading=true;inFlight=list[0];
+    currentFiles=[];seeded=false;renderBanner();
+    // Release the previous build's resources before replacing it;
+    // without it each re-pick leaked a document until route change.
+    window.dispatchEvent(new CustomEvent('finalora:cleanup'));
+    // Per-run container: a slow earlier run can no longer paint
+    // over a newer pick.
+    const container=el('div',{});
+    out.replaceChildren(container);
+    st.info(fromSession
+      ?t('document.session.loading',{name:list[0].name})
+      :t('document.common.processing'));
     try{
-      const list=allowEmpty?checkFilesAllowEmpty(files,tool.limitMB)
-        :validateFiles(files,{limitMB:tool.limitMB,accept});
-      // Release the previous build's resources (D07/D08 pdf.js
-      // documents/render tasks listen for this) before replacing it;
-      // without it each re-pick leaked a document until route change.
-      window.dispatchEvent(new CustomEvent('finalora:cleanup'));
-      // Per-run container: a slow earlier run can no longer paint over a newer pick.
-      const container=el('div',{});
-      out.replaceChildren(container);
-      st.info(t('document.common.processing'));
       await build({files:list,out:container,st});
-      if(gen!==generation)container.remove();
-    }catch(e){if(gen===generation)st.error(e.message);}
-  }}),st.box,out,el('button',{class:'btn ghost',
-    onclick:()=>{window.dispatchEvent(new CustomEvent('finalora:cleanup'));
-      generation++;out.replaceChildren();st.clear();}},t('document.common.reset')));
+      if(gen!==generation){container.remove();return;}
+      // Only a selection that validated AND built successfully sets
+      // the session file: its first file (banner labels that when
+      // several were loaded; a seeded multiple tool keeps the same
+      // session file it started from).
+      sessionFiles.set('document',list[0]);
+      currentFiles=list;seeded=fromSession&&multiple;
+      loading=false;inFlight=null;renderBanner();
+    }catch(e){
+      if(gen===generation){loading=false;inFlight=null;
+        currentFiles=[];seeded=false;renderBanner();
+        st.error(e.message);}
+      else container.remove();
+    }
+  }
+  function loadPicked(files){
+    let list;
+    try{list=allowEmpty?checkFilesAllowEmpty(files,tool.limitMB)
+      :validateFiles(files,{limitMB:tool.limitMB,accept});}
+    catch(e){generation++;loading=false;inFlight=null;
+      renderBanner();st.error(e.message);return;}
+    return loadFiles(list,false);
+  }
+  root.append(bannerBox,picker,st.box,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('document.common.reset')));
+  renderBanner();
+  // Auto-load/seed the session file once the mount is actually in
+  // the document (the router renders detached, then swaps), unless
+  // this tool's gate blocks it — then the blocked banner explains
+  // and nothing is loaded. Teardown disposes the build's pdf.js
+  // resources; the session File itself stays for the next tool.
+  // The cleanup event is unscoped, but a newly mounted tool only
+  // registers its listener after async loads, while this teardown
+  // fires in the mutation microtask, so it cannot hit the new tool.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('document');
+      if(entry&&!currentFiles.length&&!gateReason(entry.file))
+        void loadFiles([entry.file],true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;inFlight=null;
+      window.dispatchEvent(new CustomEvent('finalora:cleanup'));},
+  });
 }
 // validateFiles (ui.js) rejects 0-byte files; inventories/checklists must not.
 function checkFilesAllowEmpty(files,limitMB){
@@ -591,7 +741,7 @@ D02:(r,tool)=>docTool(r,tool,async({files,out,st})=>{
       dlPlan(()=>buildPlan().markdown,'md','text/markdown'),
       dlPlan(()=>buildPlan().txt,'txt','text/plain;charset=utf-8')));
   st.ok(t('document.d02.loadedStatus',{count:entries.length}));
-},{multiple:true,label:t('document.d02.choosePdfs')}),
+},{multiple:true,needsPair:true,label:t('document.d02.choosePdfs')}),
 D03:(r,tool)=>docTool(r,tool,async({files:[file],out,st})=>{
   const analysis=await loadAnalysis(loadPdfOps,out);
   if(!analysis)return;
@@ -1059,9 +1209,79 @@ D08:(r,tool)=>docTool(r,tool,async({files:[file],out,st})=>{
   st.ok(t('document.common.pdfLoaded'));
 }),
 D09:(r,tool)=>{
+  // Round 68 playground: D09 has its own picker (text into a
+  // textarea), so it wires the session banner/auto-load itself. A
+  // session PDF/image is blocked by the text accept gate, never
+  // loaded into the textarea; editing the loaded text detaches it
+  // from the session file, so Remove then keeps the user's edits.
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const bannerBox=el('div',{});
   const area=el('textarea',{rows:10,placeholder:t('document.d09.placeholder'),'aria-label':t('document.d09.aria')});
   let timer=null,textExports=null;
+  let generation=0,currentFile=null,loading=false,inFlight=null;
+  let blockedReason=null;
+  const accept='.txt,.md,text/plain';
+  const copy=documentSessionCopy(()=>({seeded:false,
+    count:currentFile?1:0,blockedReason,accept}));
+  const gateReason=file=>documentSessionGate(file,tool,
+    {accept,allowEmpty:false,needsPair:false});
+  const picker=filePicker({label:t('document.d09.chooseTextFile'),
+    accept,limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
+  function renderBanner(){
+    const entry=sessionFiles.get('document');
+    const isCurrent=!!entry&&!!currentFile
+      &&isSameSessionFile(entry.file,currentFile);
+    blockedReason=entry&&!isCurrent?gateReason(entry.file):null;
+    const state=isCurrent?'current':blockedReason?'blocked':'available';
+    const banner=sessionBanner({el,copy,entry,
+      otherEntry:sessionFiles.others('document')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('document');
+        if(e)void loadFile(e.file,true);},
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    generation++;loading=false;inFlight=null;currentFile=null;
+    clearTimeout(timer);area.value='';out.replaceChildren();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('document');
+    if(!removed)return;
+    const showing=(currentFile
+        &&isSameSessionFile(removed.file,currentFile))
+      ||(inFlight&&isSameSessionFile(removed.file,inFlight));
+    generation++;loading=false;inFlight=null;
+    if(showing)unloadTool();
+    renderBanner();
+    st.info(t('document.session.removed',{name:removed.name}));
+  }
+  async function loadFile(file,fromSession){
+    const gen=++generation;loading=true;inFlight=file;renderBanner();
+    try{
+      if(fromSession)
+        st.info(t('document.session.loading',{name:file.name}));
+      const text=await file.text();
+      if(gen!==generation)return;
+      area.value=text;run();
+      // Session set only after the file actually loaded here.
+      sessionFiles.set('document',file);
+      currentFile=file;loading=false;inFlight=null;renderBanner();
+      st.ok(t('document.d09.loadedStatus',{name:file.name}));
+    }catch(e){
+      if(gen===generation){loading=false;inFlight=null;
+        renderBanner();st.error(e.message);}
+    }
+  }
+  function loadPicked(files){
+    let file;
+    try{[file]=validateFiles(files,{limitMB:tool.limitMB,accept});}
+    catch(e){generation++;loading=false;inFlight=null;
+      renderBanner();st.error(e.message);return;}
+    return loadFile(file,false);
+  }
   const report=()=>{
     const s=textStats(area.value);
     return {tool:'Finalora D09 Text Analysis',generatedAt:new Date().toISOString(),
@@ -1121,18 +1341,35 @@ D09:(r,tool)=>{
             'text/plain;charset=utf-8');
           st.ok(t('document.d09.textDownloaded'));}},
           t('document.d09.downloadText'))));};
-  area.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,150);});
-  r.append(field(t('document.d09.textField'),area),
-    filePicker({label:t('document.d09.chooseTextFile'),accept:'.txt,.md,text/plain',limitMB:tool.limitMB,
-      onFiles:async files=>{try{const [f]=validateFiles(files,{limitMB:tool.limitMB,accept:'.txt,.md,text/plain'});
-        area.value=await f.text();run();st.ok(t('document.d09.loadedStatus',{name:f.name}));}catch(e){st.error(e.message);}}}),
-    st.box,out);
+  area.addEventListener('input',()=>{
+    // Edited text is the user's own now, not the session file.
+    if(currentFile){currentFile=null;renderBanner();}
+    clearTimeout(timer);timer=setTimeout(run,150);});
+  r.append(bannerBox,field(t('document.d09.textField'),area),
+    picker,st.box,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('document.common.reset')));
+  renderBanner();
   // Textarea renders at once; the records group (verdict/exports)
   // loads behind it with loading/failure/Retry in the output area.
-  // Typing or loading a file meanwhile is kept and analysed on arrival.
+  // Typing or loading a file meanwhile is kept and analysed on
+  // arrival; a Reset/Remove meanwhile is not painted over.
+  const recordsGen=generation;
   loadAnalysis(loadRecords,out).then(analysis=>{
     if(!analysis)return;
-    textExports=analysis.textExports;run();});
+    textExports=analysis.textExports;
+    if(generation===recordsGen||area.value)run();});
+  watchToolMount(r,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('document');
+      if(entry&&!currentFile&&!gateReason(entry.file))
+        void loadFile(entry.file,true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;inFlight=null;
+      clearTimeout(timer);},
+  });
 },
 D10:(r,tool)=>docTool(r,tool,async({files,out,st})=>{
   const analysis=await loadAnalysis(loadRecords,out);

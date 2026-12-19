@@ -119,14 +119,14 @@ test('round25 bn: catalogue inventory (exact, measured Round 25)',()=>{
   // Round 67: +10 audio +10 video session-playground keys
   // (audio 367->377, video 393->403; total 3,584->3,604;
   // +12 placeholder keys, 844->856).
-  assert.deepEqual(counts,{shell:549,caption:378,audio:377,delivery:407,
-    video:403,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
+  assert.deepEqual(counts,{shell:549,caption:393,audio:378,delivery:423,
+    video:404,image:392,document:369,passport:518,longform:242}); // Round 68: +64 playground keys all studios // Round 64: audio/video/delivery feature keys (above)
   const all=Object.values(cats).flatMap(c=>Object.entries(c));
-  assert.equal(all.length,3604,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
+  assert.equal(all.length,3668,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
   assert.equal(all.filter(([,v])=>typeof v==='object').length,8,
     'plural objects today (all in the shell)');
   assert.equal(all.filter(([,v])=>JSON.stringify(v).includes('{')).length,
-    856,'keys carrying placeholders'); // Round 64: +19 placeholder keys among the +83 feature keys
+    896,'keys carrying placeholders'); // Round 68: +40 placeholder playground keys // Round 64: +19 placeholder keys among the +83 feature keys
   assert.equal(all.filter(([,v])=>typeof v==='string'&&v.includes('(s)'))
     .length,152,'legacy "(s)" strings needing plural objects in bn'); // Round 64: +1 "(s)" key among the feature keys
   // Fixture shell is exactly as complete as English, placeholder-exact.

@@ -3,6 +3,8 @@ import {slugifyFilename,renameFiles,toCsv,escapeHtml,num,sanitizeFilename,fileSt
 import {sha256Hex} from '../lib/hash.js';
 import {formatLimitMB} from '../lib/format.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 import {t} from '../lib/i18n.js';
 // Lazy Delivery Studio catalogue: registers delivery.* messages on
 // import. Only this studio module imports it, so it stays off the
@@ -76,20 +78,165 @@ function checkFiles(files,limitMB){ // 0-byte files are legitimate here
        limit:formatLimitMB(limitMB)}));
   return list;
 }
-function filesTool(root,tool,build,{multiple=true,label=t('delivery.common.chooseFiles'),accept='*/*'}={}){
+// Round 68 unified playground (audio.js pattern): one in-memory
+// session file shared across Delivery Studio tools. Copy is
+// resolved here so every catalogue key is a literal t() call in
+// this file. getState() supplies the wrapper's seeded/count/
+// blockedReason/accept so the banner can label a seeded
+// multiple-file start, a first-of-many session file, and each
+// blocked reason honestly. E09 (register/provenance import) and
+// E11 (checklist/preset import) deliberately have no banner:
+// those pickers are not playground files and are never hijacked.
+function deliverySessionCopy(getState){
+  return {
+    loaded:(name,size)=>{const s=getState();
+      return s.seeded
+        ?t('delivery.session.loadedSeed',{name,size:formatBytes(size)})
+        :s.count>1
+          ?t('delivery.session.loadedFirst',{name,size:formatBytes(size)})
+          :t('delivery.session.loaded',{name,size:formatBytes(size)});},
+    available:(name,size)=>t('delivery.session.available',
+      {name,size:formatBytes(size)}),
+    blocked:(name,size,limit)=>{const s=getState();
+      return s.blockedReason==='type'
+        ?t('delivery.session.blockedType',
+          {name,size:formatBytes(size),accept:s.accept})
+        :s.blockedReason==='pair'
+          ?t('delivery.session.blockedPair',
+            {name,size:formatBytes(size)})
+          :t('delivery.session.blockedTooLarge',
+            {name,size:formatBytes(size),limit});},
+    otherStudio:(name,size)=>t('delivery.session.otherStudio',
+      {name,size:formatBytes(size)}),
+    get privacy(){return t('delivery.session.privacy');},
+    get hint(){return t('delivery.session.hint');},
+    get use(){return t('delivery.session.use');},
+    get switch(){return t('delivery.session.switch');},
+    get remove(){return t('delivery.session.remove');},
+  };
+}
+// Per-tool session gate: null when the file may load here, else the
+// blocked reason. checkSessionFile refuses 0-byte files; decision:
+// bypass that refusal in Delivery Studio because every file tool
+// here legitimately accepts empty files (checkFiles above), and
+// 0 bytes cannot exceed a limit. The accept gate still applies to
+// non-empty files (E10 JSON); */* tools have no type gate, exactly
+// as a manual pick. needsPair (E10 compares two manifests) cannot
+// be seeded with one file because choosing files replaces the
+// selection, so a gate-passing session file is blocked there.
+function deliverySessionGate(file,tool,{accept,needsPair}){
+  const check=checkSessionFile(file,{limitMB:tool.limitMB,
+    accept:accept==='*/*'?undefined:accept});
+  if(!check.ok&&check.reason!=='empty')
+    return check.reason==='type-mismatch'?'type':check.reason;
+  return needsPair?'pair':null;
+}
+function filesTool(root,tool,build,{multiple=true,label=t('delivery.common.chooseFiles'),accept='*/*',needsPair=false}={}){
   const st=statusBox(),out=el('div',{class:'tool-out'});
-  let generation=0;
-  root.append(filePicker({label,accept,multiple,limitMB:tool.limitMB,onFiles:async files=>{
-    const gen=++generation;
-    try{const list=checkFiles(files,tool.limitMB);
-      const container=el('div',{});
-      out.replaceChildren(container);
-      st.ok(t('delivery.common.selectedStatus',{count:list.length}));
+  const bannerBox=el('div',{});
+  // `currentFiles` is the selection built in THIS tool; the session
+  // entry is the file shared across Delivery Studio. They match
+  // (first file) after any successful load here. Reset unloads
+  // this tool only; removing from the session unloads it too when
+  // it is showing (or loading) that file. A failed pick/build
+  // never replaces the session file.
+  let generation=0,currentFiles=[],seeded=false,loading=false;
+  let inFlight=null,blockedReason=null;
+  const copy=deliverySessionCopy(()=>({seeded,
+    count:currentFiles.length,blockedReason,accept}));
+  const picker=filePicker({label,accept,multiple,limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
+  const gateReason=file=>deliverySessionGate(file,tool,
+    {accept,needsPair});
+  function renderBanner(){
+    const entry=sessionFiles.get('delivery');
+    const isCurrent=!!entry&&currentFiles
+      .some(f=>isSameSessionFile(entry.file,f));
+    blockedReason=entry&&!isCurrent?gateReason(entry.file):null;
+    const state=isCurrent?'current':blockedReason?'blocked':'available';
+    const banner=sessionBanner({el,copy,entry,
+      otherEntry:sessionFiles.others('delivery')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('delivery');
+        if(e)void loadFiles([e.file],true);},
+      // Switch = open the same picker; the session file is replaced
+      // only after the new selection builds successfully.
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    generation++;loading=false;inFlight=null;
+    currentFiles=[];seeded=false;out.replaceChildren();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('delivery');
+    if(!removed)return;
+    // Cancel any in-flight load: it must not re-store the file the
+    // user just removed (or become the new session file unseen).
+    const showing=currentFiles
+        .some(f=>isSameSessionFile(removed.file,f))
+      ||(inFlight&&isSameSessionFile(removed.file,inFlight));
+    generation++;loading=false;inFlight=null;
+    if(showing)unloadTool();
+    renderBanner();
+    st.info(t('delivery.session.removed',{name:removed.name}));
+  }
+  async function loadFiles(list,fromSession){
+    const gen=++generation;loading=true;inFlight=list[0];
+    currentFiles=[];seeded=false;renderBanner();
+    // Per-run container: a slow earlier run can no longer paint
+    // over a newer pick.
+    const container=el('div',{});
+    out.replaceChildren(container);
+    if(fromSession)
+      st.info(t('delivery.session.loading',{name:list[0].name}));
+    else st.ok(t('delivery.common.selectedStatus',{count:list.length}));
+    try{
       await build({files:list,out:container,st});
-      if(gen!==generation)container.remove();
-    }catch(e){if(gen===generation)st.error(e.message);}
-  }}),st.box,out,el('button',{class:'btn ghost',
-    onclick:()=>{generation++;out.replaceChildren();st.clear();}},t('delivery.common.reset')));
+      if(gen!==generation){container.remove();return;}
+      // Only a selection that validated AND built successfully sets
+      // the session file: its first file (banner labels that when
+      // several were loaded; a seeded multiple tool keeps the same
+      // session file it started from). No object URLs are created
+      // in this studio, so there is nothing to dispose here.
+      sessionFiles.set('delivery',list[0]);
+      currentFiles=list;seeded=fromSession&&multiple;
+      loading=false;inFlight=null;renderBanner();
+    }catch(e){
+      if(gen===generation){loading=false;inFlight=null;
+        currentFiles=[];seeded=false;renderBanner();
+        st.error(e.message);}
+      else container.remove();
+    }
+  }
+  function loadPicked(files){
+    let list;
+    try{list=checkFiles(files,tool.limitMB);}
+    catch(e){generation++;loading=false;inFlight=null;
+      renderBanner();st.error(e.message);return;}
+    return loadFiles(list,false);
+  }
+  root.append(bannerBox,picker,st.box,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('delivery.common.reset')));
+  renderBanner();
+  // Auto-load/seed the session file once the mount is actually in
+  // the document (the router renders detached, then swaps), unless
+  // this tool's gate blocks it — then the blocked banner explains
+  // and nothing is loaded. Teardown cancels the generation so a
+  // late build cannot set the session file unseen; the session
+  // File itself stays for the next Delivery Studio tool.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('delivery');
+      if(entry&&!currentFiles.length&&!gateReason(entry.file))
+        void loadFiles([entry.file],true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;inFlight=null;},
+  });
 }
 function busy(btn,st,fn){
   return async()=>{if(btn.disabled)return;
@@ -691,7 +838,78 @@ E01:(r,tool)=>filesTool(r,tool,async({files,out,st})=>{
       t('delivery.common.downloadMarkdown'))),prog.wrap);
 }),
 E02:(r,tool)=>{
+  // Round 68 playground: E02 only reads filenames, so it wires the
+  // session banner itself. The session file seeds the name list
+  // (genuinely a starting file here); a pick keeps its first file
+  // as the session file only within this tool's limit, stated
+  // plainly when it is not kept. Editing names detaches the list
+  // from the session file, so Remove then keeps the user's names.
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const bannerBox=el('div',{});
+  let generation=0,currentFiles=[],seeded=false,blockedReason=null;
+  const copy=deliverySessionCopy(()=>({seeded,
+    count:currentFiles.length,blockedReason,accept:'*/*'}));
+  const gateReason=file=>deliverySessionGate(file,tool,
+    {accept:'*/*',needsPair:false});
+  function renderBanner(){
+    const entry=sessionFiles.get('delivery');
+    const isCurrent=!!entry&&currentFiles
+      .some(f=>isSameSessionFile(entry.file,f));
+    blockedReason=entry&&!isCurrent?gateReason(entry.file):null;
+    const state=isCurrent?'current':blockedReason?'blocked':'available';
+    const banner=sessionBanner({el,copy,entry,
+      otherEntry:sessionFiles.others('delivery')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading:false,
+      onUse:()=>{const e=sessionFiles.get('delivery');
+        if(e)seedFromSession(e.file);},
+      onSwitch:()=>picker.click(),
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
+  }
+  function unloadTool(){
+    generation++;currentFiles=[];seeded=false;
+    names.value='';render([]);
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('delivery');
+    if(!removed)return;
+    const showing=currentFiles
+      .some(f=>isSameSessionFile(removed.file,f));
+    generation++;
+    if(showing)unloadTool();
+    renderBanner();
+    st.info(t('delivery.session.removed',{name:removed.name}));
+  }
+  function seedFromSession(file){
+    generation++;
+    names.value=file.name;
+    currentFiles=[file];seeded=true;
+    render([file.name]);renderBanner();
+    st.info(t('delivery.session.loading',{name:file.name}));
+  }
+  function loadPicked(files){
+    generation++;
+    const list=[...files];
+    currentFiles=list;seeded=false;
+    render(list.map(f=>f.name));
+    // Name rendering succeeded; keep the first file as the session
+    // file only within this tool's limit (the picker itself does
+    // not enforce it, and filenames over the limit still render).
+    const first=list[0];
+    if(first&&(!tool.limitMB
+        ||first.size<=tool.limitMB*1024*1024)){
+      sessionFiles.set('delivery',first);
+      renderBanner();
+    }else{
+      renderBanner();
+      if(first)st.warn(t('delivery.session.notKeptTooLarge',
+        {name:first.name,size:formatBytes(first.size),
+         limit:formatLimitMB(tool.limitMB)}));
+    }
+  }
+  const picker=filePicker({label:t('delivery.e02.orChooseFiles'),
+    multiple:true,limitMB:tool.limitMB,
+    onFiles:files=>loadPicked(files)});
   const names=el('textarea',{rows:5,placeholder:t('delivery.e02.namesPlaceholder'),
     'aria-label':t('delivery.e02.namesAria')});
   const separator=selectInput([['-',t('delivery.e02.hyphen')],['_',t('delivery.e02.underscore')]]);
@@ -739,19 +957,33 @@ E02:(r,tool)=>{
           t('delivery.common.downloadJson'))):null);
   };
   const rerender=()=>render(current);
-  names.addEventListener('input',()=>render(names.value.split('\n').map(s=>s.trim()).filter(Boolean)));
+  names.addEventListener('input',()=>{
+    if(currentFiles.length){currentFiles=[];seeded=false;renderBanner();}
+    render(names.value.split('\n').map(s=>s.trim()).filter(Boolean));});
   [separator,lower,keepExt,numberDupes].forEach(c=>c.addEventListener('change',rerender));
   maxLen.addEventListener('input',rerender);
   render([]);
-  r.append(field(t('delivery.e02.namesField'),names),
-    filePicker({label:t('delivery.e02.orChooseFiles'),multiple:true,limitMB:tool.limitMB,
-      onFiles:files=>render(files.map(f=>f.name))}),
+  r.append(bannerBox,field(t('delivery.e02.namesField'),names),
+    picker,
     el('div',{class:'controls'},field(t('delivery.e02.separator'),separator),
       field(t('delivery.e02.lowercase'),lower),field(t('delivery.e02.keepExtension'),keepExt),
       field(t('delivery.e02.numberDuplicates'),numberDupes),
       field(t('delivery.e02.maxLength'),maxLen)),
     el('p',{class:'hint'},t('delivery.e02.hint')),
-    st.box,out);
+    st.box,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('delivery.common.reset')));
+  renderBanner();
+  watchToolMount(r,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('delivery');
+      if(entry&&!currentFiles.length&&!gateReason(entry.file))
+        seedFromSession(entry.file);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;},
+  });
 },
 E03:(r,tool)=>filesTool(r,tool,async({files,out,st})=>{
   const prog=progressBar();
@@ -1498,7 +1730,7 @@ E10:(r,tool)=>filesTool(r,tool,async({files,out,st})=>{
     tableWrap,
     el('p',{class:'hint'},t('delivery.e10.hint')));
   st.ok(t('delivery.e10.complete'));
-},{accept:'.json,application/json',label:t('delivery.e10.chooseTwoLabel')}),
+},{accept:'.json,application/json',needsPair:true,label:t('delivery.e10.chooseTwoLabel')}),
 E11:(r,tool)=>{void (async()=>{
   const analysis=await loadAnalysis(loadRecords,r);
   if(!analysis)return;

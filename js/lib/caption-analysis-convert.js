@@ -20,9 +20,21 @@ const clampCount=(v,max)=>Math.min(max,Math.max(0,Math.floor(numOrNull(v)??0)));
 // sizes derived. Counts only — cue/word text never exported.
 const strictLine49=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim():'';
+// Round 68 pass 63 (C06): caller clean/total/pct/worst-over/
+// over-two/oversize/tagged/verdict copies and per-row worst/
+// over-by copies that disagree downgrade (previously
+// Passed); row and per-cue line lists bounded with true
+// counts (2,000 rows previously exported whole); forged/
+// bidi name/stamp dropped. Counts only, never cue text.
 export function lineLengthReport({cueCount,maxLine,long=[],
     longLineCues:callerLong=null,cleanPct:callerCleanPct=null,
-    worstLineChars:callerWorst=null}={}){
+    worstLineChars:callerWorst=null,cleanCues:callerClean=null,
+    totalLongLines:callerTotalLong=null,
+    longLinePct:callerLongPct=null,
+    worstOverByChars:callerWorstOver=null,
+    overTwoLines:callerOverTwo=null,
+    oversizeWordCues:callerOversize=null,
+    taggedCues:callerTagged=null,...caller}={}){
   const limit=Math.floor(finite(maxLine,'maxLine'));
   if(limit<1)throw new Error('cueCount/maxLine are out of range.');
   if(!Array.isArray(long))throw new Error('long must be a list.');
@@ -62,12 +74,20 @@ export function lineLengthReport({cueCount,maxLine,long=[],
       .map(v=>Math.floor(numOrNull(v)??0)).filter(v=>v>limit);
     if(!longLines.length){inconsistentFacts=true;return;}
     const whole=v=>{const n=Math.floor(numOrNull(v)??0);return n>=1?n:null;};
-    rows.push({index,longLines,
+    if((r?.worstLineChars!==undefined&&r.worstLineChars!==null
+        &&r.worstLineChars!==Math.max(...longLines))
+      ||(r?.overByChars!==undefined&&r.overByChars!==null
+        &&r.overByChars!==Math.max(...longLines)-limit)
+      ||'verdict' in Object(r)||'text' in Object(r))
+      inconsistentFacts=true;
+    rows.push({index,longLines:longLines.slice(0,100),
+      longLineCount:longLines.length,
       linesBefore:whole(r?.before),linesAfter:whole(r?.after),
       oversizeWords:Math.max(0,Array.isArray(r?.oversizeWords)
         ?r.oversizeWords.length:Math.floor(numOrNull(r?.oversizeWords)??0)),
       hasTags:r?.hasTags===true,
       worstLineChars:Math.max(...longLines),
+      longLineCharsTotal:longLines.reduce((n,v)=>n+v,0),
       overByChars:Math.max(...longLines)-limit});
   });
   rows.sort((a,b)=>a.index-b.index);
@@ -79,9 +99,9 @@ export function lineLengthReport({cueCount,maxLine,long=[],
     (r.linesAfter!==null&&r.oversizeWords===0
       &&r.linesAfter<Math.ceil(r.worstLineChars/limit))||
     (r.linesAfter!==null&&r.oversizeWords===0
-      &&r.longLines.reduce((n,v)=>n+v,0)>r.linesAfter*limit)||
+      &&r.longLineCharsTotal>r.linesAfter*limit)||
     (r.linesAfter!==null&&r.linesAfter<r.oversizeWords)||
-    r.longLines.length>1000||r.oversizeWords>1000||
+    r.longLineCount>1000||r.oversizeWords>1000||
     r.oversizeWords>r.worstLineChars))inconsistentFacts=true;
   const claimedTotal=Math.floor(finite(cueCount,'cueCount'));
   if(claimedTotal<rows.length)inconsistentFacts=true;
@@ -97,7 +117,20 @@ export function lineLengthReport({cueCount,maxLine,long=[],
       &&callerWorst!==(rows.length?worst:null))
     ||(callerCleanPct!==null&&total>0
       &&Math.abs(callerCleanPct-(total-rows.length)/total*100)>0.05);
-  if(callerMismatch)inconsistentFacts=true;
+  const dis63=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const totalLong63=rows.reduce((n,r)=>n+r.longLineCount,0);
+  const callerMismatch63=dis63(callerClean,total-rows.length)
+    ||dis63(callerTotalLong,totalLong63)
+    ||dis63(callerLongPct,total?round(rows.length/total*100,1):0,0.11)
+    ||dis63(callerWorstOver,rows.length?worst-limit:null)
+    ||dis63(callerOverTwo,overTwo)
+    ||dis63(callerOversize,oversize)
+    ||dis63(callerTagged,tagged)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller);
+  if(callerMismatch||callerMismatch63)inconsistentFacts=true;
   const reasons=[];
   if(rows.length)reasons.push(`${rows.length} of ${total} cue(s) have a line over ${limit} characters (worst ${worst}, ${worst-limit} over).`);
   if(overTwo)reasons.push(`${overTwo} cue(s) would need more than 2 lines at ${limit} chars — shorten those or raise the limit.`);
@@ -106,26 +139,29 @@ export function lineLengthReport({cueCount,maxLine,long=[],
   if(inconsistentFacts)reasons.push('A limit, count, index or line-length fact was fractional, absurd, duplicated or contradicted the measured rows, so no clean Passed verdict is given.');
   if(!total)reasons.push('No cues were measured, so no line lengths could be checked.');
   else if(!rows.length&&!inconsistentFacts)reasons.push(`Passed: all ${total} cue(s) have every line within ${limit} characters; no rewrap is needed.`);
-  const totalLongLines=rows.reduce((n,r)=>n+r.longLines.length,0);
+  const totalLongLines=rows.reduce((n,r)=>n+r.longLineCount,0);
   return {cueCount:total,maxLine:limit,longLineCues:rows.length,
-    inconsistentFacts,callerMismatch,cleanCues:total-rows.length,
+    inconsistentFacts,callerMismatch:callerMismatch||callerMismatch63,
+    cleanCues:total-rows.length,
     cleanPct:total?round((total-rows.length)/total*100,1):null,
     totalLongLines,
     avgLongLineChars:totalLongLines?round(rows.reduce((n,r)=>
-      n+r.longLines.reduce((m,v)=>m+v,0),0)/totalLongLines,1):null,
+      n+r.longLineCharsTotal,0)/totalLongLines,1):null,
     worstCueIndex:rows.length?rows.reduce((m,r)=>
       r.worstLineChars>m.worstLineChars?r:m,rows[0]).index:null,
     longLinePct:total?round(rows.length/total*100,1):0,
     worstLineChars:rows.length?worst:null,
     worstOverByChars:rows.length?worst-limit:null,
-    totalOverByChars:rows.reduce((n,r)=>n+r.longLines
-      .reduce((m,v)=>m+v-limit,0),0),
-    meanOverByChars:totalLongLines?round(rows.reduce((n,r)=>
-      n+r.longLines.reduce((m,v)=>m+v-limit,0),0)
+    totalOverByChars:rows.reduce((n,r)=>n
+      +r.longLineCharsTotal-r.longLineCount*limit,0),
+    meanOverByChars:totalLongLines?round(rows.reduce((n,r)=>n
+      +r.longLineCharsTotal-r.longLineCount*limit,0)
       /totalLongLines,1):null,
     longLinesPerLongCue:rows.length
       ?round(totalLongLines/rows.length,2):null,
-    overTwoLines:overTwo,oversizeWordCues:oversize,taggedCues:tagged,rows,
+    overTwoLines:overTwo,oversizeWordCues:oversize,taggedCues:tagged,
+    suppliedLongRows:long.length,rowsTruncated:rows.length>500,
+    rows:rows.slice(0,500),
     verdict:!total?'No cues to check':rows.length
       ?(overTwo||oversize?'Warning — rewrap alone cannot fix every cue'
         :'Warning — lines over the limit, rewrap fixes them')
@@ -134,8 +170,11 @@ export function lineLengthReport({cueCount,maxLine,long=[],
 }
 
 export function lineLengthExports(input,{fileName='',generatedAt=null}={}){
-  fileName=strictLine49(fileName);
-  generatedAt=strictLine49(generatedAt)||null;
+  const clean63=v=>{const t=strictLine49(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
+  fileName=clean63(fileName);
+  generatedAt=clean63(generatedAt).slice(0,80)||null;
   const a=lineLengthReport(input);
   const limitations='Line lengths count visible characters with inline tags stripped. Rewrap changes line breaks only — words, order and timing are untouched; reading speed (CPS) is checked in C01/C02, not here.';
   return {analysis:a,
@@ -150,12 +189,17 @@ export function lineLengthExports(input,{fileName='',generatedAt=null}={}){
       inconsistent_facts:a.inconsistentFacts,
       caller_mismatch:a.callerMismatch,
       worst_over_by_chars:a.worstOverByChars??'',
-      clean_pct:a.cleanPct??''})),
+      clean_pct:a.cleanPct??'',long_line_count:r.longLineCount,
+      supplied_long_rows:a.suppliedLongRows,
+      rows_truncated:a.rowsTruncated,
+      total_over_by_chars:a.totalOverByChars})),
       ['cue','long_line_lengths','lines_before','lines_after','oversize_words','has_tags',
        'worst_line_chars','over_by_chars','limit_chars','cue_count',
        'long_line_pct','verdict','clean_cues','total_long_lines',
        'inconsistent_facts','caller_mismatch',
-       'worst_over_by_chars','clean_pct']),
+       'worst_over_by_chars','clean_pct','long_line_count',
+       'supplied_long_rows','rows_truncated',
+       'total_over_by_chars']),
     json:JSON.stringify({tool:'Finalora C06 Line Length Checker',fileName,
       generatedAt,...a,limitations},null,2),
     markdown:['# Finalora C06 — Line Length Report','',

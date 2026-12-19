@@ -185,7 +185,7 @@ test('round30 video lazy: export bytes pinned (fixed-input hashes; pins updated 
      width:1920,height:1080,labelMode:'index-timestamp',
      format:'image/jpeg',qualityPct:88},
     {fileName:'clip.mp4',generatedAt:at})),
-    'acb5e291672099b6e0819952a5ab4c513ded13bb746b43aa32b9e156a5c0c024');
+    '18ff2f6c4c1f2e79aad6f8aec8b995687fa1bec3ed422f2ead5dc47e4e3dc2ff');
   // Round 47 pass 46: V11 bitrate-mix guard + fuller exports changed bytes on purpose.
   assert.equal(h(encode.sizeEstimateExports(
     {durationSec:600,videoMbps:16,audioKbps:192,

@@ -185,8 +185,8 @@ test('round51: document/video scaffolds dispatch cleanup on replace',()=>{
   const doc=read('js/tools/document.js');
   const docTool=doc.slice(doc.indexOf('function docTool'),
     doc.indexOf('function checkFilesAllowEmpty'));
-  assert.equal((docTool.match(/finalora:cleanup/g)||[]).length,2,
-    'replace + reset both dispatch');
+  assert.equal((docTool.match(/finalora:cleanup/g)||[]).length,3,
+    'replace + reset + session-remove/teardown dispatch (Round 68)');
   const vid=read('js/tools/video.js');
   const videoTool=vid.slice(vid.indexOf('function videoTool'),
     vid.indexOf('function exportEnginePanel'));

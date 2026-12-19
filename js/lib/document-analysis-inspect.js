@@ -236,13 +236,26 @@ export function documentReportExports(detail,{fileName='',generatedAt=null}={}){
 const clean55=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim():'';
+// Round 68 pass 63 (D01): forged declared fields are dropped
+// whole (previously flagged but exported raw with SECRET),
+// caller sizeGiB/unscanned/declared-completeness/char-count/
+// flag/verdict copies that disagree and a sub-100-byte PDF
+// downgrade; forged name/stamp dropped in exports. Declared
+// metadata only; document text never read or exported.
 export function pdfMetadataAnalysis({pages=null,sizeBytes=null,title='',
     author='',subject='',keywords='',creator='',producer='',
     distinctSizeCount=null,scannedPages=null,
     completenessPct:callerComplete,declaredFieldCount:callerDeclared,
     bytesPerPage:callerBpp,sizeMiB:callerMiB,
     mixedPageSizes:callerMixed,presentFields:callerPresent,
-    missingFields:callerMissing,scannedPct:callerScannedPct}={}){
+    missingFields:callerMissing,scannedPct:callerScannedPct,
+    sizeGiB:callerGiB,unscannedPages:callerUnscanned,
+    declaredCompletenessPct:callerDeclaredPct,
+    titleChars:callerTitleChars,authorChars:callerAuthorChars,
+    declaredChars:callerDeclaredChars,
+    bytesPerPageMiB:callerBppMiB,creatorPresent:callerCreatorP,
+    producerPresent:callerProducerP,missingSize:callerMissingSize,
+    ...caller}={}){
   // Pass 27: counts are whole/non-negative or unknown (null) — a
   // negative size or fractional page count is never reported as a
   // measured fact; declared strings are single-line in the report.
@@ -272,11 +285,14 @@ export function pdfMetadataAnalysis({pages=null,sizeBytes=null,title='',
       ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
       ||v.length>2000
       ||/^\s*(passed|verdict)\s*:/i.test(v)));
-  const line=v=>clean55(v).slice(0,2000);
+  const line=v=>{const t=clean55(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,2000);};
   const p=whole(pages),size=whole(sizeBytes);
   let inconsistent=badWhole(pages)||badWhole(sizeBytes)
     ||badWhole(distinctSizeCount)||badWhole(scannedPages)
     ||p>1_000_000||p>0&&size===0||size>1e12||fieldBad
+    ||(p>0&&size!==null&&size<100)
     ||(p>0&&size>0&&size<p*10)
     ||(p>0&&size!==null&&size/p>268435456);
   const editable={title:line(title),author:line(author),
@@ -312,7 +328,27 @@ export function pdfMetadataAnalysis({pages=null,sizeBytes=null,title='',
     ||(callerMixed!==undefined&&callerMixed!==null
       &&callerMixed!==(distinct!==null&&distinct>1))
     ||listDiff(callerPresent,present)||listDiff(callerMissing,missing);
-  if(callerMismatch)inconsistent=true;
+  const callerMismatch63=disagree(callerGiB,
+      size===null?null:round(size/1073741824,3),0.0011)
+    ||disagree(callerUnscanned,
+      p!==null&&scanned!==null?Math.max(0,p-scanned):null,0)
+    ||disagree(callerDeclaredPct,round((present.length
+      +(line(creator)?1:0)+(line(producer)?1:0))/6*100,1),0.11)
+    ||disagree(callerTitleChars,editable.title.length,0)
+    ||disagree(callerAuthorChars,editable.author.length,0)
+    ||disagree(callerDeclaredChars,rawFields.reduce((sum,v)=>
+      sum+(typeof v==='string'?Math.min(v.length,2000):0),0),0)
+    ||disagree(callerBppMiB,p>0&&size!==null
+      ?round(size/p/1048576,3):null,0.0011)
+    ||(callerCreatorP!==undefined&&callerCreatorP!==null
+      &&callerCreatorP!==!!line(creator))
+    ||(callerProducerP!==undefined&&callerProducerP!==null
+      &&callerProducerP!==!!line(producer))
+    ||(callerMissingSize!==undefined&&callerMissingSize!==null
+      &&callerMissingSize!==(p>0&&size===null))
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller);
+  if(callerMismatch||callerMismatch63)inconsistent=true;
   const reasons=[];
   if(p===0)reasons.push('The PDF reports zero pages.');
   else if(p===null)reasons.push('Page count is unknown, so completeness per page cannot be checked.');
@@ -355,7 +391,8 @@ export function pdfMetadataAnalysis({pages=null,sizeBytes=null,title='',
       s+(typeof v==='string'?Math.min(v.length,2000):0),0),
     bytesPerPageMiB:p>0&&size!==null
       ?round(size/p/1048576,3):null,
-    inconsistentFacts:inconsistent,callerMismatch,
+    inconsistentFacts:inconsistent,
+    callerMismatch:callerMismatch||callerMismatch63,
     missingSize:p>0&&size===null,
     mixedPageSizes:distinct!==null&&distinct>1,
     verdict:p===0?'Failed — PDF reports zero pages'
@@ -367,12 +404,14 @@ export function pdfMetadataAnalysis({pages=null,sizeBytes=null,title='',
       :'Passed — metadata complete',reasons};
 }
 export function pdfMetadataExports(input,{fileName='',generatedAt=null}={}){
-  const clean=v=>clean55(v).slice(0,300);
+  const clean=v=>{const t=clean55(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=clean(fileName);
   const a=pdfMetadataAnalysis(input);
   return reportExports({title:'Finalora D01 — PDF Metadata',
     tool:'Finalora D01 PDF Metadata',fileName,
-    generatedAt:clean(generatedAt)||null,
+    generatedAt:clean(generatedAt).slice(0,80)||null,
     analysis:a,
     csv:metricCsv([['pages',a.pages],['size_bytes',a.sizeBytes],
       ['size_mib',a.sizeMiB],['size_gib',a.sizeGiB],

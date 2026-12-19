@@ -1,6 +1,9 @@
 import {el,filePicker,statusBox,progressBar,validateFiles,resultTable,dataTable,downloadBlob,downloadText,field,numInput,selectInput,textInput,formatBytes} from '../ui.js';
 import {aspectRatio,num,fileStem} from '../lib/text.js';
 import {createLazyLoader} from '../lib/load-module.js';
+import {formatLimitMB} from '../lib/format.js';
+import {sessionFiles,checkSessionFile,isSameSessionFile,
+  sessionBanner,watchToolMount} from '../lib/session-file.js';
 import {t} from '../lib/i18n.js';
 // Lazy Image Studio catalogue: registers image.* messages on import.
 // Only this studio module imports it, so it stays off the homepage graph.
@@ -232,75 +235,228 @@ function planPanel(build,stem,st,label){
     dl(()=>build().txt,'txt','text/plain;charset=utf-8'));
   return {box,show,downloads};
 }
-function imageTool(root,tool,build,{multiple=false}={}){
+// Round 68 unified playground (audio/video pattern, Round 67): one
+// in-memory session file shared across Image Studio tools. The accept
+// gate for session loads matches the picker accept exactly (.jxl
+// listed explicitly: browsers without JPEG XL decode may report no
+// image type for it, and image/* alone would grey it out before the
+// honest unsupported message can be shown). Manual picks keep their
+// established validation (size, then decode); a decodable file whose
+// type/extension fails this gate is refused honestly in the next
+// tool (blockedType banner), never silently dropped from the session.
+// Session banner copy, resolved here so every catalogue key is a
+// literal t() call in this file (orphan/placeholder scans). `seed`
+// copy is for I11, which truly needs two images: the session file is
+// offered as a starting image, never auto-loaded into a dead end.
+const IMAGE_SESSION_ACCEPT='image/*,.jxl';
+function imageSessionCopy({seed=false,blockedType=false}={}){
+  return {
+    loaded:(name,size)=>seed
+      ?t('image.session.loadedSeed',{name,size:formatBytes(size)})
+      :t('image.session.loaded',{name,size:formatBytes(size)}),
+    available:(name,size)=>seed
+      ?t('image.session.availableSeed',{name,size:formatBytes(size)})
+      :t('image.session.available',{name,size:formatBytes(size)}),
+    blocked:(name,size,limit)=>blockedType
+      ?t('image.session.blockedType',{name,size:formatBytes(size)})
+      :t('image.session.blockedTooLarge',
+        {name,size:formatBytes(size),limit}),
+    otherStudio:(name,size)=>t('image.session.otherStudio',
+      {name,size:formatBytes(size)}),
+    get privacy(){return t('image.session.privacy');},
+    get use(){return seed?t('image.session.useSeed')
+      :t('image.session.use');},
+    get switch(){return t('image.session.switch');},
+    get remove(){return t('image.session.remove');},
+    get hint(){return t('image.session.hint');},
+  };
+}
+function imageTool(root,tool,build,{multiple=false,seedOnly=false}={}){
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const bannerBox=el('div',{});
   let disposers=[],generation=0;
   const dispose=()=>{disposers.forEach(d=>{try{d();}catch{}});disposers=[];};
   // Tools that acquire extra bitmaps/object URLs while building (I13's
   // logo) register their release here so replace/reset/teardown frees
   // them too, not just the main loaded images.
   const registerDisposer=fn=>{if(typeof fn==='function')disposers.push(fn);};
-  // Route teardown: navigating away removes this tool's mount with no
-  // callback from the router, which would strand decoded bitmaps and
-  // object URLs until page unload. Watch for the mount leaving the
-  // document and dispose then; a same-batch move (still connected when
-  // the callback runs) is not a teardown.
-  if(typeof MutationObserver!=='undefined'&&document.body){
-    const watcher=new MutationObserver(()=>{
-      if(!root.isConnected){watcher.disconnect();generation++;dispose();}});
-    watcher.observe(document.body,{childList:true,subtree:true});
+  // `currentFiles` are the files built in THIS tool; the session entry
+  // is the single file shared across Image Studio. Reset unloads this
+  // tool only (banner then offers the session file again); removing
+  // from the session unloads this tool only if it shows that file. A
+  // failed pick/decode never replaces the session file, so a bad
+  // switch cannot poison other tools. `switching` marks a pick made
+  // via the banner Switch button: in the seed-only tool (I11) a plain
+  // single pick beside a seeded starting image merges as the second
+  // image, while a Switch pick replaces the starting image.
+  let currentFiles=[],loading=false,blockedReason=null,switching=false;
+  const picker=filePicker({label:multiple?t('image.common.chooseImages')
+      :t('image.common.chooseImage'),accept:IMAGE_SESSION_ACCEPT,multiple,
+    limitMB:tool.limitMB,onFiles:files=>loadPicked(files)});
+  function renderBanner(){
+    const entry=sessionFiles.get('image');
+    const state=blockedReason&&entry?'blocked'
+      :entry&&currentFiles.some(f=>isSameSessionFile(entry.file,f))
+        ?'current':'available';
+    const banner=sessionBanner({el,
+      copy:imageSessionCopy({seed:seedOnly,
+        blockedType:blockedReason==='type-mismatch'}),
+      entry,otherEntry:sessionFiles.others('image')[0]||null,state,
+      limitLabel:formatLimitMB(tool.limitMB),loading,
+      onUse:()=>{const e=sessionFiles.get('image');
+        if(e)void loadFiles([e.file],true);},
+      // Switch = open the same picker (choose or drop a replacement);
+      // the session file is replaced only after the new file decodes.
+      onSwitch:()=>{switching=true;picker.click();},
+      onRemove:removeSession});
+    bannerBox.replaceChildren(...(banner?[banner]:[]));
   }
-  root.append(filePicker({label:multiple?t('image.common.chooseImages')
-      // .jxl listed explicitly: browsers without JPEG XL decode may
-      // report no image type for it, and image/* alone would grey it
-      // out before the honest unsupported message can be shown.
-      :t('image.common.chooseImage'),accept:'image/*,.jxl',multiple,
-    limitMB:tool.limitMB,onFiles:async files=>{
-      const gen=++generation;
-      const loaded=[];
-      try{const list=validateFiles(files,{limitMB:tool.limitMB});
-        st.info(t('image.common.decoding'));
-        for(const f of list){
-          const im=await loadImage(f);
-          if(im.w*im.h>MAX_PIXELS){im.dispose();
-            throw new Error(t('image.common.errOverGuard',{name:f.name,
-              width:String(im.w),height:String(im.h),
-              mp:String(Math.round(im.w*im.h/1e6))}));}
-          loaded.push({file:f,...im});
+  function unloadTool(){
+    generation++;loading=false;currentFiles=[];blockedReason=null;
+    switching=false;dispose();out.replaceChildren();
+  }
+  function removeSession(){
+    const removed=sessionFiles.clear('image');
+    if(!removed)return;
+    // Cancel any in-flight load: it must not re-store the file the
+    // user just removed (or become the new session file unseen).
+    generation++;loading=false;blockedReason=null;switching=false;
+    // Removing a file this tool is showing unloads the tool too; a
+    // different build here (e.g. a multi-file pick that never became
+    // the session file) stays.
+    if(currentFiles.some(f=>isSameSessionFile(removed.file,f)))
+      unloadTool();
+    renderBanner();
+    st.info(t('image.session.removed',{name:removed.name}));
+  }
+  async function loadFiles(files,fromSession){
+    const gen=++generation;loading=true;blockedReason=null;renderBanner();
+    const loaded=[];
+    try{
+      let list;
+      if(fromSession){
+        // Per-tool limit + accept gate, exactly as this tool's picker:
+        // a session file over this tool's cap (I05/I14: 25 MB vs
+        // 50 MB elsewhere) or of a type this tool cannot open is
+        // refused honestly and stays in the session for other tools
+        // (blocked banner), never evicted.
+        const [file]=files;
+        const check=checkSessionFile(file,{limitMB:tool.limitMB,
+          accept:IMAGE_SESSION_ACCEPT});
+        if(!check.ok){
+          if(check.reason==='too-large'||check.reason==='type-mismatch'){
+            blockedReason=check.reason;
+            throw new Error(check.reason==='too-large'
+              ?t('image.session.blockedTooLarge',{name:file.name,
+                size:formatBytes(file.size),
+                limit:formatLimitMB(tool.limitMB)})
+              :t('image.session.blockedType',{name:file.name,
+                size:formatBytes(file.size)}));
+          }
+          validateFiles(files,{limitMB:tool.limitMB}); // throws its message
         }
-        if(gen!==generation){loaded.forEach(i=>i.dispose());return;}
-        dispose();disposers=loaded.map(i=>i.dispose);
-        const container=el('div',{});
-        out.replaceChildren(container);
-        st.ok(t('image.common.loadedStatus',{count:list.length}));
-        // Round 36: a file claiming JPEG XL that decoded gets a
-        // signature-verified decode-only note (or an honest mismatch
-        // warning for a renamed file) above the tool output.
-        for(const im of loaded){
-          if(!claimsJxl(im.file))continue;
-          const verdict=await classifyJxl(im.file,true);
-          if(gen!==generation)return; // superseded; new pick owns UI
-          if(verdict?.status==='decoded')
-            container.append(el('p',{role:'status',
-              class:'status ok'},t('image.common.jxlDecodedNote')));
-          else if(verdict?.status==='signature-mismatch')
-            container.append(el('p',{role:'status',
-              class:'status warn'},
-              t('image.common.jxlSignatureMismatch',
-                {name:im.file.name})));
-        }
-        // Awaited (Round 28): handlers lazy-load their analysis group
-        // first, so a build failure must still land in the catch below
-        // as a status error, not an unhandled rejection.
-        await build({loaded,out:container,st,registerDisposer});
-      }catch(e){
-        // A failure part-way through a multi-file pick must release the
-        // bitmaps/object URLs already decoded, not leak them.
-        loaded.forEach(i=>{try{i.dispose();}catch{/* already released */}});
-        if(gen===generation)st.error(e.message);
+        list=[file];
+      }else list=validateFiles(files,{limitMB:tool.limitMB});
+      st.info(fromSession
+        ?t('image.session.loading',{name:list[0].name})
+        :t('image.common.decoding'));
+      for(const f of list){
+        const im=await loadImage(f);
+        if(im.w*im.h>MAX_PIXELS){im.dispose();
+          throw new Error(t('image.common.errOverGuard',{name:f.name,
+            width:String(im.w),height:String(im.h),
+            mp:String(Math.round(im.w*im.h/1e6))}));}
+        loaded.push({file:f,...im});
       }
-    }}),st.box,out,
-    el('button',{class:'btn ghost',onclick:()=>{generation++;dispose();out.replaceChildren();st.clear();}},t('image.common.reset')));
+      if(gen!==generation){loaded.forEach(i=>i.dispose());return;}
+      // Only files that validated AND decoded become the session
+      // file, and only a single-file load sets it: the session holds
+      // one file, so a multi-file pick (or I11's seeded pair) leaves
+      // the existing session file untouched rather than silently
+      // promoting the first pick. I05/I14 work with one image, so a
+      // single pick there seeds the session like any single tool.
+      if(list.length===1)sessionFiles.set('image',list[0]);
+      currentFiles=[...list];loading=false;
+      // A multi-file build that does not include the session file
+      // must not resurrect a plain "Use" offer for a session file
+      // this tool already cannot open (over its cap / wrong type):
+      // keep the blocked banner until Switch/Remove/Reset.
+      if(list.length>1){
+        const entry=sessionFiles.get('image');
+        if(entry&&!currentFiles.some(
+            f=>isSameSessionFile(entry.file,f))){
+          const check=checkSessionFile(entry.file,
+            {limitMB:tool.limitMB,accept:IMAGE_SESSION_ACCEPT});
+          if(!check.ok&&(check.reason==='too-large'
+              ||check.reason==='type-mismatch'))
+            blockedReason=check.reason;
+        }
+      }
+      dispose();disposers=loaded.map(i=>i.dispose);
+      const container=el('div',{});
+      out.replaceChildren(container);
+      renderBanner();
+      st.ok(t('image.common.loadedStatus',{count:list.length}));
+      // Round 36: a file claiming JPEG XL that decoded gets a
+      // signature-verified decode-only note (or an honest mismatch
+      // warning for a renamed file) above the tool output.
+      for(const im of loaded){
+        if(!claimsJxl(im.file))continue;
+        const verdict=await classifyJxl(im.file,true);
+        if(gen!==generation)return; // superseded; new pick owns UI
+        if(verdict?.status==='decoded')
+          container.append(el('p',{role:'status',
+            class:'status ok'},t('image.common.jxlDecodedNote')));
+        else if(verdict?.status==='signature-mismatch')
+          container.append(el('p',{role:'status',
+            class:'status warn'},
+            t('image.common.jxlSignatureMismatch',
+              {name:im.file.name})));
+      }
+      // Awaited (Round 28): handlers lazy-load their analysis group
+      // first, so a build failure must still land in the catch below
+      // as a status error, not an unhandled rejection.
+      await build({loaded,out:container,st,registerDisposer});
+    }catch(e){
+      // A failure part-way through a multi-file pick must release the
+      // bitmaps/object URLs already decoded, not leak them. The
+      // previous build and the session file stay untouched.
+      loaded.forEach(i=>{try{i.dispose();}catch{/* already released */}});
+      if(gen===generation){loading=false;renderBanner();st.error(e.message);}
+    }
+  }
+  function loadPicked(files){
+    const wasSwitching=switching;switching=false;
+    // Seed-only tool with a starting image loaded: one more plain
+    // pick is the second image to compare, not a replacement.
+    if(seedOnly&&!wasSwitching&&currentFiles.length===1
+        &&files?.length===1
+        &&!isSameSessionFile(files[0],currentFiles[0]))
+      return loadFiles([currentFiles[0],files[0]],false);
+    return loadFiles(files,false);
+  }
+  root.append(bannerBox,picker,st.box,out,
+    el('button',{class:'btn ghost',
+      onclick:()=>{unloadTool();renderBanner();st.clear();}},
+      t('image.common.reset')));
+  renderBanner();
+  // Auto-load the session file once the mount is actually in the
+  // document (the router renders detached, then swaps) — except in
+  // the seed-only tool, where the banner honestly offers it as a
+  // starting image instead. Teardown: navigating away removes this
+  // mount with no router callback, which would strand decoded
+  // bitmaps and object URLs until page unload; dispose then. The
+  // session File itself is not disposed — it is the shared copy the
+  // next Image Studio tool auto-loads.
+  watchToolMount(root,{
+    onConnected:()=>{
+      const entry=sessionFiles.get('image');
+      if(entry&&!seedOnly&&!currentFiles.length)
+        void loadFiles([entry.file],true);
+      else renderBanner();
+    },
+    onTeardown:()=>{generation++;loading=false;dispose();},
+  });
 }
 const previewOf=(c,label)=>{c.className='media-preview';c.setAttribute('role','img');c.setAttribute('aria-label',label||t('image.common.previewAria'));return c;};
 const thumb=(im,max=720)=>previewOf(drawTo(im.source,Math.min(max,im.w),Math.min(max,im.w)*im.h/im.w));
@@ -589,13 +745,18 @@ const loadEncodeBuilds=createLazyLoader(()=>import('./image-encode.js'));
 const loadGeometryBuilds=createLazyLoader(()=>import('./image-geometry.js'));
 const loadInspectBuilds=createLazyLoader(()=>import('./image-inspect.js'));
 const loadComposeBuilds=createLazyLoader(()=>import('./image-compose.js'));
-const lazyTool=(loadBuilds,loadGroupAnalysis,id,multiple=false)=>
+// seedOnly (I11 only): the tool truly needs two images, so the
+// session file seeds it as a starting image via the banner instead
+// of auto-loading. I05/I14 are multiple but work with one image, so
+// they auto-load the session file as their only image.
+const lazyTool=(loadBuilds,loadGroupAnalysis,id,multiple=false,
+    seedOnly=false)=>
   (r,tool)=>imageTool(r,tool,async ctx=>{
     loadGroupAnalysis().catch(()=>{/* surfaced by the build itself */});
     const m=await loadAnalysis(loadBuilds,ctx.out);
     if(!m)return;
     await m.builds['build'+id](ctx);
-  },{multiple});
+  },{multiple,seedOnly});
 export const imageTools={
 I01:lazyTool(loadEncodeBuilds,loadEncodeMath,'I01'),
 I02:lazyTool(loadEncodeBuilds,loadEncodeMath,'I02'),
@@ -607,7 +768,7 @@ I07:lazyTool(loadInspectBuilds,loadInspectMath,'I07'),
 I08:lazyTool(loadInspectBuilds,loadInspectMath,'I08'),
 I09:lazyTool(loadGeometryBuilds,loadGeometry,'I09'),
 I10:lazyTool(loadInspectBuilds,loadInspectMath,'I10'),
-I11:lazyTool(loadInspectBuilds,loadInspect,'I11',true),
+I11:lazyTool(loadInspectBuilds,loadInspect,'I11',true,true),
 I12:lazyTool(loadGeometryBuilds,loadGeometry,'I12'),
 I13:lazyTool(loadComposeBuilds,loadCompose,'I13'),
 I14:lazyTool(loadComposeBuilds,loadCompose,'I14',true),

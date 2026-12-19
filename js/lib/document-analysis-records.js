@@ -400,13 +400,28 @@ const oneLine34=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const clean49=v=>String(v??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
 const badStr49=v=>v!==undefined&&v!==null
   &&(typeof v!=='string'||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v));
+// Round 68 pass 63 (D10): forged/traversal names, labels
+// and types are dropped whole (previously flagged but
+// exported raw with SECRET), caller remaining/MiB/sized/
+// pct/type-count/verdict copies that disagree downgrade
+// (previously Ready), and file/check lists are bounded
+// with true counts in analysis and exports.
 export function docChecklistAnalysis({files=[],items=[],
     done:callerDone=null,total:callerTotal=null,
     completePct:callerPct=null,fileCount:callerFiles=null,
-    totalBytes:callerBytes=null}={}){
+    totalBytes:callerBytes=null,remainingCount:callerRemaining=null,
+    totalMiB:callerMiB=null,sizedFiles:callerSized=null,
+    unsizedFiles:callerUnsized=null,remainingPct:callerRemPct=null,
+    fileTypeCount:callerTypes=null,donePct:callerDonePct=null,
+    sizedPct:callerSizedPct=null,zeroBytePct:callerZeroPct=null,
+    averageBytes:callerAvg=null,emptyLabels:callerEmpty=null,
+    unnamedFiles:callerUnnamed=null,...caller}={}){
   let inconsistent=!Array.isArray(files)||!Array.isArray(items)
     ||(Array.isArray(files)&&files.length>10000)
     ||(Array.isArray(items)&&items.length>10000);
+  const clean63=(v,cap)=>{const t=clean49(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,cap);};
   const fileRows=(Array.isArray(files)?files:[]).map(f=>{
     const raw=numOrNull(f?.size??f?.sizeBytes);
     if(raw!==null&&(raw<0||raw!==Math.floor(raw)
@@ -417,18 +432,24 @@ export function docChecklistAnalysis({files=[],items=[],
       inconsistent=true;
     if(badStr49(f?.name)||badStr49(f?.type)
       ||(typeof f?.name==='string'&&(f.name.trim().length>255
-        ||/^\s*(passed|verdict)\s*:/i.test(f.name))))
+        ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(f.name)
+        ||/(^|[\\/])\.\.([\\/]|$)/.test(f.name)))
+      ||(typeof f?.type==='string'
+        &&/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(f.type)))
       inconsistent=true;
-    return {name:clean49(f?.name),
+    return {name:clean63(f?.name,255),
       sizeBytes:raw!==null&&raw>=0?Math.floor(raw):null,
-      type:clean49(f?.type)};});
+      type:clean63(f?.type,80)};});
   const checks=(Array.isArray(items)?items:[]).map(i=>{
     if(i?.done!==true&&i?.done!==false)inconsistent=true;
     if(badStr49(i?.label)
       ||(typeof i?.label==='string'&&(i.label.trim().length>240
-        ||/^\s*(passed|verdict)\s*:/i.test(i.label))))
+        ||/^\s*(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(i.label))))
       inconsistent=true;
-    return {label:clean49(i?.label),done:i?.done===true};});
+    return {label:clean63(i?.label,240),done:i?.done===true};});
   const done=checks.filter(i=>i.done).length;
   const remaining=checks.filter(i=>!i.done).map(i=>i.label);
   const dupOf=rows=>{const seen=new Set(),dups=[];
@@ -464,12 +485,36 @@ export function docChecklistAnalysis({files=[],items=[],
     reasons.push(`Zero-byte file(s): ${brief(zeroByteFiles)} — an empty file is unlikely to be the intended document.`);
   if(inconsistent)
     reasons.push('Some supplied facts were malformed or implausible (non-list files/items, non-boolean done flags, non-numeric/control-bearing names or labels, or negative/fractional/absurd sizes); totals use whole non-negative bytes only.');
+  const dis63=(v,d,tol=0)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
   const callerMismatch=(callerDone!==null&&callerDone!==done)
     ||(callerTotal!==null&&callerTotal!==checks.length)
     ||(callerFiles!==null&&callerFiles!==fileRows.length)
     ||(callerBytes!==null&&callerBytes!==totalBytes)
     ||(callerPct!==null&&checks.length>0
-      &&Math.abs(callerPct-done/checks.length*100)>0.05);
+      &&Math.abs(callerPct-done/checks.length*100)>0.05)
+    ||dis63(callerRemaining,remaining.length)
+    ||dis63(callerMiB,totalBytes===null?null
+      :round(totalBytes/1048576,3),0.0011)
+    ||dis63(callerSized,sized.length)
+    ||dis63(callerUnsized,fileRows.length-sized.length)
+    ||dis63(callerRemPct,checks.length
+      ?round(remaining.length/checks.length*100,1):null,0.11)
+    ||dis63(callerTypes,new Set(fileRows.map(f=>f.type.toLowerCase())
+      .filter(Boolean)).size)
+    ||dis63(callerDonePct,checks.length
+      ?round(done/checks.length*100,1):null,0.11)
+    ||dis63(callerSizedPct,fileRows.length
+      ?round(sized.length/fileRows.length*100,1):null,0.11)
+    ||dis63(callerZeroPct,fileRows.length
+      ?round(zeroByteFiles.length/fileRows.length*100,1):null,0.11)
+    ||dis63(callerAvg,totalBytes!==null&&fileRows.length
+      ?round(totalBytes/fileRows.length,1):null,0.11)
+    ||dis63(callerEmpty,emptyLabels)
+    ||dis63(callerUnnamed,unnamedFiles)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller);
   if(callerMismatch){inconsistent=true;
     reasons.push('Caller done/total/percent/file/byte copies disagreed with the derived checklist rows; derived values win.');}
   const flawed=inconsistent||duplicates.length||emptyLabels
@@ -481,15 +526,20 @@ export function docChecklistAnalysis({files=[],items=[],
       :'Ready — every check ticked for the listed files';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: all ${checks.length} check(s) ticked for ${fileRows.length} listed file(s)${totalBytes!==null?` (${totalBytes} bytes total)`:''}, with no duplicate or empty labels.`);
-  return {fileCount:fileRows.length,files:fileRows,totalBytes,
+  return {fileCount:fileRows.length,files:fileRows.slice(0,500),
+    filesTruncated:fileRows.length>500,
+    checksTruncated:checks.length>500,totalBytes,
     averageBytes:totalBytes!==null&&fileRows.length
       ?round(totalBytes/fileRows.length,1):null,
     largestFile:largest?{name:largest.name,sizeBytes:largest.sizeBytes,
       sharePct:totalBytes?round(largest.sizeBytes/totalBytes*100,1):null}:null,
-    total:checks.length,done,remainingCount:remaining.length,remaining,
+    total:checks.length,done,remainingCount:remaining.length,
+    remaining:remaining.slice(0,500),
     completePct:checks.length?round(done/checks.length*100,1):0,
-    duplicateLabels:duplicates,duplicateFiles,emptyLabels,
-    unnamedFiles,zeroByteFiles,inconsistentFacts:!!inconsistent,callerMismatch,
+    duplicateLabels:duplicates.slice(0,100),
+    duplicateFiles:duplicateFiles.slice(0,100),emptyLabels,
+    unnamedFiles,zeroByteFiles:zeroByteFiles.slice(0,100),
+    inconsistentFacts:!!inconsistent,callerMismatch,
     totalMiB:totalBytes===null?null:round(totalBytes/1048576,3),
     sizedFiles:sized.length,unsizedFiles:fileRows.length-sized.length,
     remainingPct:checks.length
@@ -501,12 +551,14 @@ export function docChecklistAnalysis({files=[],items=[],
       ?round(sized.length/fileRows.length*100,1):null,
     zeroBytePct:fileRows.length
       ?round(zeroByteFiles.length/fileRows.length*100,1):null,
-    checks,verdict,reasons};
+    checks:checks.slice(0,500),verdict,reasons};
 }
 export function docChecklistExports(input,{generatedAt=null}={}){
   const a=docChecklistAnalysis(input);
   generatedAt=typeof generatedAt==='string'
-    ?clean49(generatedAt)||null:null;
+    ?(()=>{const t=clean49(generatedAt);
+      return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(t)?null:t.slice(0,80)||null;})():null;
   const limitations='A ticked box is your attestation, not a measurement: Finalora did not open the listed files to verify metadata, fonts, page order or backups.';
   const base=reportExports({title:'Finalora D10 — Document Publishing Checklist',
     tool:'Finalora D10 Document Publishing Checklist',generatedAt,analysis:a,
@@ -547,5 +599,6 @@ export function docChecklistExports(input,{generatedAt=null}={}){
     fileTypeCount:a.fileTypeCount,donePct:a.donePct,
     sizedPct:a.sizedPct,zeroBytePct:a.zeroBytePct,
     verdict:a.verdict,reasons:a.reasons,files:a.files,checks:a.checks,
+    filesTruncated:a.filesTruncated,checksTruncated:a.checksTruncated,
     limitations},null,2)};
 }

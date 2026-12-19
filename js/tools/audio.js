@@ -92,6 +92,7 @@ const audioSessionCopy={
   get use(){return t('audio.session.use');},
   get switch(){return t('audio.session.switch');},
   get remove(){return t('audio.session.remove');},
+  get hint(){return t('audio.session.hint');},
 };
 function audioTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
@@ -122,7 +123,7 @@ function audioTool(root,tool,build,intro){
       :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
         ?'current':'available';
     const banner=sessionBanner({el,copy:audioSessionCopy,entry,
-      otherEntry:sessionFiles.get('video'),state,
+      otherEntry:sessionFiles.others('audio')[0]||null,state,
       limitLabel:formatLimitMB(tool.limitMB),loading,
       onUse:()=>{const e=sessionFiles.get('audio');
         if(e)void loadFile(e.file,true);},

@@ -45,9 +45,20 @@ export function pickTrialUnder(trials,targetBytes){
 // transparent pixels; missing alpha facts stay unknown, not Ready),
 // single-line source type/name, passed-reason on Ready.
 const oneLine35=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
+// Round 68 pass 63 (I02): a sub-16px frame, a forged/non-
+// image source type, partial alpha counts that cannot prove
+// the flag, and caller aspect/opaque/sampled/recommended/
+// same-as-source/verdict copies that disagree downgrade
+// (previously Ready); forged name/stamp dropped in exports.
 export function imageConversionPlan({width,height,sizeBytes=null,
     sourceType='',alpha=null,pixels:callerPixels=null,
-    megapixels:callerMp=null,bytesPerPixel:callerBpp=null}={}){
+    megapixels:callerMp=null,bytesPerPixel:callerBpp=null,
+    aspectDecimal:callerAspect=null,opaquePercent:callerOpaque=null,
+    alphaSampledPixels:callerSampled=null,
+    recommendedFormats:callerRecommended=null,
+    sameAsSourceFormats:callerSame=null,
+    hasAlpha:callerHasAlpha=null,alphaKnown:callerAlphaKnown=null,
+    ...caller}={}){
   const wRaw=finite(width,'width'),hRaw=finite(height,'height');
   const w=Math.floor(wRaw),h=Math.floor(hRaw);
   if(w<1||h<1)throw new Error('Image dimensions must be positive.');
@@ -68,9 +79,16 @@ export function imageConversionPlan({width,height,sizeBytes=null,
   let bytes=numOrNull(sizeBytes);
   if(bytes!==null&&(bytes<=0||bytes!==Math.floor(bytes))){
     inconsistent=true;bytes=bytes>0?Math.floor(bytes):null;}
-  const src=(typeof sourceType==='string'?sourceType:'')
+  let src=(typeof sourceType==='string'?sourceType:'')
     .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().toLowerCase().slice(0,80)||null;
+  const tinyFrame=w<16||h<16;
+  if(tinyFrame)inconsistent=true;
+  if(src&&(/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/
+      .test(src)||!/^image\/[a-z0-9.+-]+$/.test(src))){
+    inconsistent=true;
+    const m=/^image\/[a-z0-9.+-]+/.exec(src);
+    src=m?m[0]:null;}
   if(bytes!==null&&(bytes<Math.max(16,w*h/1000)
     ||bytes>w*h*64||bytes>8589934592))inconsistent=true;
   // Alpha facts: counts win over percents win over the caller flag.
@@ -106,6 +124,15 @@ export function imageConversionPlan({width,height,sizeBytes=null,
   }
   if(alpha&&typeof alpha.hasAlpha==='boolean'&&hasAlpha!==null
       &&alpha.hasAlpha!==hasAlpha)inconsistent=true;
+  const partialCounts=[tCount,trCount,oCount]
+    .filter(v=>v!==null).length;
+  if(partialCounts>0&&partialCounts<3){
+    if((tCount??0)+(trCount??0)>0&&hasAlpha!==true){
+      hasAlpha=true;alphaKnown=sampled!==null;}
+    if(alpha?.hasAlpha===false&&(tCount??0)+(trCount??0)>0)
+      inconsistent=true;
+    if(oCount!==null&&tCount===null&&trCount===null
+      &&sampled!==null&&oCount>sampled)inconsistent=true;}
   if(alpha&&['transparent','translucent','opaque','sampled',
       'transparentPercent','translucentPercent'].some(k=>
       alpha[k]!==undefined&&alpha[k]!==null
@@ -129,6 +156,25 @@ export function imageConversionPlan({width,height,sizeBytes=null,
   ].map(f=>({...f,sameAsSource:src===f.format,
     recommended:hasAlpha||!alphaKnown?f.preservesAlpha
       :f.format!=='image/png'}));
+  const dis63=(v,d,tol=0.0011)=>v!==null&&v!==undefined
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const listDiff63=(v,d)=>v!==null&&v!==undefined
+    &&(!Array.isArray(v)||v.length!==d.length
+      ||v.some((x,i)=>x!==d[i]));
+  const callerMismatch63=dis63(callerAspect,round(w/h,4))
+    ||dis63(callerOpaque,tPct!==null&&trPct!==null
+      ?round(100-tPct-trPct,1):null,0.11)
+    ||dis63(callerSampled,sampled,0)
+    ||listDiff63(callerRecommended,
+      formats.filter(f=>f.recommended).map(f=>f.label))
+    ||listDiff63(callerSame,
+      formats.filter(f=>f.sameAsSource).map(f=>f.label))
+    ||(callerHasAlpha!==null&&callerHasAlpha!==hasAlpha)
+    ||(callerAlphaKnown!==null&&callerAlphaKnown!==alphaKnown)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller);
+  if(callerMismatch63)inconsistent=true;
   const reasons=[];
   if(hasAlpha)reasons.push(`Transparency in sampled pixels (${tPct??'?'}% fully transparent, ${trPct??'?'}% translucent) — JPEG would flatten it onto white.`);
   else if(!alphaKnown)
@@ -156,16 +202,22 @@ export function imageConversionPlan({width,height,sizeBytes=null,
     recommendedFormats:formats.filter(f=>f.recommended).map(f=>f.label),
     sameAsSourceFormats:formats.filter(f=>f.sameAsSource)
       .map(f=>f.label),
-    inconsistentFacts:inconsistent,callerMismatch,verdict,reasons};
+    inconsistentFacts:inconsistent,tinyFrame,
+    orientation:w>h?'landscape':w<h?'portrait':'square',
+    rgbaMiB:round(w*h*4/1048576,3),
+    sizeMiB:bytes!==null?round(bytes/1048576,3):null,
+    callerMismatch:callerMismatch||callerMismatch63,verdict,reasons};
 }
 
 export function imageConversionExports(input,{fileName='',generatedAt=null}={}){
   const a=imageConversionPlan(input);
-  const clean56=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim():'';
+  const clean56=v=>{if(typeof v!=='string')return '';
+    const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=clean56(fileName);
-  generatedAt=clean56(generatedAt)||null;
+  generatedAt=clean56(generatedAt).slice(0,80)||null;
   const limitations='Transparency is measured on sampled pixels (downscaled scan), so a few transparent pixels in a large image can be missed. Output size is known only from a measured encode (the live trial encode in the tool), never estimated here.';
   return {analysis:a,
     csv:toCsv(a.formats.map(f=>({format:f.label,lossy:f.lossy,
@@ -181,13 +233,17 @@ export function imageConversionExports(input,{fileName='',generatedAt=null}={}){
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict,
       caller_mismatch:a.callerMismatch,pixels:a.pixels,
       opaque_percent:a.opaquePercent??'',
-      recommended_formats:a.recommendedFormats.join(' ')})),
+      recommended_formats:a.recommendedFormats.join(' '),
+      tiny_frame:a.tinyFrame,orientation:a.orientation,
+      rgba_mib:a.rgbaMiB,size_mib:a.sizeMiB??'',
+      aspect_decimal:a.aspectDecimal})),
       ['format','lossy','preserves_alpha','recommended','same_as_source',
        'note','source_type','width','height','megapixels','size_bytes',
        'bytes_per_pixel','has_alpha','alpha_known','transparent_percent',
        'translucent_percent','alpha_sampled_pixels','inconsistent_facts',
        'verdict','caller_mismatch','pixels','opaque_percent',
-       'recommended_formats']),
+       'recommended_formats','tiny_frame','orientation','rgba_mib',
+       'size_mib','aspect_decimal']),
     markdown:['# Finalora I02 — Conversion Plan','',
       `- File: ${mdSafe(fileName)}`,`- Generated: ${generatedAt||'—'}`,
       `- Source: ${a.sourceType||'unknown'} · ${a.width}×${a.height} (${a.megapixels} MP)`,

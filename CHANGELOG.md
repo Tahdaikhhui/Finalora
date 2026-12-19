@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.x — Live through Round 66 (SW v49); Round 67 local, pending push
+## 1.1.x — Live through Round 67 (SW v50); Round 68 local, pending push
+
+### Round 68 (playground all studios + pre-file hint + design/tool pass 63; local, pending push)
+- **Playground extended to all six studios:** Image, Caption, Document and Delivery join Audio/Video — one in-memory session file per studio, auto-loaded across that studio's tools (seed-only where a tool genuinely needs two files: I11 compare, C11 merge; pair-gated D02 merge/E10; type/limit/empty gates honest, blocked files stay in session). Memory only, never uploaded/saved, lost on reload. +64 catalogue keys (total 3,604→**3,668**). Lazy targets re-baselined for wiring+catalogue (caption 45,300, document 44,200, delivery 51,200 measured; 55,000 budgets untouched).
+- **Pre-file hint (Round 67 live-QA gap):** tool pages now state before any file is chosen: "Upload once — a file you choose here stays available across {studio} tools in this tab… Memory only." Round 67 live QA v50 recorded: renames V06/A10/C10/E02 PASS, dock shrink/restore PASS, homepage/toast PASS; ledger **20/100** honest.
+- **Design pass 63:** `.skeleton` loading tray joins grouped material triple (14th member); CSS 12,851→**12,855 gzip-9, margin 345** vs 13,200 guard; worst essential UI contrast 4.71:1.
+- **Tool deepening pass 63 (A03/V07/C06/E09/D01/D10/I02):** derived-not-trusted, hostile downgrade, forged/bidi dropped, bounded lists true counts, fuller exports, text/SECRET never exported. No new keys from this pass; five export-hash pins + two CSV-header pins updated.
+- Integration: `SW_VERSION` v50→v51. Tests **1738/1738**. Compliance **79/8/0** unchanged. No push made in Round 68 (parent pushes live, then QA playground per studio + hint).
 
 ### Round 67 (unified playground + honest names + dock scroll-state + CSS compaction/design/tool pass 62; local, pending push)
 - **Unified Playground (Hope priority):** one in-memory session file per studio for Audio Lab and Video Lab — choose a file in any of the 24 audio/video tools and it auto-loads in the other same-studio tools without re-uploading, with a clear loaded-file banner (name/size/studio), Switch/Remove/Use-this-file, per-tool cap gate, and studio isolation. Memory only: never uploaded, never written to disk/OPFS/storage, lost on reload/tab close (stated in banner). Session updates only after validation + successful decode; Remove cancels in-flight loads. +20 catalogue keys (audio 367→377, video 393→403; total 3,584→**3,604**). Node/source-verified; live file-operation QA pending after push.

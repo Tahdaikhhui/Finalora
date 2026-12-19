@@ -93,7 +93,7 @@ test('C06 line length: txt export, clean/no-cue reasons',()=>{
   assert.match(clean.analysis.verdict,/^Passed/);
   assert.ok(clean.analysis.reasons.some(r=>/no rewrap is needed/.test(r)));
   assert.equal(clean.csv.trim(),
-    'cue,long_line_lengths,lines_before,lines_after,oversize_words,has_tags,worst_line_chars,over_by_chars,limit_chars,cue_count,long_line_pct,verdict,clean_cues,total_long_lines,inconsistent_facts,caller_mismatch,worst_over_by_chars,clean_pct'); // Round 56 pass 55: fuller C06 export columns
+    'cue,long_line_lengths,lines_before,lines_after,oversize_words,has_tags,worst_line_chars,over_by_chars,limit_chars,cue_count,long_line_pct,verdict,clean_cues,total_long_lines,inconsistent_facts,caller_mismatch,worst_over_by_chars,clean_pct,long_line_count,supplied_long_rows,rows_truncated,total_over_by_chars'); // Round 68 pass 63 // Round 56 pass 55: fuller C06 export columns
   assert.match(clean.txt,/Finalora C06/);
   assert.match(clean.txt,/never cue text/);
   const none=lineLengthExports({cueCount:0,maxLine:42,long:[]});

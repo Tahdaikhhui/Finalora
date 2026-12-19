@@ -174,6 +174,10 @@ export function frameExtractExports(input,{fileName='',generatedAt=null}={}){
       `Output: ${a.outputWidth}x${a.outputHeight} ${a.format} (${a.outputMegapixels} MP, ${a.areaScalePct}% of source area, ${a.outputRgbaMiB} MiB RGBA)`],
     limitations:'Browser seeking is approximate (keyframe/container dependent), so the extracted frame can differ from the exact frame at this timestamp. The frame index is arithmetic at the declared fps, not a decoded-frame count.'});
 }
+// Round 68 pass 63 (V07): caller coverage/window/interval/
+// empty-cell/filled/distinct/verdict copies that disagree
+// and a JPEG quality on a PNG sheet downgrade (previously
+// Ready); forged/bidi name/stamp dropped whole in exports.
 // Round 53 pass 52 (V07): caller row/sheet/cell/sample-time copies
 // that disagree with the derived grid, an extreme strip frame
 // (over 32:1, as V05) and a fractional JPEG quality downgrade
@@ -184,7 +188,13 @@ export function contactSheetAnalysis({durationSec,count,cols=4,
     format='image/jpeg',qualityPct=null,rows:callerRows=null,
     sheetWidth:callerSheetW=null,sheetHeight:callerSheetH=null,
     cellWidth:callerCellW=null,cellHeight:callerCellH=null,
-    times:callerTimes=null}={}){
+    times:callerTimes=null,coveragePct:callerCoverage=null,
+    windowSec:callerWindow=null,intervalSec:callerInterval=null,
+    emptyCells:callerEmpty=null,filledPct:callerFilled=null,
+    distinctSampleTimes:callerDistinct=null,
+    sheetMegapixels:callerMp=null,labelHeightPx:callerLabelH=null,
+    tooLarge:callerTooLarge=null,upscaled:callerUpscaled=null,
+    ...caller}={}){
   // Round 38 pass 37: fractional count/cols/dims (width previously
   // rounded UP), an absurd duration (1e12 s passed Ready) and an
   // out-of-range quality are inconsistent facts; label/format enums
@@ -254,9 +264,26 @@ export function contactSheetAnalysis({durationSec,count,cols=4,
     ||(Array.isArray(callerTimes)
       &&(callerTimes.length!==n||callerTimes.some((t,i)=>
         typeof t!=='number'||Math.abs(t-times[i])>0.001)));
-  if(callerMismatch)inconsistent=true;
   const tooLarge=sheetW*sheetH>64*1024*1024;
   const emptyCells=rows*cl-n;
+  const dis63=(v,d,tol=0.011)=>v!==null&&v!==undefined
+    &&(typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  const callerMismatch63=dis63(callerCoverage,round(b0-a0,1),0.11)
+    ||dis63(callerWindow,round(span,3),0.0011)
+    ||dis63(callerInterval,round(span/n,3),0.0011)
+    ||dis63(callerEmpty,emptyCells,0)
+    ||dis63(callerFilled,round(n/(rows*cl)*100,1),0.11)
+    ||dis63(callerDistinct,distinctTimes,0)
+    ||dis63(callerMp,round(sheetW*sheetH/1e6,2))
+    ||dis63(callerLabelH,labelH,0)
+    ||(callerTooLarge!==null&&callerTooLarge!==tooLarge)
+    ||(callerUpscaled!==null&&callerUpscaled!==upscaled)
+    ||['verdict','reasons','inconsistentFacts','callerMismatch']
+      .some(k=>k in caller)
+    ||(qualityPct!==null&&qualityPct!==undefined
+      &&format==='image/png');
+  if(callerMismatch||callerMismatch63)inconsistent=true;
   const reasons=[`${n} frames sampled every ${round(span/n,2)}s across ${a0}%-${b0}% of the ${round(d,2)}s video (window centre of each slice, so intro/outro edges are not sampled exactly).`,
     `Sheet is ${sheetW}x${sheetH} (${cl} columns x ${rows} rows of ${cellW}x${cellH} cells${labelH?' plus 22px labels':', no labels'}).`];
   if(emptyCells)reasons.push(`The last row has ${emptyCells} empty cell(s) — ${n} frames do not fill a ${cl}-column grid exactly.`);
@@ -289,7 +316,8 @@ export function contactSheetAnalysis({durationSec,count,cols=4,
     durationMinutes:round(d/60,3),distinctSampleTimes:distinctTimes,
     duplicateSampleTimes:n-distinctTimes,upscaled,
     sourceAspect:round(w/h,4),
-    stripAspect,callerMismatch,cellPixels:cellW*cellH,
+    stripAspect,callerMismatch:callerMismatch||callerMismatch63,
+    cellPixels:cellW*cellH,
     sheetAspect:round(sheetW/sheetH,4),
     sourceMegapixels:round(w*h/1e6,2),
     inconsistentFacts:inconsistent,
@@ -301,12 +329,14 @@ export function contactSheetAnalysis({durationSec,count,cols=4,
       :'Ready — contact sheet plan fits',reasons};
 }
 export function contactSheetExports(input,{fileName='',generatedAt=null}={}){
-  const strip=strictLine49;
+  const strip=v=>{const t=strictLine49(v);
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,255);};
   fileName=strip(fileName);
   const a=contactSheetAnalysis(input);
   return reportExports({title:'Finalora V07 — Contact Sheet',
     tool:'Finalora V07 Contact Sheet',fileName,
-    generatedAt:strip(generatedAt)||null,analysis:a,
+    generatedAt:strip(generatedAt).slice(0,80)||null,analysis:a,
     csv:toCsv(a.times.map((t,i)=>({frame:i+1,timestamp_sec:t,
       pct_of_video:round(t/a.durationSec*100,2),
       row:Math.floor(i/a.cols)+1,column:i%a.cols+1,
@@ -318,13 +348,17 @@ export function contactSheetExports(input,{fileName='',generatedAt=null}={}){
       sheet_rgba_mib:a.sheetRgbaMiB,upscaled:a.upscaled,
       strip_aspect:a.stripAspect,caller_mismatch:a.callerMismatch,
       cell_pixels:a.cellPixels,sheet_aspect:a.sheetAspect,
-      source_aspect:a.sourceAspect})),
+      source_aspect:a.sourceAspect,coverage_pct:a.coveragePct,
+      window_sec:a.windowSec,interval_sec:a.intervalSec,
+      empty_cells:a.emptyCells,sheet_megapixels:a.sheetMegapixels,
+      duplicate_sample_times:a.duplicateSampleTimes})),
       ['frame','timestamp_sec','pct_of_video','row','column',
        'sheet_width','sheet_height','format','quality_pct','verdict',
        'grid_cells','filled_pct','inconsistent_facts',
        'distinct_sample_times','sheet_rgba_mib','upscaled',
        'strip_aspect','caller_mismatch','cell_pixels','sheet_aspect',
-       'source_aspect']),
+       'source_aspect','coverage_pct','window_sec','interval_sec',
+       'empty_cells','sheet_megapixels','duplicate_sample_times']),
     lines:[`Frames: ${a.count} every ${a.intervalSec}s (${a.startPct}%-${a.endPct}%, ${a.firstTimeSec}s to ${a.lastTimeSec}s, ${a.distinctSampleTimes} distinct)`,
       `Sheet: ${a.sheetWidth}x${a.sheetHeight} (${a.sheetMegapixels} MP, ${a.sheetRgbaMiB} MiB RGBA, ${a.emptyCells} empty cell(s), ${a.filledPct}% filled) · ${a.format}${a.qualityPct===null?'':` quality ${a.qualityPct}%`}`],
     limitations:'Sample times are the centres of equal slices of the chosen window. Browser seeking is approximate, so a sampled frame can differ slightly from its labelled timestamp. Sheet RGBA size is the in-memory canvas, not the encoded file size.'});

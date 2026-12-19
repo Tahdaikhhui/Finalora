@@ -16,24 +16,50 @@ import {round,strOrEmpty,mdSafe} from './analysis-shared.js';
 // NFC/whitespace-normalised, impossible calendar dates
 // (2020-02-30) and pre-1970 recorded dates downgrade, and the
 // incomplete-record reason is bounded instead of listing rows.
+// Round 68 pass 63 (E09): bidi/forged-label/over-long fields
+// are dropped whole and downgrade (previously Passed with
+// SECRET/bidi exported raw), caller complete/missing/index/
+// verdict copies that disagree downgrade, and returned rows
+// plus the licence table are bounded with true counts
+// (2,000 rows previously exported whole).
 export function sourceRegisterAnalysis(entries){
   if(!Array.isArray(entries))throw new Error('Entries must be a list.');
-  const oneLine=v=>strOrEmpty(v)
-    .replace(/[\u0000-\u001f\u007f]+/g,' ').trim();
+  const caps={asset:255,origin:255,licence:255,attribution:500,
+    recordedAt:80};
+  const oneLine=(v,cap)=>{const t=strOrEmpty(v)
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+      .trim();
+    return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+      .test(t)?'':t.slice(0,cap);};
   const fields=['asset','origin','licence','attribution','recordedAt'];
-  let controlFieldRecords=0,nonStringFieldRecords=0;
+  let controlFieldRecords=0,nonStringFieldRecords=0,
+    forgedFieldRecords=0,callerMismatch=false;
   const rows=entries.map((e,i)=>{
     if(fields.some(f=>typeof e?.[f]==='string'
-        &&/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
+        &&/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
           .test(e[f])))controlFieldRecords++;
     if(fields.some(f=>e?.[f]!==undefined&&e?.[f]!==null
         &&typeof e[f]!=='string'))nonStringFieldRecords++;
-    const row={asset:oneLine(e?.asset),origin:oneLine(e?.origin),
-      licence:oneLine(e?.licence),attribution:oneLine(e?.attribution),
-      recordedAt:oneLine(e?.recordedAt)};
+    if(fields.some(f=>typeof e?.[f]==='string'
+        &&(/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+          .test(e[f].trim())||e[f].trim().length>caps[f])))
+      forgedFieldRecords++;
+    const row={asset:oneLine(e?.asset,caps.asset),
+      origin:oneLine(e?.origin,caps.origin),
+      licence:oneLine(e?.licence,caps.licence),
+      attribution:oneLine(e?.attribution,caps.attribution),
+      recordedAt:oneLine(e?.recordedAt,caps.recordedAt)};
     row.missingFields=['asset','origin','licence'].filter(f=>!row[f]);
     row.complete=row.missingFields.length===0;
-    row.index=i+1;return row;
+    row.index=i+1;
+    if((e?.complete!==undefined&&e.complete!==row.complete)
+      ||(e?.index!==undefined&&e.index!==row.index)
+      ||(e?.missingFields!==undefined
+        &&JSON.stringify(e.missingFields)
+          !==JSON.stringify(row.missingFields))
+      ||'verdict' in Object(e)||'reasons' in Object(e))
+      callerMismatch=true;
+    return row;
   });
   const keys=new Set();let duplicates=0;
   for(const r of rows){
@@ -48,7 +74,9 @@ export function sourceRegisterAnalysis(entries){
   const licenceCounts=new Map();
   for(const r of rows)if(r.licence)
     licenceCounts.set(r.licence,(licenceCounts.get(r.licence)||0)+1);
-  const byLicence=Object.fromEntries(licenceCounts);
+  const byLicence=Object.fromEntries(
+    [...licenceCounts].slice(0,100));
+  const byLicenceTruncated=licenceCounts.size>100;
   const badCalendar=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v);
     if(!m)return false;
     const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
@@ -65,7 +93,8 @@ export function sourceRegisterAnalysis(entries){
   const futureRecordedDates=dates.filter(d=>d>Date.now()).length;
   const inconsistentFacts=rows.length>10000||futureRecordedDates>0
     ||controlFieldRecords>0||nonStringFieldRecords>0
-    ||ancientRecordedDates>0;
+    ||ancientRecordedDates>0||forgedFieldRecords>0
+    ||callerMismatch;
   const assetKeys=rows.filter(r=>r.asset).map(r=>r.asset
     .normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim());
   const uniqueAssets=new Set(assetKeys).size;
@@ -92,7 +121,10 @@ export function sourceRegisterAnalysis(entries){
   else if(complete===rows.length&&!duplicates&&!invalidRecordedDates
       &&!inconsistentFacts)
     reasons.push(`Passed: All ${rows.length} record(s) are complete (asset + origin + licence) with no duplicates; ${rows.filter(r=>r.attribution).length} carry attribution text. Completeness is about the record, not licence validity.`);
-  return {rows,count:rows.length,complete,incomplete:rows.length-complete,
+  return {rows:rows.slice(0,500),rowsTruncated:rows.length>500,
+    suppliedCount:rows.length,forgedFieldRecords,callerMismatch,
+    byLicenceTruncated,
+    count:rows.length,complete,incomplete:rows.length-complete,
     completenessPct:rows.length?round(complete/rows.length*100):null,
     duplicates,byLicence,invalidRecordedDates,unrecordedDates,
     attributionReady:rows.filter(r=>r.attribution).length,
@@ -118,7 +150,11 @@ export function sourceRegisterAnalysis(entries){
 export function sourceRegisterExports(entries,{generatedAt=null}={}){
   const a=sourceRegisterAnalysis(entries);
   generatedAt=typeof generatedAt==='string'
-    ?generatedAt.replace(/[\u0000-\u001f\u007f]+/g,' ').trim()||null
+    ?(()=>{const t=generatedAt
+        .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+        .trim();
+      return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+        .test(t)?null:t.slice(0,80)||null;})()
     :null;
   const limitations='Your own records only — a register entry is not proof of ownership or licence validity. Keep original licence documents too.';
   const attributionLines=a.rows.filter(r=>r.attribution)
@@ -127,7 +163,8 @@ export function sourceRegisterExports(entries,{generatedAt=null}={}){
   const facts=[`Records: ${a.count} (${a.complete} complete, ${a.completenessPct??'—'}%)`,
     `Attribution text ready: ${a.attributionReady} · Duplicates: ${a.duplicates}`,
     `Recorded: ${a.earliestRecorded?a.earliestRecorded.slice(0,10)+' to '+a.latestRecorded.slice(0,10):'not recorded'} (${a.unrecordedDates} without a date, ${a.invalidRecordedDates} unreadable)`,
-    `Licence kinds: ${a.licenceKinds} · Unique assets: ${a.uniqueAssets} · Unique origins: ${a.uniqueOrigins} · Repeated asset names: ${a.duplicateAssets}`];
+    `Licence kinds: ${a.licenceKinds} · Unique assets: ${a.uniqueAssets} · Unique origins: ${a.uniqueOrigins} · Repeated asset names: ${a.duplicateAssets}`,
+    ...(a.rowsTruncated?[`Row list bounded at 500 of ${a.suppliedCount} supplied record(s); counts above are for all records.`]:[])];
   const oneLine=v=>String(v??'')
     .replace(/[\u0000-\u001f\u007f]+/g,' ');
   return {analysis:a,
@@ -142,9 +179,15 @@ export function sourceRegisterExports(entries,{generatedAt=null}={}){
       '',limitations,''].join('\n'),
     csv:toCsv(a.rows.map(r=>({index:r.index,asset:r.asset,origin:r.origin,
       licence:r.licence,attribution:r.attribution,recorded_at:r.recordedAt,
-      complete:r.complete,missing_fields:r.missingFields.join('/')})),
+      complete:r.complete,missing_fields:r.missingFields.join('/'),
+      supplied_count:a.suppliedCount,rows_truncated:a.rowsTruncated,
+      caller_mismatch:a.callerMismatch,
+      forged_field_records:a.forgedFieldRecords,
+      inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['index','asset','origin','licence','attribution','recorded_at',
-       'complete','missing_fields']),
+       'complete','missing_fields','supplied_count','rows_truncated',
+       'caller_mismatch','forged_field_records','inconsistent_facts',
+       'verdict']),
     markdown:['# Source & licence register','',
       ...facts.map(f=>`- ${mdSafe(f)}`),
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${mdSafe(r)}`),'',
@@ -164,7 +207,10 @@ export function sourceRegisterExports(entries,{generatedAt=null}={}){
       nonStringFieldRecords:a.nonStringFieldRecords,
       ancientRecordedDates:a.ancientRecordedDates,
       uniqueAssets:a.uniqueAssets,duplicateAssets:a.duplicateAssets,
-      uniqueOrigins:a.uniqueOrigins,
+      uniqueOrigins:a.uniqueOrigins,suppliedCount:a.suppliedCount,
+      rowsTruncated:a.rowsTruncated,callerMismatch:a.callerMismatch,
+      forgedFieldRecords:a.forgedFieldRecords,
+      byLicenceTruncated:a.byLicenceTruncated,
       inconsistentFacts:a.inconsistentFacts,
       verdict:a.verdict,reasons:a.reasons,
       byLicence:a.byLicence,entries:a.rows,limitations},null,2)};

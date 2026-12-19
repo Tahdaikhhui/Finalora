@@ -374,7 +374,7 @@ test('round36 catalogue: new keys, counts, honest copy, all wired',
   ()=>{
     const shell=MESSAGES.en;
     assert.equal(Object.keys(shell).length,549,'shell 543 + 6 Round-55 offline/slow-load/load-failed keys');
-    assert.equal(Object.keys(IMAGE_MESSAGES_EN).length,377,
+    assert.equal(Object.keys(IMAGE_MESSAGES_EN).length,392, // Round 68: +15 playground keys
       'image 370 + 7');
     const installKeys=Object.keys(shell)
       .filter(k=>k.startsWith('settings.install'));

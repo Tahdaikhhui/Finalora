@@ -278,6 +278,7 @@ const videoSessionCopy={
   get use(){return t('video.session.use');},
   get switch(){return t('video.session.switch');},
   get remove(){return t('video.session.remove');},
+  get hint(){return t('video.session.hint');},
 };
 function videoTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
@@ -302,7 +303,7 @@ function videoTool(root,tool,build,intro){
       :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
         ?'current':'available';
     const banner=sessionBanner({el,copy:videoSessionCopy,entry,
-      otherEntry:sessionFiles.get('audio'),state,
+      otherEntry:sessionFiles.others('video')[0]||null,state,
       limitLabel:formatLimitMB(tool.limitMB),loading,
       onUse:()=>{const e=sessionFiles.get('video');
         if(e)void loadFile(e.file,true);},
@@ -1358,7 +1359,7 @@ V11:(r,tool)=>{void (async()=>{
       :entry&&currentFile&&isSameSessionFile(entry.file,currentFile)
         ?'current':'available';
     const banner=sessionBanner({el,copy:videoSessionCopy,entry,
-      otherEntry:sessionFiles.get('audio'),state,
+      otherEntry:sessionFiles.others('video')[0]||null,state,
       limitLabel:formatLimitMB(tool.limitMB),loading,
       onUse:()=>{const e=sessionFiles.get('video');
         if(e)void loadFile(e.file,true);},

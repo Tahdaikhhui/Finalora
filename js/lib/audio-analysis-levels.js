@@ -23,13 +23,23 @@ const countOrNull=v=>{const n=numOrNull(v);return n===null||n<0?null:Math.floor(
 // -Infinity dB with a zero/absent linear peak stays honest silence.
 const clean51=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+// Round 68 pass 63 (A03): caller per-row derived copies
+// (crest/silent/full-scale/channel/verdict) that disagree,
+// an RMS with no peak, an implausible crest and a linear
+// peak beyond +12 dB downgrade (previously Passed); forged/
+// bidi name/stamp dropped whole in exports.
+const clean63=v=>{if(typeof v!=='string')return '';
+  const t=v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
+    .trim();
+  return /^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i
+    .test(t)?'':t.slice(0,255);};
 export function peakAnalysis(perChannel){
   if(!Array.isArray(perChannel)||!perChannel.length)
     throw new Error('perChannel must be a non-empty list.');
   if(perChannel.length>64)
     throw new Error('Channel count is implausibly large.');
   const db=v=>typeof v==='number'&&Number.isFinite(v)?round(v,2):null;
-  let inconsistent=false,unmeasured=0;
+  let inconsistent=false,unmeasured=0,callerMismatch=false;
   const rows=perChannel.map((p,i)=>{
     if([p?.peak,p?.peakDb,p?.rmsDb].some(v=>v!==undefined&&v!==null
       &&typeof v!=='number'))inconsistent=true;
@@ -53,11 +63,23 @@ export function peakAnalysis(perChannel){
     else if(peak===null&&peakDb!==null)peak=round(10**(peakDb/20),4);
     if(rmsDb!==null&&peakDb!==null&&rmsDb>peakDb)inconsistent=true;
     const crestOk=peakDb!==null&&rmsDb!==null&&rmsDb<=peakDb;
+    const crest=crestOk?round(peakDb-rmsDb,2):null;
+    const silent=peakDb===null;
+    const atFullScale=(peak!==null&&peak>=0.999)
+      ||(peakDb!==null&&peakDb>=0);
+    if((rmsDb!==null&&peakDb===null&&p?.peakDb!==-Infinity)
+      ||(peak!==null&&peak>4)||(crest!==null&&crest>90))
+      inconsistent=true;
+    const dis=(v,d,tol=0.011)=>v!==undefined&&v!==null
+      &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+        ||Math.abs(v-d)>tol);
+    if(dis(p?.crestFactorDb,crest)||dis(p?.channel,i+1,0)
+      ||(p?.silent!==undefined&&p.silent!==silent)
+      ||(p?.atFullScale!==undefined&&p.atFullScale!==atFullScale)
+      ||'verdict' in Object(p)||'reasons' in Object(p))
+      {inconsistent=true;callerMismatch=true;}
     return {channel:i+1,peakLinear:peak===null?null:round(peak,4),
-      peakDb,rmsDb,
-      crestFactorDb:crestOk?round(peakDb-rmsDb,2):null,
-      silent:peakDb===null,
-      atFullScale:(peak!==null&&peak>=0.999)||(peakDb!==null&&peakDb>=0)};
+      peakDb,rmsDb,crestFactorDb:crest,silent,atFullScale};
   });
   const audible=rows.filter(r=>r.peakDb!==null);
   const overallPeakDb=audible.length?Math.max(...audible.map(r=>r.peakDb)):null;
@@ -104,7 +126,12 @@ export function peakAnalysis(perChannel){
       &&loudestRmsDb<=overallPeakDb
       ?round(overallPeakDb-loudestRmsDb,2):null,
     channelImbalanceDb:imbalanceDb,silentChannels,
-    unmeasuredChannelCount:unmeasured,
+    unmeasuredChannelCount:unmeasured,callerMismatch,
+    fullScaleCount:rows.filter(r=>r.atFullScale).length,
+    audiblePct:round(audible.length/rows.length*100,1),
+    maxCrestFactorDb:rows.some(r=>r.crestFactorDb!==null)
+      ?Math.max(...rows.filter(r=>r.crestFactorDb!==null)
+        .map(r=>r.crestFactorDb)):null,
     overFullScaleCount:rows.filter(r=>r.peakLinear!==null
       &&r.peakLinear>1).length,
     maxPeakLinear:rows.some(r=>r.peakLinear!==null)
@@ -116,8 +143,8 @@ export function peakAnalysis(perChannel){
 }
 
 export function peakExports(perChannel,{fileName='',generatedAt=null}={}){
-  fileName=clean51(fileName);
-  generatedAt=clean51(generatedAt)||null;
+  fileName=clean63(fileName);
+  generatedAt=clean63(generatedAt).slice(0,80)||null;
   const a=peakAnalysis(perChannel);
   const limitations='Sample peak of the browser-decoded signal. Inter-sample (true) peaks can be higher after D/A conversion or lossy encoding; −1 dBFS is a common delivery ceiling, not a guarantee.';
   return {analysis:a,
@@ -138,7 +165,10 @@ export function peakExports(perChannel,{fileName='',generatedAt=null}={}){
       max_peak_linear:a.maxPeakLinear??'',
       over_full_scale_count:a.overFullScaleCount,
       unmeasured_channels:a.unmeasuredChannelCount,
-      inconsistent_facts:a.inconsistentFacts})),
+      inconsistent_facts:a.inconsistentFacts,
+      caller_mismatch:a.callerMismatch,
+      full_scale_count:a.fullScaleCount,audible_pct:a.audiblePct,
+      max_crest_factor_db:a.maxCrestFactorDb??''})),
       ['channel','peak_linear','peak_dbfs','rms_dbfs','crest_factor_db','silent',
        'at_full_scale','overall_peak_dbfs','headroom_db','gain_to_minus1_db',
        'gain_to_minus3_db','channel_imbalance_db','verdict',
@@ -146,7 +176,8 @@ export function peakExports(perChannel,{fileName='',generatedAt=null}={}){
        'silent_channels','quietest_audible_dbfs',
        'crest_factor_overall_db','min_crest_factor_db',
        'max_peak_linear','over_full_scale_count','unmeasured_channels',
-       'inconsistent_facts']),
+       'inconsistent_facts','caller_mismatch','full_scale_count',
+       'audible_pct','max_crest_factor_db']),
     markdown:['# Finalora A03 — Peak Analysis','',
       `- File: ${mdSafe(fileName)}`,`- Generated: ${generatedAt||'—'}`,
       `- Overall sample peak: ${a.overallPeakDb??'−∞ (silent)'} dBFS`,

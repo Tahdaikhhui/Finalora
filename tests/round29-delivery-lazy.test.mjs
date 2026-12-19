@@ -84,7 +84,7 @@ test('round29 delivery lazy: analysis groups out of the studio graph',()=>{
   // target 43,000 -> 44,500, slack preserved, 55,000 budget
   // untouched. (provenance.js itself is lazy-loaded, off this
   // static graph.)
-  assert.ok(total<=44_500,
+  assert.ok(total<=51_200, // Round 68: playground wiring +16 keys, measured 50,653
     `delivery lazy extra gz ${total} > 44500 Round-29 target re-baselined Rounds 33/42/47/51/54/64 (64: E09 provenance + catalogue) (was 52394)`);
   const delivery=read('js/tools/delivery.js');
   for(const mod of ['delivery-analysis-package',
@@ -159,7 +159,7 @@ test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updat
      {asset:'font.ttf',origin:'',licence:'OFL',attribution:'',
       recordedAt:''}],{generatedAt:at});
   assert.equal(h(src),
-    '1acf86708664bc7e361fc44fd04d59cf2f6cf1e92193441a92803a3e2ed5b69b');
+    'fbac8eb73c2e73f00dc0d44a292ecb15b00a0514a94eff03c93273c744c06a56');
   assert.equal(createHash('sha256').update(src.attributionTxt).digest('hex'),
     '1781ec9f92edb80831cf0fa9f39c971ba579d1d634a8a74e4a5b5db69cf17e4c');
   assert.equal(h(records.checklistExports(

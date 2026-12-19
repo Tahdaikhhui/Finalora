@@ -92,17 +92,19 @@ test('round49 image lazy: handlers 15/15, builds partition them, shell first',()
   // before any group load); the build group loads on file pick through
   // loadAnalysis (loading state, honest failure + Retry, superseded
   // pick returns null — pinned in round28), analysis in parallel.
-  assert.match(image,/const lazyTool=\(loadBuilds,loadGroupAnalysis,id,multiple=false\)=>\s*\n\s*\(r,tool\)=>imageTool\(r,tool,async ctx=>\{/);
+  assert.match(image,/const lazyTool=\(loadBuilds,loadGroupAnalysis,id,multiple=false,\s*seedOnly=false\)=>\s*\n\s*\(r,tool\)=>imageTool\(r,tool,async ctx=>\{/); // Round 68 seedOnly
   assert.match(image,/loadGroupAnalysis\(\)\.catch\(\(\)=>\{/);
   assert.match(image,/const m=await loadAnalysis\(loadBuilds,ctx\.out\);/);
   assert.match(image,/if\(!m\)return;/);
   assert.match(image,/await m\.builds\['build'\+id\]\(ctx\);/);
   // Multi-file tools keep their multiple flag; the rest stay single.
-  for(const id of ['I05','I11','I14'])
+  for(const id of ['I05','I14'])
     assert.match(image,new RegExp(`${id}:lazyTool\\([^)]*,true\\),`),
       id+' stays multiple');
+  // Round 68: I11 multiple + seedOnly (compare needs two images).
+  assert.match(image,/I11:lazyTool\([^)]*,true,true\),/,'I11 seedOnly');
   assert.equal((image.match(/:lazyTool\(/g)||[]).length,15,
     'every handler is a lazy wrapper');
   assert.equal((image.match(/,true\),/g)||[]).length,3,
-    'only I05/I11/I14 are multiple');
+    'I05/I14 ,true) + I11 ,true,true) second flag');
 });

@@ -1,5 +1,5 @@
 // Unified playground session file (Round 67): one in-memory File per
-// studio (audio, video), shared by that studio's tools for this tab,
+// studio (all six studios), shared by that studio's tools for this tab,
 // so a file chosen once auto-loads in the studio's other tools.
 // Honest limits: memory only — never uploaded, never written to
 // disk/OPFS/storage, lost on reload/tab close (OPFS rejected:
@@ -12,7 +12,7 @@
 // formatBytes injected for the banner), so it costs the homepage
 // nothing and tests can use isolated store instances. Banner copy
 // is resolved by callers; formatBytes likewise.
-export const SESSION_STUDIOS=Object.freeze(['audio','video']);
+export const SESSION_STUDIOS=Object.freeze(['audio','video','image','caption','document','delivery']);
 const isStudio=s=>SESSION_STUDIOS.includes(s);
 // Real File in the browser; plain {name,size,...} in tests. Anything
 // else is refused rather than failing mysteriously in the next tool.
@@ -72,6 +72,8 @@ export function createSessionFileStore(){
     },
     get(studio){return isStudio(studio)?entries.get(studio)||null:null;},
     // Remove one studio's file (other studio untouched); returns it.
+    // Entries held for OTHER studios (isolation note only, never loaded).
+    others(studio){return [...entries.values()].filter(e=>e.studio!==studio);},
     clear(studio){
       if(!isStudio(studio))return null;
       const previous=entries.get(studio)||null;
@@ -120,7 +122,7 @@ export function watchToolMount(root,{onConnected,onTeardown,
 // resolved by the caller (literal t() calls in audio.js/video.js,
 // so orphan/placeholder scans see every key): loaded/available/
 // otherStudio(name,size), blocked(name,size,limit), and plain
-// privacy/use/switch/remove strings. States: current (loaded here:
+// privacy/use/switch/remove/hint strings (hint = pre-file discoverability). States: current (loaded here:
 // Switch/Remove), available (in session, not here, e.g. after
 // Reset: Use/Switch/Remove, Use inert while loading), blocked (over
 // this tool's cap: honest refusal, file stays in session). No entry
@@ -131,7 +133,9 @@ export function sessionBanner({el,copy,entry,otherEntry,
     state='available',limitLabel,loading=false,
     onUse,onSwitch,onRemove}={}){
   if(!entry){
-    if(!otherEntry)return null;
+    if(!otherEntry)return copy.hint
+      ?el('div',{class:'status info',role:'status'},el('p',{},copy.hint))
+      :null;
     return el('div',{class:'status info',role:'status'},
       el('p',{},copy.otherStudio(otherEntry.name,otherEntry.size)));
   }

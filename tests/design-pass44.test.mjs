@@ -133,8 +133,8 @@ const usageFiles={
   'js/tools/video.js':6,'js/tools/image.js':1,'js/tools/image-encode.js':0,
   'js/tools/image-geometry.js':0,'js/tools/image-inspect.js':0,
   'js/tools/image-compose.js':1,'js/tools/audio.js':3,
-  'js/tools/caption.js':7,'js/tools/document.js':8,
-  'js/tools/delivery.js':9,'js/passport.js':14,
+  'js/tools/caption.js':7,'js/tools/document.js':9, // Round 68: D09 Reset
+  'js/tools/delivery.js':10,'js/passport.js':14, // Round 68: E02 Reset in delivery
   // Round 56: ghost sites split pages.js 1 + pages-secondary.js 2
   // (recent-clear + settings clear buttons; total same).
   'js/pages.js':1,'js/pages-secondary.js':2,
@@ -218,7 +218,7 @@ test('no selector list mixes vendor pseudos with anything else',()=>{
   }
 });
 
-test('real .btn.ghost usage: 63 sites, every studio + passport + root',()=>{ // Round 55: 62->63, offline Dismiss
+test('real .btn.ghost usage: 65 sites, every studio + passport + root',()=>{ // Round 55: 62->63, offline Dismiss
   let total=0;
   for(const[file,count]of Object.entries(usageFiles)){
     const text=read('../'+file);
@@ -228,7 +228,7 @@ test('real .btn.ghost usage: 63 sites, every studio + passport + root',()=>{ // 
       `${file} combines ghost with primary/big`);
     total+=sites;
   }
-  assert.equal(total,63,'ghost call sites'); // Round 55: +1 offline-banner Dismiss in app.js
+  assert.equal(total,65,'ghost call sites'); // Round 68: +2 playground Reset (D09/E02)
   // The zero-rule hooks stay unstyled on purpose (see header).
   assert.match(imageJs,/cb\.className='compare-img after'/);
   assert.ok(!css.includes('.after'),'compare after canvas must stay unstyled');

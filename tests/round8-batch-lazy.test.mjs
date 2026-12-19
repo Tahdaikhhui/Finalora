@@ -226,9 +226,9 @@ test('image.js I13: logo swapped only after successful decode, disposed via regi
 
 test('image/audio: route-teardown observer disposes bitmaps and URLs',()=>{
   const image=src(TOOLS.image);
-  assert.match(image,/new MutationObserver/);
-  assert.match(image,/!root\.isConnected/);
-  assert.match(image,/watcher\.disconnect\(\)/);
+  // Round 68: image delegates to watchToolMount like audio/video.
+  assert.match(image,/watchToolMount\(root,\{/);
+  assert.match(image,/onTeardown:/);
   // Round 67: audio (and video) delegate mount/teardown watching to
   // watchToolMount in lib/session-file.js — same observer contract,
   // plus a was-connected guard so detached-render mounts are not

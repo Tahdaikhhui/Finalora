@@ -52,10 +52,10 @@ test('round57: catalogue counts cited in COMPLIANCE §23',()=>{
   // Round 67: +10 audio +10 video session-playground keys
   // (audio 367->377, video 393->403; total 3,584->3,604).
   // COMPLIANCE §23 count update owed by coordinator.
-  const expected={'js/lib/i18n.js':549,'js/lib/i18n-caption.js':378,
-    'js/lib/i18n-audio.js':377,'js/lib/i18n-delivery.js':407,
-    'js/lib/i18n-video.js':403,'js/lib/i18n-image.js':377,
-    'js/lib/i18n-document.js':353,'js/lib/i18n-passport.js':518,
+  const expected={'js/lib/i18n.js':549,'js/lib/i18n-caption.js':393,
+    'js/lib/i18n-audio.js':378,'js/lib/i18n-delivery.js':423,
+    'js/lib/i18n-video.js':404,'js/lib/i18n-image.js':392,
+    'js/lib/i18n-document.js':369,'js/lib/i18n-passport.js':518,
     'js/lib/i18n-longform.js':242};
   let total=0;
   for(const [file,count] of Object.entries(expected)){
@@ -65,7 +65,7 @@ test('round57: catalogue counts cited in COMPLIANCE §23',()=>{
     assert.equal(new Set(keys).size,keys.length,`${file} duplicates`);
     total+=keys.length;
   }
-  assert.equal(total,3604,'total catalogue keys (was 3,369 at R26; 3,498 at R57)');
+  assert.equal(total,3668,'total catalogue keys (was 3,369 at R26; 3,498 at R57)');
   assert.equal(Object.keys(MESSAGES.en).length,549,'shell keys');
   // §23 Partials stay partial: English is the only complete locale.
   assert.deepEqual(Object.keys(LOCALES),['en']);
