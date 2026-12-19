@@ -122,7 +122,7 @@ test('round29 delivery lazy: barrel exports unchanged, groups partition them',()
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (71: E04 pass-66; 69: E06 pass-64; 67: E10 pass-62; 66: E03 pass-61; 64: E07 pass-59; 59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
+test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/39/40/41/42/43/44/45 (72: E01 pass-67; 71: E04 pass-66; 69: E06 pass-64; 67: E10 pass-62; 66: E03 pass-61; 64: E07 pass-59; 59: E08 pass-58; 58: E11 pass-57; 57: E04 pass-56; 56: E06 pass-55; 55: E12 pass-54; 54: E01 pass-53; 53: E07 pass-52; 52: E04 pass-51; 51: E11 pass-50; 50: E01 pass-49; 49: E07 pass-48; 48: E08 pass-47; 46: pass-45 deepening; 45: E03 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -135,7 +135,7 @@ test('round29 delivery lazy: export bytes pinned (fixed-input hashes; pins updat
   assert.equal(h(pkg.renamePlanExports(
     [{from:'My File.txt',to:'my-file.txt'},{from:'b.txt',to:'b.txt'}],
     {generatedAt:at})),
-    '328f9b8372b228953193909f379ff02a2fb86bc7ad0232f4ac0fc6d35519e1b8');
+    '0164e3727599cc28e0078e285ef35986d4ad55135aec8f76f6d7bae4f80893c0'); // Round 72 pass 67: E01 rename deepening changed bytes on purpose
   // Round 33 pass 32: E08 derived-from-entries deepening changed
   // these export bytes on purpose (tests/round33-tools.test.mjs).
   // Round 39: default guard 200 MiB -> 2 GiB in the plan/export.

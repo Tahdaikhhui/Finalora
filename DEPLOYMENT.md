@@ -46,6 +46,32 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 72 pre-push audit (2026-12-19, supersedes Round 71 numbers)
+
+Round 72, all local and pending push: Round 71 live QA v54
+recorded (toast, homepage, dock clear footer PASS; **Help
+in-content links FAIL** — dark blue, low contrast, observed
+'all 75 tools' / 'Publishing Passport'; short-dock/auto-load/
+file-ops NOT VERIFIED, ledger 20/100), design pass 67
+(empty-studio `--ad` Help-link contrast fix + `<option>`
+material, margin 260, pending live re-verification),
+tool pass 67 (A01/V09/I03/C11/D02/E01; document note: D06
+measured thinnest, D02 chosen — D06 owed a future pass),
+compliance 79/8/0 re-counted, catalogue unchanged 3,668.
+No push was made in Round 72 — parent pushes live, then
+re-QAs Help in-content links first, then playground
+hand-off per studio.
+Suggested commit: "Finalora Round 72: Help link contrast
+fix, design/tool pass 67, Round 71 QA evidence (1787/1787)".
+
+| Measure | Value |
+|---|---|
+| Push set | **344 files**, 7,930,897 B at audit; references 992, 0 missing; secret scan 0 failures (3 listed mentions) |
+| Registry vs handlers | 75 tool ids, 75 handlers (unchanged) |
+| Tests | **1787/1787** (`node --test 'tests/*.test.mjs'`; 1774 + 7 design-pass67 + 6 round72-tools) |
+| Budgets | CSS 12,940 gzip-9 (guard ≤13,200, margin 260); 55,000 studio budgets untouched; catalogue 3,668 unchanged |
+| Service worker | `SW_VERSION` v55 (shell CSS/JS changed Round 72) |
+
 ## Round 71 pre-push audit (2026-12-19, supersedes Round 70 numbers)
 
 Round 71, all local and pending push: Round 70 live QA v53 PASS

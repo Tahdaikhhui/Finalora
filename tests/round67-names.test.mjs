@@ -90,11 +90,11 @@ test('round67 names: docs and changelog copy re-synced',()=>{
   assert.match(readme,/does not generate thumbnail artwork/);
   assert.equal(
     LONGFORM_MESSAGES_EN['longform.changelog.v110Unreleased.heading'],
-    '1.1.x — live through Round 70; Round 71 pending deployment');
+    '1.1.x — live through Round 71; Round 72 pending deployment'); // Round 72 re-sync
   assert.match(
     LONGFORM_MESSAGES_EN['longform.changelog.v110Unreleased.item1'],
-    /^Rounds 2–70, now live:/);
+    /^Rounds 2–71, now live:/);
   assert.match(
     LONGFORM_MESSAGES_EN['longform.changelog.v110Unreleased.item2'],
-    /Round 71 is pending deployment/ /* Round 71 */);
+    /fix is in Round 72, pending deployment and live re-verification/ /* Round 72: Help-link FAIL + fix pending */);
 });

@@ -107,7 +107,7 @@ test('round55: 320px journey (static CSS evidence, no CSS edit)',()=>{
   // 16px body font (no iOS focus zoom).
   assert.match(css,/\.top-nav a,\.btn,\.brand\{[^}]*min-height:44px/ /* Round 70 pass 65 */);
   assert.match(css,/min-width:44px;min-height:44px/); // fav-btn
-  assert.match(css,/input,select,textarea\{[^}]*min-height:44px/);
+  assert.match(css,/input,select,textarea,option\{[^}]*min-height:44px/ /* Round 72 pass 67: option joins list */);
   assert.match(css,/font:16px\/1\.55/);
   // Tables scroll inside their wrap; long strings wrap anywhere;
   // dialog fits 92vw; top nav scrolls instead of overflowing.

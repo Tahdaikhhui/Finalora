@@ -234,7 +234,7 @@ test('A01: derived GiB/completeness facts, passed reason, exports',()=>{
   assert.equal(ex.analysis.inconsistentFacts,false);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
 });
 
 test('A01 hostile: absurd/non-audio/fractional facts downgrade',()=>{

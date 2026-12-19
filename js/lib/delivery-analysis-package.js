@@ -14,6 +14,12 @@ import {sanitizeZipPath,finite,round,WINDOWS_RESERVED,STORED_EXTS,mdSafe} from '
 // (a newline in a name cannot forge report lines), duplicate keys
 // ignore the trailing dots/spaces Windows strips, duplicate source
 // names and case-only changes derived, passed-reason on Ready.
+// Round 72 pass 67 (E01): caller verdict/reasons/flag and
+// derived count/share/list/warning copies that disagree and a
+// source name carrying a path separator downgrade (previously
+// Ready, caller copies ignored entirely); forged/bidi/control
+// names and stamp drop whole in warnings, reasons and exports
+// (SECRET previously exported); rows bounded, true counts.
 // Round 50 pass 49 (E01): empty source names, hidden dotfile new
 // names and over-255-byte source names warn/downgrade (previously
 // Ready); duplicate reasons bounded; names/stamp string-only,
@@ -21,6 +27,12 @@ import {sanitizeZipPath,finite,round,WINDOWS_RESERVED,STORED_EXTS,mdSafe} from '
 const oneLine36=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim():'';
+const badName67=v=>typeof v!=='string'
+  ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+    .test(v);
+const shownName67=(v,n=80)=>badName67(v)?'(unnamed)'
+  :oneLine36(v).slice(0,n);
 export function renamePlanWarnings(names){
   if(!Array.isArray(names))throw new Error('Names must be a list.');
   if(names.length>100000)
@@ -28,16 +40,16 @@ export function renamePlanWarnings(names){
   const warnings=[];let unchanged=0;
   const encoder=new TextEncoder();
   for(const row of names){
-    const to=String(row?.to??''),shown=oneLine36(to).slice(0,80);
+    const to=String(row?.to??''),shown=shownName67(to);
     const from=String(row?.from??'');
     if(from===to)unchanged++;
     if(!from.trim())
       warnings.push(`A row with no current name would become "${shown}" — check the plan rows are the files you meant.`);
     else if(encoder.encode(from).length>255)
-      warnings.push(`Current name "${oneLine36(from).slice(0,40)}…" is over 255 bytes; most filesystems will reject it.`);
+      warnings.push(`Current name "${shownName67(from,40)}…" is over 255 bytes; most filesystems will reject it.`);
     if(/^\.[^.]/.test(to.trim()))
       warnings.push(`"${shown}" starts with a dot, so it will be hidden on Unix-like systems.`);
-    if(!to.trim())warnings.push(`"${oneLine36(row?.from)}" would become an empty name.`);
+    if(!to.trim())warnings.push(`"${shownName67(row?.from)}" would become an empty name.`);
     else{
       if(/[<>:"/\\|?*\u0000-\u001f]/.test(to))
         warnings.push(`"${shown}" contains characters Windows forbids in filenames (< > : " / \\ | ? *).`);
@@ -54,14 +66,18 @@ export function renamePlanWarnings(names){
   return {warnings,unchanged,changed:names.length-unchanged};
 }
 
-export function renamePlanExports(names,{generatedAt=null}={}){
+export function renamePlanExports(names,{generatedAt=null,...rest}={}){
   if(!Array.isArray(names))throw new Error('Names must be a list.');
-  const rows=names.map(r=>({from:oneLine36(r?.from),to:oneLine36(r?.to)}));
-  generatedAt=oneLine36(generatedAt).slice(0,300)||null;
-  const a=renamePlanAnalysis(names);
+  const allRows=names.map(r=>({
+    from:badName67(r?.from)?'':oneLine36(r.from).slice(0,300),
+    to:badName67(r?.to)?'':oneLine36(r.to).slice(0,300)}));
+  const rows=allRows.slice(0,1000);
+  generatedAt=badName67(generatedAt)?null
+    :oneLine36(generatedAt).slice(0,80)||null;
+  const a=renamePlanAnalysis(names,rest);
   const limitations='Plan only — browsers cannot rename files in place; the ZIP download carries the new names. Portability checks cover Windows-forbidden characters, reserved device names, trailing dots/spaces and the 255-byte limit; other filesystems may differ.';
   const keyCounts=new Map();
-  for(const r of rows){if(!r.to.trim())continue;
+  for(const r of allRows){if(!r.to.trim())continue;
     const k=r.to.normalize('NFC').replace(/[. ]+$/,'').toLowerCase();
     keyCounts.set(k,(keyCounts.get(k)||0)+1);}
   const dupKeys=new Set([...keyCounts].filter(([,n])=>n>1)
@@ -83,21 +99,39 @@ export function renamePlanExports(names,{generatedAt=null}={}){
       overlong_names:a.overlongNames,
       name_issue_count:a.nameIssueCount,
       duplicate_count:a.duplicateCount,
-      changed_pct:a.changedPct})),
+      changed_pct:a.changedPct,caller_mismatch:a.callerMismatch,
+      rows_shown:a.rowsShown,rows_truncated:a.rowsTruncatedCount,
+      rows_truncated_flag:a.rowsTruncated,
+      unchanged_count:a.unchanged,
+      duplicate_source_count:a.duplicateSourceCount,
+      case_only_changes:a.caseOnlyChanges,
+      empty_names:a.emptyNames,ext_changed:a.extChanged,
+      longest_from_bytes:a.longestFromBytes,
+      non_string_rows:a.nonStringRows,
+      control_char_names:a.controlCharNames,
+      path_source_names:a.pathSourceNames})),
     ['from','to','changed','extension_changed','duplicate_new_name',
      'count','changed_count','warning_count','longest_bytes',
      'inconsistent_facts','verdict','empty_source_names',
      'hidden_names','overlong_source_names','bidi_names',
      'forged_names','overlong_names','name_issue_count',
-     'duplicate_count','changed_pct']),
+     'duplicate_count','changed_pct','caller_mismatch',
+     'rows_shown','rows_truncated','rows_truncated_flag',
+     'unchanged_count','duplicate_source_count',
+     'case_only_changes','empty_names','ext_changed',
+     'longest_from_bytes','non_string_rows','control_char_names',
+     'path_source_names']),
     txt:rows.map(r=>`${r.from} -> ${r.to}`).join('\n')
-      +(rows.length?'\n':''),
+      +(rows.length?'\n':'')
+      +(a.rowsTruncatedCount
+        ?`… (${a.rowsTruncatedCount} more row(s) truncated)\n`:''),
     markdown:['# Finalora E01 — Rename Plan','',
       `- Generated: ${generatedAt||'—'}`,
       `- Files: ${a.count} · Changed: ${a.changed} · Unchanged: ${a.unchanged} · Longest new name: ${a.longestBytes} bytes`,
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
       '| Current name | New name |','|---|---|',
-      ...rows.map(r=>`| ${mdSafe(r.from)} | ${mdSafe(r.to)} |`),'',
+      ...rows.slice(0,100).map(r=>`| ${mdSafe(r.from)} | ${mdSafe(r.to)} |`),
+      ...(a.count>100?[`| … (${a.count-100} more file(s)) | |`]:[]),'',
       '## Limitations','',limitations,''].join('\n'),
     json:JSON.stringify({tool:'Finalora E01 Batch Rename plan',count:rows.length,
       generatedAt,changed:a.changed,unchanged:a.unchanged,
@@ -112,7 +146,17 @@ export function renamePlanExports(names,{generatedAt=null}={}){
       bidiNames:a.bidiNames,forgedNames:a.forgedNames,
       overlongNames:a.overlongNames,nameIssueCount:a.nameIssueCount,
       duplicateSourceCount:a.duplicateSourceCount,
-      changedPct:a.changedPct,
+      changedPct:a.changedPct,callerMismatch:a.callerMismatch,
+      rowsShown:a.rowsShown,rowsTruncatedCount:a.rowsTruncatedCount,
+      rowsTruncated:a.rowsTruncated,
+      duplicatesShown:a.duplicatesShown,
+      duplicatesTruncatedCount:a.duplicatesTruncatedCount,
+      duplicateSourceShown:a.duplicateSourceShown,
+      duplicateSourceTruncatedCount:
+        a.duplicateSourceTruncatedCount,
+      warningsShown:a.warningsShown,
+      warningsTruncatedCount:a.warningsTruncatedCount,
+      pathSourceNames:a.pathSourceNames,
       inconsistentFacts:a.inconsistentFacts,
       verdict:a.verdict,reasons:a.reasons,
       files:rows,limitations},null,2)};
@@ -370,7 +414,7 @@ export function zipPackageExports(plan,{generatedAt=null}={}){
 // ---- Round 21 pass 20: E01 rename verdict / E10 manifest diff -------------
 // Thinnest delivery handlers left (E01 warnings but no verdict and no
 // Markdown; E10 counts but no verdict and JSON/CSV only).
-export function renamePlanAnalysis(names){
+export function renamePlanAnalysis(names,caller={}){
   if(!Array.isArray(names))throw new Error('Names must be a list.');
   if(names.length>100000)
     throw new Error('Names list is implausibly large.');
@@ -389,13 +433,16 @@ export function renamePlanAnalysis(names){
     /[\u202a-\u202e\u2066-\u2069]/.test(r.from+r.to)).length;
   const forgedNames=rows.filter(r=>
     /^\s*-?\s*(passed|verdict|failed|ready|warning)\s*:/i
-      .test(oneLine36(r.to))).length;
+      .test(oneLine36(r.to))
+    ||/^\s*-?\s*(passed|verdict|failed|ready|warning)\s*:/i
+      .test(oneLine36(r.from))).length;
+  const pathSourceNames=rows.filter(r=>/[/\\]/.test(r.from)).length;
   const enc54=new TextEncoder();
   const overlongNames=rows.filter(r=>
     enc54.encode(r.to).length>255).length;
   const nameIssueCount=bidiNames+forgedNames+overlongNames;
-  const inconsistent=nonStringRows>0||controlCharNames>0
-    ||emptySourceNames>0||nameIssueCount>0;
+  let inconsistent=nonStringRows>0||controlCharNames>0
+    ||emptySourceNames>0||nameIssueCount>0||pathSourceNames>0;
   const check=renamePlanWarnings(rows);
   const seen=new Map(),duplicates=[];
   for(const r of rows){
@@ -427,7 +474,7 @@ export function renamePlanAnalysis(names){
   const reasons=[...check.warnings.slice(0,20)];
   if(check.warnings.length>20)
     reasons.push(`…and ${check.warnings.length-20} more name warning(s) of the same kinds.`);
-  const bounded=list=>list.slice(0,5).map(v=>oneLine36(v).slice(0,80)).join(', ')
+  const bounded=list=>list.slice(0,5).map(v=>shownName67(v)).join(', ')
     +(list.length>5?` and ${list.length-5} more`:'');
   if(duplicates.length)
     reasons.push(`Duplicate new name(s): ${bounded(duplicates)} — the ZIP download is blocked until every name is unique (case-insensitively).`);
@@ -441,12 +488,102 @@ export function renamePlanAnalysis(names){
     reasons.push(`${caseOnlyChanges} rename(s) change letter case only — case-insensitive filesystems may treat the name as unchanged.`);
   if(inconsistent)
     reasons.push('Some supplied names were non-text or contained control/bidi characters, forged report labels or over-255-byte names; single-line bidi-free values are used in reports and the names themselves need fixing.');
-  const verdict=!rows.length?'Failed — no files to rename'
+  let verdict=!rows.length?'Failed — no files to rename'
       :(duplicates.length||emptyNames)?'Failed — duplicate or empty new names'
       :reasons.length?'Warning — renameable, with the notes below'
       :'Ready — every new name is unique and portable';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: all ${rows.length} new name(s) are unique (case-insensitively, ignoring stripped trailing dots/spaces) and portable; ${check.changed} changed, ${check.unchanged} unchanged.`);
+  const rowsShown=Math.min(rows.length,1000);
+  const rowsTruncatedCount=rows.length-rowsShown;
+  const overlongSourceNames=rows.filter(r=>
+    encoder.encode(r.from).length>255).length;
+  const changedPct=rows.length
+    ?round(check.changed/rows.length*100,1):null;
+  const warningsShown=Math.min(check.warnings.length,20);
+  const warningsTruncatedCount
+    =check.warnings.length-warningsShown;
+  const dis=(v,d,tol=0.11)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  let callerMismatch=dis(caller.count,rows.length,0)
+    ||dis(caller.changed,check.changed,0)
+    ||dis(caller.unchanged,check.unchanged,0)
+    ||dis(caller.duplicateCount,duplicates.length,0)
+    ||dis(caller.duplicateSourceCount,duplicateSourceNames.length,0)
+    ||dis(caller.bidiNames,bidiNames,0)
+    ||dis(caller.forgedNames,forgedNames,0)
+    ||dis(caller.overlongNames,overlongNames,0)
+    ||dis(caller.nameIssueCount,nameIssueCount,0)
+    ||dis(caller.caseOnlyChanges,caseOnlyChanges,0)
+    ||dis(caller.warningCount,check.warnings.length,0)
+    ||dis(caller.emptyNames,emptyNames,0)
+    ||dis(caller.extChanged,extChanged,0)
+    ||dis(caller.longestBytes,longestBytes,0)
+    ||dis(caller.longestFromBytes,longestFromBytes,0)
+    ||dis(caller.nonStringRows,nonStringRows,0)
+    ||dis(caller.controlCharNames,controlCharNames,0)
+    ||dis(caller.emptySourceNames,emptySourceNames,0)
+    ||dis(caller.hiddenNames,hiddenNames,0)
+    ||dis(caller.overlongSourceNames,overlongSourceNames,0)
+    ||dis(caller.changedPct,changedPct)
+    ||dis(caller.rowsShown,rowsShown,0)
+    ||dis(caller.rowsTruncatedCount,rowsTruncatedCount,0)
+    ||dis(caller.duplicatesShown,Math.min(duplicates.length,20),0)
+    ||dis(caller.duplicatesTruncatedCount,
+      duplicates.length-Math.min(duplicates.length,20),0)
+    ||dis(caller.duplicateSourceShown,
+      Math.min(duplicateSourceNames.length,20),0)
+    ||dis(caller.duplicateSourceTruncatedCount,
+      duplicateSourceNames.length
+        -Math.min(duplicateSourceNames.length,20),0)
+    ||dis(caller.warningsShown,warningsShown,0)
+    ||dis(caller.warningsTruncatedCount,warningsTruncatedCount,0)
+    ||dis(caller.pathSourceNames,pathSourceNames,0)
+    ||(caller.rowsTruncated!==undefined
+      &&caller.rowsTruncated!==(rowsTruncatedCount>0))
+    ||(caller.duplicates!==undefined&&caller.duplicates!==null
+      &&(!Array.isArray(caller.duplicates)
+        ||caller.duplicates.length
+          !==Math.min(duplicates.length,20)
+        ||caller.duplicates.some((x,i)=>x!==duplicates[i])))
+    ||(caller.duplicateSourceNames!==undefined
+      &&caller.duplicateSourceNames!==null
+      &&(!Array.isArray(caller.duplicateSourceNames)
+        ||caller.duplicateSourceNames.length
+          !==Math.min(duplicateSourceNames.length,20)
+        ||caller.duplicateSourceNames
+          .some((x,i)=>x!==duplicateSourceNames[i])))
+    ||(caller.warnings!==undefined&&caller.warnings!==null
+      &&(!Array.isArray(caller.warnings)
+        ||caller.warnings.length!==check.warnings.length
+        ||caller.warnings.some((x,i)=>x!==check.warnings[i])));
+  if(callerMismatch&&!inconsistent){
+    inconsistent=true;
+    reasons.push('Caller rename-plan copies disagreed with the derived plan; derived counts above replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — renameable, with the notes below';
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);}
+  else if(callerMismatch)inconsistent=true;
+  const copyMismatch=(caller.verdict!==undefined
+        &&caller.verdict!==null&&caller.verdict!==verdict)
+    ||(caller.reasons!==undefined&&caller.reasons!==null
+      &&(!Array.isArray(caller.reasons)
+        ||caller.reasons.length!==reasons.length
+        ||caller.reasons.some((r,i)=>r!==reasons[i])))
+    ||(caller.inconsistentFacts!==undefined
+      &&caller.inconsistentFacts!==null
+      &&caller.inconsistentFacts!==inconsistent)
+    ||(caller.callerMismatch!==undefined
+      &&caller.callerMismatch!==null
+      &&caller.callerMismatch!==callerMismatch);
+  if(copyMismatch){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived rename plan; derived counts replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — renameable, with the notes below';}
   return {count:rows.length,changed:check.changed,
     unchanged:check.unchanged,duplicates:duplicates.slice(0,20),
     duplicateCount:duplicates.length,
@@ -456,9 +593,15 @@ export function renamePlanAnalysis(names){
     caseOnlyChanges,
     warningCount:check.warnings.length,emptyNames,extChanged,longestBytes,
     longestFromBytes,nonStringRows,controlCharNames,
-    emptySourceNames,hiddenNames,
-    overlongSourceNames:rows.filter(r=>
-      encoder.encode(r.from).length>255).length,
-    changedPct:rows.length?round(check.changed/rows.length*100,1):null,
+    emptySourceNames,hiddenNames,overlongSourceNames,changedPct,
+    callerMismatch,rowsShown,rowsTruncatedCount,
+    rowsTruncated:rowsTruncatedCount>0,
+    duplicatesShown:Math.min(duplicates.length,20),
+    duplicatesTruncatedCount:
+      duplicates.length-Math.min(duplicates.length,20),
+    duplicateSourceShown:Math.min(duplicateSourceNames.length,20),
+    duplicateSourceTruncatedCount:duplicateSourceNames.length
+      -Math.min(duplicateSourceNames.length,20),
+    warningsShown,warningsTruncatedCount,pathSourceNames,
     inconsistentFacts:inconsistent,verdict,reasons};
 }

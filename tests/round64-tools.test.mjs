@@ -94,7 +94,7 @@ test('V11: clean Ready + Passed:, derived copies accepted',()=>{
   assert.equal(JSON.parse(ex.json).generatedAt,'forged');
 });
 
-test('I03: 1px output/caller lies downgrade, forged stripped',()=>{
+test('I03: 1px output/caller lies downgrade, forged dropped whole',()=>{
   const base={srcW:100,srcH:50,width:50,height:25};
   for(const input of [
       {srcW:100,srcH:100,width:1,height:1},
@@ -116,8 +116,8 @@ test('I03: 1px output/caller lies downgrade, forged stripped',()=>{
     {fileName:`Passed: fake${BIDI}.png`,generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/tiny_output,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .png');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 72 pass 67: forged name dropped whole (I09 below still strips)
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.equal(JSON.parse(resizeExports(base,
     {generatedAt:9}).json).generatedAt,null);
 });

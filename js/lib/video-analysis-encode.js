@@ -88,6 +88,12 @@ export function segmentExportPlan({durationSec,startSec,endSec,
 // duration minting an absurd Mbps, a 1x1 frame and a whole-file
 // average under 0.05 Mbps downgrade; name/stamp string-only and
 // bidi/control-stripped in exports (numeric name previously raw).
+// Round 72 pass 67 (V09): caller verdict/reasons/flag, MiB/GiB/
+// aspect/megapixel/minute/hour/audio-Mbps/assumption/bpp/
+// per-minute/sensitivity copies that disagree, assumed audio
+// consuming the whole file (video 0) and under 0.01 bits per
+// pixel per frame downgrade (previously Measured); forged/bidi
+// name/stamp drop whole (SECRET previously exported).
 // Round 57 pass 56 (V09): an extreme strip frame (65535x16), a
 // whole-file average over 1000 Mbps and caller total/video/share
 // copies that disagree with size/duration downgrade (previously
@@ -97,7 +103,20 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
     height=null,audioKbps=192,fps=30,totalMbps:callerTotal=null,
     totalKbps:callerKbps=null,videoMbps:callerVideo=null,
     videoSharePct:callerVShare=null,audioSharePct:callerAShare=null,
-    bytesPerSecond:callerBps=null,pixels:callerPixels=null}={}){
+    bytesPerSecond:callerBps=null,pixels:callerPixels=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    measurable:callerMeasurable=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,sizeMiB:callerMiB=null,
+    sizeGiB:callerGiB=null,aspectRatio:callerAspect=null,
+    megapixels:callerMp=null,durationMinutes:callerMins=null,
+    durationHours:callerHours=null,audioMbps:callerAudioMbps=null,
+    fpsAssumed:callerFpsAssumed=null,
+    audioAssumedKbps:callerAudioAssumed=null,
+    bitsPerPixelFrame:callerBpp=null,
+    bytesPerMinute:callerBpm=null,fractionalFacts:callerFrac=null,
+    extremeStrip:callerStrip=null,absurdMbps:callerAbsurd=null,
+    sensitivity:callerSensitivity=null}={}){
   const size=Math.round(finite(sizeBytes,'sizeBytes'));
   if(size<0)throw new Error('sizeBytes cannot be negative.');
   const dur=numOrNull(durationSec);
@@ -125,6 +144,24 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
   const derivedAudio=derivedTotal===null?null
     :Math.min(derivedTotal,Math.min(2000,Math.max(0,
       Number(audioKbps)||0))/1000);
+  const derivedVideo=derivedTotal===null?null
+    :Math.max(0,derivedTotal-derivedAudio);
+  const bppOf=(f,vm=derivedVideo)=>w>0&&h>0&&vm!==null
+    ?round(vm*1e6/(w*h*f),3):null;
+  const derivedSensitivity=derivedTotal===null
+    ?{byFps:[],byAudioKbps:[]}
+    :{byFps:[24,25,30,60].map(f=>({fps:f,
+        bitsPerPixelFrame:bppOf(f)})),
+      byAudioKbps:[0,128,192,320].map(k=>({audioKbps:k,
+        videoMbps:round(Math.max(0,derivedTotal
+          -Math.min(derivedTotal,k/1000)),3)}))};
+  const sensMismatch=callerSensitivity!==null
+    &&JSON.stringify(callerSensitivity)
+      !==JSON.stringify(derivedSensitivity);
+  const audioConsumesTotal=derivedTotal>0&&derivedAudio>0
+    &&derivedVideo===0;
+  const tinyBpp=w>0&&h>0&&derivedVideo!==null
+    &&derivedVideo*1e6/(w*h*fpsAssumed)<0.01;
   const callerMismatch=dis(callerTotal,
       derivedTotal===null?null:round(derivedTotal,3))
     ||dis(callerKbps,derivedTotal===null?null
@@ -137,7 +174,25 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
     ||dis(callerAShare,derivedTotal>0
       ?round(derivedAudio/derivedTotal*100,1):null,0.11)
     ||dis(callerBps,dur>0?Math.round(size/dur):null,0)
-    ||dis(callerPixels,w&&h?w*h:null,0);
+    ||dis(callerPixels,w&&h?w*h:null,0)
+    ||dis(callerMiB,round(size/1048576,3),0.0011)
+    ||dis(callerGiB,round(size/1073741824,3),0.0011)
+    ||dis(callerAspect,w&&h?round(w/h,4):null,0.00011)
+    ||dis(callerMp,w&&h?round(w*h/1e6,2):null,0.011)
+    ||dis(callerMins,dur>0?round(dur/60,3):null,0.0011)
+    ||dis(callerHours,dur>0?round(dur/3600,3):null,0.0011)
+    ||dis(callerAudioMbps,derivedAudio===null?null
+      :round(derivedAudio,3))
+    ||dis(callerFpsAssumed,fpsAssumed,0.0011)
+    ||dis(callerAudioAssumed,audioAssumedKbps,0.0011)
+    ||dis(callerBpp,bppOf(fpsAssumed),0.0011)
+    ||dis(callerBpm,dur>0?Math.round(size/dur*60):null,0)
+    ||(callerMeasurable!==null
+      &&callerMeasurable!==!!(dur>0))
+    ||(callerFrac!==null&&callerFrac!==fractional)
+    ||(callerStrip!==null&&callerStrip!==extremeStrip)
+    ||(callerAbsurd!==null&&callerAbsurd!==absurdMbps)
+    ||sensMismatch;
   const inconsistent=fractional||extremeStrip||absurdMbps
     ||callerMismatch||typeof sizeBytes!=='number'
     ||[durationSec,width,height].some(v=>v!==null
@@ -149,8 +204,24 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
     ||audioKbps<0||audioKbps>2000||fps<1||fps>240
     ||(dur!==null&&dur>0&&dur<0.1)
     ||(w!==null&&h!==null&&(w<16||h<16))
-    ||(dur>0&&size*8/dur/1e6<0.05);
-  if(dur===null||dur<=0)return {measurable:false,sizeBytes:size,
+    ||(dur>0&&size*8/dur/1e6<0.05)
+    ||audioConsumesTotal||tinyBpp;
+  const applyCopies=a=>{
+    const copyMismatch=(callerVerdict!==null
+        &&callerVerdict!==a.verdict)
+      ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+        ||callerReasons.length!==a.reasons.length
+        ||callerReasons.some((r,i)=>r!==a.reasons[i])))
+      ||(callerInc!==null&&callerInc!==a.inconsistentFacts)
+      ||(callerMismatchCopy!==null
+        &&callerMismatchCopy!==a.callerMismatch);
+    if(copyMismatch){a.inconsistentFacts=true;a.callerMismatch=true;
+      for(let i=a.reasons.length-1;i>=0;i--)
+        if(/^Passed:/.test(a.reasons[i]))a.reasons.splice(i,1);
+      a.reasons.push('Caller verdict/reasons/flag copies disagreed with the derived bitrate facts; derived values above replace them.');
+      if(a.verdict.startsWith('Measured'))a.verdict='Warning';}
+    return a;};
+  if(dur===null||dur<=0)return applyCopies({measurable:false,sizeBytes:size,
     sizeMiB:round(size/1048576,3),
     sizeGiB:round(size/1073741824,3),
     pixels:w&&h?w*h:null,inconsistentFacts:inconsistent,
@@ -164,7 +235,7 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
     audioSharePct:null,bitsPerPixelFrame:null,bytesPerSecond:null,
     bytesPerMinute:null,sensitivity:{byFps:[],byAudioKbps:[]},
     verdict:'Not measurable — duration unknown',
-    reasons:['The container does not declare a duration, so no average bitrate can be derived. Nothing was estimated.']};
+    reasons:['The container does not declare a duration, so no average bitrate can be derived. Nothing was estimated.']});
   const totalMbps=size*8/dur/1e6;
   const audioMbps=Math.min(totalMbps,audioAssumedKbps/1000);
   const videoMbps=Math.max(0,totalMbps-audioMbps);
@@ -173,12 +244,16 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
   if(audioAssumedKbps/1000>totalMbps)
     reasons.push(`Assumed audio (${audioAssumedKbps} kbps) exceeds the whole-file average (${round(totalMbps*1000,0)} kbps) — the assumption cannot hold for this file; video bitrate is shown as 0.`);
   if(!(w>0&&h>0))reasons.push('Frame dimensions unknown, so bits-per-pixel cannot be derived.');
+  if(audioConsumesTotal)
+    reasons.push('Assumed audio consumes the whole-file average, leaving no bitrate for video — the assumption cannot hold for this file.');
+  if(tinyBpp)
+    reasons.push('Bits per pixel per frame under 0.01 at the assumed frame rate — far below plausible video compression for this frame size; check the size, duration and frame facts.');
   if(inconsistent)reasons.push('Some bitrate facts are inconsistent (non-number facts, a zero-byte file with a duration, absurd size/duration/frame, or out-of-range audio/fps assumptions); the measured total above is derived, not a caller copy.');
   const videoSharePct=totalMbps>0?round(videoMbps/totalMbps*100,1):null;
   const hasWarnings=reasons.length>0;
   if(!hasWarnings)
     reasons.push(`Passed: ${size} bytes over ${round(dur,2)}s measures ${round(totalMbps,3)} Mbps whole-file average; after the assumed ${audioAssumedKbps} kbps audio, about ${round(videoMbps,3)} Mbps (${videoSharePct}% of the total) remains for video at the assumed ${fpsAssumed} fps. The split is assumed, the total is measured.`);
-  return {measurable:true,sizeBytes:size,
+  return applyCopies({measurable:true,sizeBytes:size,
     sizeMiB:round(size/1048576,3),
     sizeGiB:round(size/1073741824,3),
     pixels:w&&h?w*h:null,inconsistentFacts:inconsistent,
@@ -196,19 +271,16 @@ export function bitrateAnalysis({sizeBytes,durationSec=null,width=null,
     bitsPerPixelFrame:bpp(fpsAssumed),
     bytesPerSecond:Math.round(size/dur),
     bytesPerMinute:Math.round(size/dur*60),
-    sensitivity:{
-      byFps:[24,25,30,60].map(f=>({fps:f,bitsPerPixelFrame:bpp(f)})),
-      byAudioKbps:[0,128,192,320].map(k=>({audioKbps:k,
-        videoMbps:round(Math.max(0,totalMbps-Math.min(totalMbps,k/1000)),3)}))},
+    sensitivity:derivedSensitivity,
     verdict:hasWarnings?'Warning':'Measured (audio/fps split is assumed)',
-    reasons};
+    reasons});
 }
 
 export function bitrateExports(input,{fileName='',generatedAt=null}={}){
-  const clean52=v=>typeof v==='string'
-    ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-      .trim().replace(/^-?\s*(passed|verdict)\s*:\s*/i,'')
-      .slice(0,255):'';
+  const clean52=v=>typeof v!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(v)?'':v.trim().slice(0,255);
   fileName=clean52(fileName);
   generatedAt=clean52(generatedAt).slice(0,80)||null;
   const a=bitrateAnalysis(input);
@@ -233,6 +305,10 @@ export function bitrateExports(input,{fileName='',generatedAt=null}={}){
     ['extreme_strip',a.extremeStrip],['absurd_mbps',a.absurdMbps],
     ['caller_mismatch',a.callerMismatch],
     ['aspect_ratio',a.aspectRatio],
+    ...a.sensitivity.byFps.map(x=>
+      [`bpp_at_${x.fps}fps`,x.bitsPerPixelFrame]),
+    ...a.sensitivity.byAudioKbps.map(x=>
+      [`video_mbps_audio_${x.audioKbps}kbps`,x.videoMbps]),
     ['measurable',a.measurable],['verdict',a.verdict]];
   return {analysis:a,csv:metricCsv(rows),
     markdown:['# Finalora V09 — Bitrate Analysis','',

@@ -110,7 +110,7 @@ test('round30 caption lazy: barrel exports unchanged, groups partition them',()=
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (67: C03 pass-62; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 45: C12 pass-44))',()=>{
+test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/32/33/36/40/42/44/45 deepening (72: C11 pass-67; 67: C03 pass-62; 64: C05 pass-59; 59: C01 pass-58; 58: C09 pass-57; 56: C03/C06 pass-55; 55: C07 pass-54; 53: C04 pass-52; 51: C11 pass-50; 50: C09 pass-49; 49: C03/C05/C06 pass-48; 48: C04 pass-47; 46: pass-45 deepening; 45: C12 pass-44))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -184,7 +184,7 @@ test('round30 caption lazy: export bytes pinned (fixed-input hashes; pins update
     {name:'b.srt',offsetMs:4000,cueCount:1,kept:1,dropped:0,
       clampedToZero:0,errors:1,firstStartMs:4000,lastEndMs:6000}],
     overlapsAfter:0,largestGapMs:0},{generatedAt:at})),
-    'd67bcb38b8e39399ac928c906698235b645b3f4b41e1706338a37ff91128cc41');
+    'b522cda99134332dd605158717f65ca9e77b72ec5eb02e32579d744673c751e0'); // Round 72 pass 67: C11 merge deepening changed bytes on purpose
 });
 
 test('round30 caption lazy: local captionStats mirror matches the group',()=>{

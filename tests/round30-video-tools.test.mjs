@@ -129,7 +129,7 @@ test('V09 bitrate: hostile units normalised, unknown stays null',()=>{
   const ex=bitrateExports({sizeBytes:75_000_000,durationSec:60,
     width:1920,height:1080},{fileName:'evil\nname.mp4'});
   assert.ok(oneLine(ex.txt.split('\n')[1]),'file name single-line');
-  assert.equal(JSON.parse(ex.json).fileName,'evil name.mp4');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 72 pass 67: control-char name dropped whole (V01 above still strips)
   assert.ok(!ex.csv.includes('evil\nname'));
   // Unknown duration: same derived shape, unknowns stay null.
   const unknown=bitrateAnalysis({sizeBytes:1000,durationSec:null,

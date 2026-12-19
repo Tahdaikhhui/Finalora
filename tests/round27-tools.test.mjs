@@ -243,7 +243,7 @@ test('C11 merge: totals derived from rows, passed reason, names only',()=>{
   assert.equal(a.totalCues,3,'derived, not caller total');
   assert.equal(a.dropped,0,'clamped to cues not kept');
   assert.equal(a.clampedToZero,2,'clamped to kept');
-  assert.equal(a.files[0].name,'a .srt');
+  assert.equal(a.files[0].name,'File 1'); // Round 72 pass 67: control-char name dropped whole, positional label
   assert.equal(a.spanSec,7);
   assert.equal(a.largestGapMs,7000,'gap cannot exceed span');
   const clean=subtitleMergeAnalysis({files:[

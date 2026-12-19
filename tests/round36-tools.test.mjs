@@ -266,7 +266,7 @@ test('E01: derived change facts, passed reason, fuller exports',()=>{
   assert.match(ex.analysis.verdict,/^Ready/);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/duplicate_new_name/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
 });
 
 test('E01 hostile: stripped-space duplicate, forged lines, case-only',()=>{

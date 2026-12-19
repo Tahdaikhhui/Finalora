@@ -142,7 +142,8 @@ test('A01 hostile: implausible channels/rate, forged name/type',()=>{
   assert.equal(a.pcmEquivalentKbps,null);
   assert.equal(a.totalSamples,null);
   assert.match(a.verdict,/^Warning/);
-  assert.ok(oneLine(a.fileName)&&oneLine(a.type));
+  assert.equal(a.fileName,''); // Round 72 pass 67: control-char name dropped whole
+  assert.equal(a.type,null); // Round 72 pass 67: control-char type dropped whole
   const absurd=audioMetadataAnalysis({type:'audio/wav',
     sizeBytes:10_000_000_000,durationSec:1,sampleRate:48000,
     channels:2,samplesPerChannel:48000});

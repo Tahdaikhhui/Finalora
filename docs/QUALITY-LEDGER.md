@@ -5,6 +5,40 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 72 docs/QA; Round 71 live QA, SW v54; score unchanged)
+
+Round 71 is live (service worker v54, per parent; tests
+1774/1774, CSS margin 273 per parent). Parent live QA of
+that deployed revision (2026-12-19) reported:
+
+- **PASS:** SW update toast.
+- **PASS:** homepage.
+- **PASS:** dock clear of footer.
+- **FAIL:** Help in-content links rendered dark blue with
+  low contrast (observed: 'all 75 tools', 'Publishing
+  Passport'). Recorded as a live defect, not softened: the
+  Round 71 in-content link material did not cover these
+  Help links live. Fix is in Round 72 design pass 67,
+  **pending live re-verification** after push.
+- **NOT VERIFIED:** short-viewport dock compactness at
+  ~845×403; Round 64 FAIL neither confirmed fixed nor
+  re-observed, stays pending.
+- **NOT VERIFIED:** playground file auto-load / hand-off per
+  studio live (all six studios).
+- **NOT VERIFIED:** A01 / V01 / A07 file operations and
+  downloads live.
+
+**Score stays 20/100.** No check moves and none is inflated:
+a live contrast FAIL is now on record and targeted
+spot-checks are not the viewport×theme matrix, keyboard
+walkthrough, synthetic journeys, console/network proof or
+contrast/timing measurements remaining criteria require.
+Compliance re-check Round 72: 79 Done / 8 Partial /
+0 Missing of 87, unchanged, same 8 partials. Next slice:
+re-QA Help in-content links on Round 72 deployment,
+playground auto-load per studio, short-viewport dock, and
+A01/V01/A07 file operations, then 320×568 and keyboard.
+
 ## Evidence added 2026-12-19 (Round 71 docs/QA; Round 70 live QA, SW v53; score unchanged)
 
 Round 70 is live (service worker v53, per parent; tests

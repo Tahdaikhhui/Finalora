@@ -104,8 +104,8 @@ test('I03: derived scale/retained share, passed reason, exports',()=>{
   assert.equal(ex.analysis.outputPixels,3000000);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/retained_pct,25/);
-  assert.ok(oneLine(JSON.parse(ex.json).fileName));
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 72 pass 67: control-char name dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
 });
 
 test('I03 hostile: lying scale/flags, fractional, forged warning',()=>{
@@ -246,7 +246,7 @@ test('D02: page shares derived, passed reason, fuller exports',()=>{
   assert.equal(ex.analysis.bytesPerPage,30000);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/page_share_pct/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
 });
 
 test('D02 hostile: fractional/negative/zero-byte, forged names',()=>{

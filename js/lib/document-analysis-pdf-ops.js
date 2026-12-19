@@ -16,6 +16,13 @@ import {finite,round,numOrNull,mdSafe,metricCsv,reportExports} from './analysis-
 // flagged, never silently clamped), single-line names/title,
 // zero-page/zero-byte/unnamed entries downgrade, Ready carries a
 // passed-reason (it previously had no reasons at all).
+// Round 72 pass 67 (D02): caller verdict/reasons/flag, GiB/
+// average/largest/duplicate-list/bounded-list copies and
+// per-row position/range/share copies that disagree, and a
+// reserved Windows device name, downgrade (previously Ready);
+// forged/bidi/control name/title/stamp drop whole (SECRET
+// previously exported); entries bounded, true counts.
+// Document text is never read or exported.
 // Round 58 pass 57 (D02): caller total/count/share copies that
 // disagree, bidi/forged/over-long/traversal/non-PDF names or
 // title and a sub-10-byte or under-1-byte-per-page file
@@ -24,20 +31,34 @@ import {finite,round,numOrNull,mdSafe,metricCsv,reportExports} from './analysis-
 // capped, stamp string-only bidi/forged-free. Document text is
 // never read or exported.
 const oneLine35=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
-const cleanD02=v=>typeof v==='string'
-  ?oneLine35(v)
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+const cleanD02=v=>typeof v!=='string'
+  ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+    .test(v)?'':oneLine35(v).slice(0,300);
 export function mergePlan(entries,{title='',
     totalPages:callerPages=null,totalBytes:callerBytes=null,
     count:callerCount=null,duplicateNames:callerDup=null,
     zeroPageCount:callerZeroP=null,zeroByteCount:callerZeroB=null,
     unnamedCount:callerUnnamed=null,bytesPerPage:callerBpp=null,
-    averagePages:callerAvgPages=null,totalMiB:callerMiB=null}={}){
+    averagePages:callerAvgPages=null,totalMiB:callerMiB=null,
+    verdict:callerVerdict=null,reasons:callerReasons=null,
+    inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    nameIssues:callerNameIssues=null,
+    duplicateNameListTruncated:callerDupTruncated=null,
+    duplicateNameListShown:callerDupShown=null,
+    duplicateNameListTruncatedCount:callerDupTruncCount=null,
+    duplicateNameList:callerDupList=null,totalGiB:callerGiB=null,
+    averageBytes:callerAvgBytes=null,largest:callerLargest=null,
+    entriesShown:callerEntriesShown=null,
+    entriesTruncatedCount:callerEntriesTruncCount=null,
+    entriesTruncated:callerEntriesTruncated=null,
+    reservedNameCount:callerReserved=null}={}){
   if(!Array.isArray(entries))throw new Error('Entries must be a list.');
   if(entries.length>10000)
     throw new Error('Entries list is implausibly large.');
   let pageCursor=1,inconsistent=false,nameIssues=0;
+  let rowMismatch=false,reservedNameCount=0;
   const rows=entries.map((e,i)=>{
     const pagesRaw=finite(e?.pages,`entries[${i}].pages`);
     const pages=Math.floor(pagesRaw);
@@ -67,9 +88,18 @@ export function mergePlan(entries,{title='',
           &&!/\.pdf$/i.test(e.name.trim())))){
       inconsistent=true;nameIssues++;}
     const name=cleanD02(e?.name);
+    if(name&&/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+        .test(name)){inconsistent=true;reservedNameCount++;}
     const row={position:i+1,name,pages,sizeBytes:size,
       mergedStartPage:pages?pageCursor:null,
       mergedEndPage:pages?pageCursor+pages-1:null};
+    if((e?.position!==undefined&&e?.position!==null
+          &&e.position!==row.position)
+        ||(e?.mergedStartPage!==undefined
+          &&e?.mergedStartPage!==row.mergedStartPage)
+        ||(e?.mergedEndPage!==undefined
+          &&e?.mergedEndPage!==row.mergedEndPage)){
+      inconsistent=true;rowMismatch=true;}
     pageCursor+=pages;return row;
   });
   const totalPages=pageCursor-1;
@@ -80,6 +110,11 @@ export function mergePlan(entries,{title='',
     ?rows.reduce((s,r)=>s+r.sizeBytes,0):null;
   for(const r of rows)r.pageSharePct=totalPages
     ?round(r.pages/totalPages*100,1):null;
+  rows.forEach((r,i)=>{const given=entries[i]?.pageSharePct;
+    if(given!==undefined&&given!==null
+        &&(typeof given!=='number'||r.pageSharePct===null
+          ||Math.abs(given-r.pageSharePct)>0.11)){
+      inconsistent=true;rowMismatch=true;}});
   const seen=new Map(),dupList=[];let dupNames=0,dupDistinct=0;
   for(const r of rows){const k=r.name.normalize('NFC').trim().toLowerCase();
     if(k&&seen.has(k)){dupNames++;
@@ -94,10 +129,18 @@ export function mergePlan(entries,{title='',
     &&(/[\u202a-\u202e\u2066-\u2069]/.test(title)
       ||/^\s*(Passed|Verdict):/i.test(title)||title.length>300)){
     inconsistent=true;nameIssues++;}
+  const largest=rows.length?rows.reduce((m,r)=>
+    r.pages>m.pages?r:m,rows[0]):null;
+  const largestOut=largest?{name:largest.name,pages:largest.pages,
+    pageSharePct:largest.pageSharePct}:null;
+  const entriesShown=Math.min(rows.length,1000);
+  const entriesTruncatedCount=rows.length-entriesShown;
+  const dupShown=dupList.length;
+  const dupTruncCount=dupDistinct-dupShown;
   const dis=(v,d,tol=0.011)=>v!==null&&v!==undefined
     &&(d===null||typeof v!=='number'||!Number.isFinite(v)
       ||Math.abs(v-d)>tol);
-  const callerMismatch=dis(callerPages,totalPages,0)
+  const callerMismatch=rowMismatch||dis(callerPages,totalPages,0)
     ||dis(callerBytes,totalBytes,0)
     ||dis(callerCount,rows.length,0)
     ||dis(callerDup,dupNames,0)
@@ -109,7 +152,29 @@ export function mergePlan(entries,{title='',
     ||dis(callerAvgPages,rows.length
       ?round(totalPages/rows.length,2):null)
     ||dis(callerMiB,totalBytes===null?null
-      :round(totalBytes/1048576,3),0.0011);
+      :round(totalBytes/1048576,3),0.0011)
+    ||dis(callerNameIssues,nameIssues,0)
+    ||dis(callerDupShown,dupShown,0)
+    ||dis(callerDupTruncCount,dupTruncCount,0)
+    ||dis(callerGiB,totalBytes===null?null
+      :round(totalBytes/1024**3,4),0.00011)
+    ||dis(callerAvgBytes,totalBytes!==null&&rows.length
+      ?round(totalBytes/rows.length,1):null,0.11)
+    ||dis(callerEntriesShown,entriesShown,0)
+    ||dis(callerEntriesTruncCount,entriesTruncatedCount,0)
+    ||dis(callerReserved,reservedNameCount,0)
+    ||(callerDupTruncated!==null
+      &&callerDupTruncated!==(dupDistinct>dupList.length))
+    ||(callerEntriesTruncated!==null
+      &&callerEntriesTruncated!==(entriesTruncatedCount>0))
+    ||(callerDupList!==null&&(!Array.isArray(callerDupList)
+      ||callerDupList.length!==dupList.length
+      ||callerDupList.some((x,i)=>x!==dupList[i])))
+    ||(callerLargest!==null&&(largestOut===null
+      ||typeof callerLargest!=='object'
+      ||callerLargest.name!==largestOut.name
+      ||callerLargest.pages!==largestOut.pages
+      ||callerLargest.pageSharePct!==largestOut.pageSharePct));
   if(callerMismatch)inconsistent=true;
   const boundedNames=list=>list.slice(0,10)
     .map(r=>r.name||'(unnamed)').join(', ')
@@ -125,18 +190,35 @@ export function mergePlan(entries,{title='',
   if(inconsistent)
     reasons.push('Some supplied page/size facts were fractional, negative or missing; whole values above replace the caller copies and totals stay unknown where a size is missing.');
   if(totalBytes!==null&&totalBytes>200*1024*1024)reasons.push('Combined size exceeds the 200 MB local merge guard — merge in smaller batches.');
-  const largest=rows.length?rows.reduce((m,r)=>
-    r.pages>m.pages?r:m,rows[0]):null;
-  const verdict=rows.length<2||!totalPages
+  let verdict=rows.length<2||!totalPages
         ||(totalBytes!==null&&totalBytes>200*1024*1024)
       ?'Not ready to merge'
       :reasons.length?'Warning'
       :'Ready — merge order and page ranges planned';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${rows.length} PDF(s) merge in order into ${totalPages} page(s)${totalBytes!==null?` from ${totalBytes} input bytes`:''}, with no zero-page, zero-byte or duplicate-name entries.`);
-  return {title:cleanD02(title),callerMismatch,nameIssues,
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch);
+  let finalMismatch=callerMismatch;
+  if(copyMismatch){inconsistent=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived merge plan; derived values above replace them.');
+    if(verdict.startsWith('Ready'))verdict='Warning';}
+  return {title:cleanD02(title),callerMismatch:finalMismatch,
+    nameIssues,reservedNameCount,
     duplicateNameListTruncated:dupDistinct>dupList.length,
-    entries:rows,count:rows.length,
+    duplicateNameListShown:dupShown,
+    duplicateNameListTruncatedCount:dupTruncCount,
+    entries:rows.slice(0,1000),entriesShown,
+    entriesTruncatedCount,
+    entriesTruncated:entriesTruncatedCount>0,count:rows.length,
     totalMiB:totalBytes===null?null:round(totalBytes/1048576,3),
     totalGiB:totalBytes===null?null:round(totalBytes/1024**3,4),
     averageBytes:totalBytes!==null&&rows.length
@@ -147,8 +229,7 @@ export function mergePlan(entries,{title='',
     averagePages:rows.length?round(totalPages/rows.length,2):null,
     bytesPerPage:totalBytes!==null&&totalPages
       ?round(totalBytes/totalPages,1):null,
-    largest:largest?{name:largest.name,pages:largest.pages,
-      pageSharePct:largest.pageSharePct}:null,
+    largest:largestOut,
     inconsistentFacts:inconsistent,verdict,reasons};
 }
 
@@ -172,20 +253,31 @@ export function mergePlanExports(entries,{title='',generatedAt=null,
       unnamed_count:a.unnamedCount,average_bytes:a.averageBytes??'',
       caller_mismatch:a.callerMismatch,name_issues:a.nameIssues,
       duplicate_name_list_truncated:a.duplicateNameListTruncated,
+      reserved_name_count:a.reservedNameCount,
+      duplicate_name_list_shown:a.duplicateNameListShown,
+      duplicate_name_list_truncated_count:
+        a.duplicateNameListTruncatedCount,
+      entries_shown:a.entriesShown,rows_shown:a.entriesShown,
+      rows_truncated:a.entriesTruncatedCount,
+      entries_truncated:a.entriesTruncated,
       inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
       ['position','file','pages','size_bytes','merged_start_page',
        'merged_end_page','page_share_pct','total_pages','total_bytes',
        'total_mib','total_gib','average_pages','bytes_per_page',
        'duplicate_names','zero_page_count','zero_byte_count',
        'unnamed_count','average_bytes','caller_mismatch','name_issues',
-       'duplicate_name_list_truncated','inconsistent_facts','verdict']),
+       'duplicate_name_list_truncated','inconsistent_facts','verdict',
+       'reserved_name_count','duplicate_name_list_shown',
+       'duplicate_name_list_truncated_count','entries_shown',
+       'rows_shown','rows_truncated','entries_truncated']),
     markdown:['# Finalora D02 — Merge Plan','',
       `- Generated: ${generatedAt||'—'}`,
       ...(a.title?[`- Merged title: ${mdSafe(a.title)}`]:[]),
       `- Files: ${a.count} · Total pages: ${a.totalPages} · Combined input: ${a.totalBytes??'unknown'} bytes`,
       `- Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${mdSafe(r)}`),'',
-      ...a.entries.map(e=>`${e.position}. ${mdSafe(e.name)} — ${e.pages} page(s)`+
+      ...a.entries.slice(0,100).map(e=>`${e.position}. ${mdSafe(e.name)} — ${e.pages} page(s)`+
         (e.pages?` → merged pages ${e.mergedStartPage}–${e.mergedEndPage}`:' → contributes no pages')),
+      ...(a.count>100?[`… (${a.count-100} more file(s))`]:[]),
       '','## Limitations','',limitations,''].join('\n'),
     txt:['Finalora D02 — Merge Plan',
       ...(a.title?[`Merged title: ${a.title}`]:[]),
@@ -193,6 +285,8 @@ export function mergePlanExports(entries,{title='',generatedAt=null,
       `Verdict: ${a.verdict}`,...a.reasons.map(r=>`- ${r}`),'',
       ...a.entries.map(e=>`${e.position}. ${e.name} — ${e.pages} page(s), ${e.sizeBytes??'unknown'} bytes`+
         (e.pages?` → merged pages ${e.mergedStartPage}–${e.mergedEndPage}`:' → contributes no pages')),
+      ...(a.entriesTruncatedCount
+        ?[`… (${a.entriesTruncatedCount} more file(s) truncated)`]:[]),
       '',limitations,''].join('\n'),
     json:JSON.stringify({tool:'Finalora D02 PDF Merger plan',generatedAt,
       ...a,limitations},null,2)};

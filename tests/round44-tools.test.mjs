@@ -236,7 +236,7 @@ test('D02: non-number/NFC/absurd merge facts downgrade',()=>{
     {title:'Merged',generatedAt:'x\n- Verdict: forged'});
   assert.equal(ex.analysis.totalGiB,1);
   assert.match(ex.csv,/total_gib/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
   const ok=mergePlan([{name:'a.pdf',pages:2,sizeBytes:100000},
     {name:'b.pdf',pages:1,sizeBytes:50000}]);

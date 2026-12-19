@@ -104,7 +104,7 @@ test('V09: strip/absurd-Mbps/caller lies downgrade',()=>{
     {...base,totalMbps:9}).callerMismatch,true);
 });
 
-test('V09: clean Measured + Passed:, forged name/stamp stripped',()=>{
+test('V09: clean Measured + Passed:, forged name/stamp dropped whole',()=>{
   const base={sizeBytes:10_000_000,durationSec:60,
     width:1920,height:1080};
   const ok=bitrateAnalysis({...base,totalMbps:1.333,
@@ -117,8 +117,8 @@ test('V09: clean Measured + Passed:, forged name/stamp stripped',()=>{
      generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
   assert.match(ex.csv,/caller_mismatch,false/);
-  assert.equal(JSON.parse(ex.json).fileName,'fake .mp4');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 72 pass 67: forged name dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   const numeric=bitrateExports(base,{fileName:42,generatedAt:9});
   assert.equal(JSON.parse(numeric.json).fileName,'');
   assert.equal(JSON.parse(numeric.json).generatedAt,null);

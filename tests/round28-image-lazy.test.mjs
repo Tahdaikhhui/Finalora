@@ -103,7 +103,7 @@ test('round28 image lazy: barrel exports unchanged, groups partition them',()=>{
       assert.equal(barrel[name],fn,name+' is the same function via barrel');
 });
 
-test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/40/41/43/44/45/47 deepening (71: I07 pass-66; 67: I01 pass-62; 64: I03 pass-59; 59: I08/I15 pass-58; 58: I07 pass-57; 57: I01 pass-56; 54: I03/I07 pass-53; 50: I03/I07 pass-49; 48: I05 pass-47; 52: I01 pass-51; 47: I01 pass-46))',()=>{
+test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated Round 31/36/40/41/43/44/45/47 deepening (72: I03 pass-67; 71: I07 pass-66; 67: I01 pass-62; 64: I03 pass-59; 59: I08/I15 pass-58; 58: I07 pass-57; 57: I01 pass-56; 54: I03/I07 pass-53; 50: I03/I07 pass-49; 48: I05 pass-47; 52: I01 pass-51; 47: I01 pass-46))',()=>{
   const at='2026-12-19T00:00:00.000Z';
   const h=x=>createHash('sha256')
     .update([x.json,x.csv,x.markdown,x.txt].join('\n--\n')).digest('hex');
@@ -122,7 +122,7 @@ test('round28 image lazy: export bytes pinned (fixed-input hashes; pins updated 
   assert.equal(h(geometry.resizeExports(
     {srcW:1920,srcH:1080,width:1280,height:720},
     {fileName:'a.jpg',generatedAt:at})),
-    '1d9be230b42a843506ab42ac009d3cf8c8e783163e40c821c35ede8460c6415b'); // Round 64 pass 59: I03 resize deepening changed bytes on purpose
+    'b4a6e074649a27e171f98258ecc292a1902d3dde155bc1fbe0121e660af954c9'); // Round 72 pass 67: I03 resize deepening changed bytes on purpose
   assert.equal(h(inspect.thumbnailCheckExports(
     {width:1280,height:720,sizeBytes:1500000},
     {fileName:'t.jpg',generatedAt:at})),

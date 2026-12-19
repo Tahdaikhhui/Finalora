@@ -19,8 +19,15 @@ const oneLine35=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const clean50=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
     .trim().slice(0,300):'';
-const clean64=v=>clean50(v)
-  .replace(/^-?\s*(passed|verdict|failed|ready|warning)\s*:\s*/i,'');
+const clean64=v=>typeof v!=='string'
+  ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+    .test(v)?'':v.trim().slice(0,300);
+// Round 72 pass 67 (I03): caller verdict/reasons/flag and
+// warning-list/max-dimension copies that disagree and an output
+// dimension over 16384 (canvas limit, previously Ready under
+// 64 MP) downgrade; forged/bidi name/stamp drop whole (SECRET
+// previously exported); warning list bounded, true counts.
 // Round 64 pass 59 (I03): caller aspect/RGBA/min-dimension/
 // warning-count copies that disagree and a 1-pixel output
 // dimension downgrade (previously Ready); forged name/stamp
@@ -39,7 +46,18 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     warningCount:callerWarnCount=null,
     outputRgbaBytes:callerRgbaBytes=null,
     outputRgbaMiB:callerRgbaMiB=null,
-    sourceRgbaMiB:callerSrcRgbaMiB=null}={}){
+    sourceRgbaMiB:callerSrcRgbaMiB=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,
+    absurdSource:callerAbsurd=null,
+    extremeDownscale:callerExtremeDown=null,
+    extremeAspect:callerExtremeAspect=null,
+    tinyOutput:callerTiny=null,forgedWarning:callerForged=null,
+    warningsTotal:callerWarnTotal=null,
+    warningsShown:callerWarnShown=null,
+    warningsTruncatedCount:callerWarnTruncCount=null,
+    warningsTruncated:callerWarnTruncated=null,
+    maxOutputDimension:callerMaxDim=null}={}){
   const raw=[srcW,srcH,width,height].map((v,i)=>
     finite(v,['srcW','srcH','width','height'][i]));
   const [sw,sh,w,h]=raw.map(Math.floor);
@@ -61,7 +79,9 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     ||Math.max(w,h)/Math.min(w,h)>100;
   const dis=(v,d,tol=0.11)=>v!==null&&v!==undefined
     &&(typeof v!=='number'||!Number.isFinite(v)||Math.abs(v-d)>tol);
-  const callerMismatch=dis(callerSrcPx,sw*sh,0)
+  const maxOutputDimension=Math.max(w,h);
+  const overCanvasDimension=maxOutputDimension>16384;
+  let callerMismatch=dis(callerSrcPx,sw*sh,0)
     ||dis(callerOutPx,w*h,0)
     ||dis(callerRetained,round(w*h/(sw*sh)*100,1))
     ||dis(callerMp,round(w*h/1e6,2),0.06)
@@ -73,14 +93,21 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     ||dis(callerMinDim,Math.min(w,h),0)
     ||dis(callerRgbaBytes,w*h*4,0)
     ||dis(callerRgbaMiB,round(w*h*4/1048576,3),0.0011)
-    ||dis(callerSrcRgbaMiB,round(sw*sh*4/1048576,3),0.0011);
+    ||dis(callerSrcRgbaMiB,round(sw*sh*4/1048576,3),0.0011)
+    ||dis(callerMaxDim,maxOutputDimension,0)
+    ||(callerAbsurd!==null&&callerAbsurd!==absurdSource)
+    ||(callerExtremeDown!==null
+      &&callerExtremeDown!==extremeDownscale)
+    ||(callerExtremeAspect!==null
+      &&callerExtremeAspect!==extremeAspect);
   let inconsistent=raw.some((v,i)=>v!==[sw,sh,w,h][i])
     ||[srcW,srcH,width,height].some(v=>typeof v!=='number')
     ||extremeDownscale||extremeAspect||callerMismatch
     ||!near(scalePct,sx)||!near(scaleYPct,sy)
     ||!near(pixelDeltaPct,delta)||absurdSource
     ||[upscale,aspectChanged,tooLarge].some(v=>typeof v!=='boolean')
-    ||!!upscale!==up||!!aspectChanged!==aspect||!!tooLarge!==large;
+    ||!!upscale!==up||!!aspectChanged!==aspect||!!tooLarge!==large
+    ||overCanvasDimension;
   const warnRaw=Array.isArray(warnings)?warnings:null;
   const forgedWarn=(warnRaw||[]).some(v=>typeof v==='string'
     &&(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
@@ -101,9 +128,21 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
   if(callerWarnCount!==null&&callerWarnCount!==undefined
       &&(typeof callerWarnCount!=='number'
         ||callerWarnCount!==warn.length)){
-    inconsistent=true;}
+    inconsistent=true;callerMismatch=true;}
+  const warningsTotal=warnAll.length,warningsShown=warn.length;
+  const warningsTruncatedCount=warningsTotal-warningsShown;
+  if(dis(callerWarnTotal,warningsTotal,0)
+      ||dis(callerWarnShown,warningsShown,0)
+      ||dis(callerWarnTruncCount,warningsTruncatedCount,0)
+      ||(callerWarnTruncated!==null
+        &&callerWarnTruncated!==(warningsTruncatedCount>0))
+      ||(callerTiny!==null&&callerTiny!==tinyOutput)
+      ||(callerForged!==null&&callerForged!==forgedWarn)){
+    inconsistent=true;callerMismatch=true;}
   const reasons=[`Output ${w}x${h} is ${sx}% of source width and ${sy}% of source height (${round(w*h/1e6,2)} MP).`,
     ...warn];
+  if(overCanvasDimension)
+    reasons.push(`Output dimension ${maxOutputDimension}px exceeds the 16384px canvas limit many browsers enforce, even under 64 MP — reduce the long side.`);
   if(extremeAspect)
     reasons.push('Source or output is an extreme strip (over 100:1) — check the target size before treating it as a usable image.');
   if(extremeDownscale)
@@ -115,7 +154,7 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     if(aspect)reasons.push('Width and height scale by different factors, so the image will stretch.');
     if(up)reasons.push('At least one dimension grows beyond the source; upscaling adds no detail.');
   }
-  const verdict=large?'Failed — output exceeds the 64 MP canvas guard'
+  let verdict=large?'Failed — output exceeds the 64 MP canvas guard'
       :up?'Warning — upscaling adds no detail'
       :aspect?'Warning — aspect ratio changes, image will stretch'
       :inconsistent?'Warning — inconsistent resize facts'
@@ -125,6 +164,20 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     reasons.push(w===sw&&h===sh
       ?`Passed: dimensions unchanged at ${w}x${h}; only the format/quality re-encode changes the file.`
       :`Passed: downscale keeps the aspect ratio (${sx}% x ${sy}%); detail above the output size is discarded.`);
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistent)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch);
+  if(copyMismatch){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived geometry; derived values above replace them.');
+    if(verdict.startsWith('Ready')||verdict.startsWith('Passed'))
+      verdict='Warning — inconsistent resize facts';}
   return {srcW:sw,srcH:sh,width:w,height:h,scalePct:sx,scaleYPct:sy,
     megapixels:round(w*h/1e6,2),
     sourceMegapixels:round(sw*sh/1e6,2),
@@ -133,13 +186,12 @@ export function resizeAnalysis({srcW,srcH,width,height,scalePct=null,
     sourceAspect:round(sw/sh,4),outputAspect:round(w/h,4),
     pixelDeltaPct:delta,upscale:up,aspectChanged:aspect,
     tooLarge:large,absurdSource,extremeDownscale,extremeAspect,
-    callerMismatch:callerMismatch||(callerWarnCount!==null
-      &&callerWarnCount!==undefined
-      &&(typeof callerWarnCount!=='number'
-        ||callerWarnCount!==warn.length)),
-    tinyOutput,
+    callerMismatch,tinyOutput,overCanvasDimension,
+    maxOutputDimension,
     minOutputDimension:Math.min(w,h),
     forgedWarning:forgedWarn,warningCount:warn.length,
+    warningsTotal,warningsShown,warningsTruncatedCount,
+    warningsTruncated:warningsTruncatedCount>0,
     discardedPixels:Math.max(0,sw*sh-w*h),
     addedPixels:Math.max(0,w*h-sw*sh),
     outputRgbaBytes:w*h*4,outputRgbaMiB:round(w*h*4/1048576,3),
@@ -170,6 +222,12 @@ export function resizeExports(input,{fileName='',generatedAt=null}={}){
       ['min_output_dimension',a.minOutputDimension],
       ['forged_warning',a.forgedWarning],
       ['warning_count',a.warningCount],
+      ['warnings_total',a.warningsTotal],
+      ['warnings_shown',a.warningsShown],
+      ['warnings_truncated_count',a.warningsTruncatedCount],
+      ['warnings_truncated',a.warningsTruncated],
+      ['max_output_dimension',a.maxOutputDimension],
+      ['over_canvas_dimension',a.overCanvasDimension],
       ['discarded_pixels',a.discardedPixels],
       ['added_pixels',a.addedPixels],
       ['output_rgba_bytes',a.outputRgbaBytes],

@@ -238,7 +238,7 @@ test('V09: non-number/absurd/zero facts downgrade, stamp safe',()=>{
   assert.equal(ex.analysis.durationHours,1);
   assert.equal(ex.analysis.pixels,2073600);
   assert.match(ex.csv,/inconsistent_facts,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
   assert.ok(!ex.txt.includes('\n- Verdict: forged'));
 });

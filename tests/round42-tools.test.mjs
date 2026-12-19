@@ -72,7 +72,7 @@ test('E01: NFC duplicates, non-string/control names, fuller exports',()=>{
   assert.match(ex.csv,/longest_bytes/);
   assert.match(ex.csv,/longest_bytes,inconsistent_facts,verdict/);
   assert.match(ex.csv,/,5,false,Ready/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.ok(!ex.markdown.includes('\n- Verdict: forged'));
 });
 

@@ -447,6 +447,14 @@ export function subtitleRepairExports(input,{fileName='',
       `Remaining errors: ${a.remainingErrorCount} · Overlaps left: ${a.overlapsRemaining} · Empty: ${a.emptyCues} (${a.emptyCuePct??'—'}%) · Size: ${a.repairedChars??'—'} vs ${a.originalChars??'—'} chars (${a.sizeRatioPct??'—'}%)`],
     limitations:'Repair fixes structure (numbering, timestamps, encoding artefacts); it does not judge wording, translation or sync, and overlapping cues are left as found. This report contains counts only, not cue text.'});
 }
+// Round 72 pass 67 (C11): caller verdict/reasons/flag, derived
+// total/share/offset/span/rate/list copies, per-row kept-share
+// copies and a warnings list that disagrees with the derived
+// dropped/error/overlap conditions downgrade (previously
+// Ready); forged/bidi row names and stamp drop whole (SECRET
+// and bidi previously exported); cue density impossible without
+// overlaps downgrades; markdown rows bounded, true counts.
+// Cue text is never exported.
 // Round 34 pass 33 (C11): caller totals/span/gap/overlap counts are
 // cross-checked against the per-file rows; impossible kept+dropped,
 // negative ranges, missing offsets, duplicate names and a one-file
@@ -461,7 +469,8 @@ export function subtitleMergeAnalysis(plan={}){
     throw new Error('A merge plan with files is required.');
   if(plan.files.length>1000)
     throw new Error('Merge file list is implausibly large.');
-  let inconsistent=false;const seen=new Set();
+  let inconsistent=false,callerMismatch=false;
+  const seen=new Set();
   const badNum=v=>v!==undefined&&v!==null
     &&(typeof v!=='number'||!Number.isFinite(v)
       ||v!==Math.floor(v));
@@ -469,9 +478,11 @@ export function subtitleMergeAnalysis(plan={}){
     if([f?.cueCount,f?.kept,f?.dropped,f?.clampedToZero,f?.errors,
         f?.offsetMs,f?.firstStartMs,f?.lastEndMs].some(badNum))
       inconsistent=true;
-    if(f?.name!==undefined&&(typeof f.name!=='string'
-      ||/[\u0000-\u001f\u007f]/.test(f.name)
-      ||f.name.length>300))inconsistent=true;
+    const badName=f?.name!==undefined&&(typeof f.name!=='string'
+      ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(f.name)
+      ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+        .test(f.name)||f.name.length>300);
+    if(badName)inconsistent=true;
     const cueCount=countOr0(f?.cueCount);
     if(cueCount>1000000)inconsistent=true;
     const keptRaw=countOr0(f?.kept),droppedRaw=countOr0(f?.dropped);
@@ -491,13 +502,19 @@ export function subtitleMergeAnalysis(plan={}){
     if(kept===0&&(first!==null||last!==null)
       &&f?.firstStartMs!==undefined&&f?.firstStartMs!==null)
       inconsistent=true;
-    const name=clean50(f?.name).slice(0,300)||`File ${i+1}`;
+    const keptPct=cueCount?round(kept/cueCount*100,1):null;
+    if(f?.keptPct!==undefined&&f?.keptPct!==null
+        &&(typeof f.keptPct!=='number'||keptPct===null
+          ||Math.abs(f.keptPct-keptPct)>0.11)){
+      inconsistent=true;callerMismatch=true;}
+    const name=badName?`File ${i+1}`
+      :clean50(f?.name).slice(0,300)||`File ${i+1}`;
     const key=name.toLowerCase();
     if(seen.has(key))inconsistent=true;seen.add(key);
     return {name,offsetMs,cueCount,kept,dropped,
       clampedToZero:clampCount(f?.clampedToZero,kept),
       errors:countOr0(f?.errors),
-      keptPct:cueCount?round(kept/cueCount*100,1):null,
+      keptPct,
       firstStartMs:rangeOk?first:null,lastEndMs:rangeOk?last:null};});
   const total=files.reduce((n,f)=>n+f.kept,0);
   const sourceCues=files.reduce((n,f)=>n+f.cueCount,0);
@@ -535,6 +552,62 @@ export function subtitleMergeAnalysis(plan={}){
   const sourceErrors=files.reduce((s,f)=>s+f.errors,0);
   const clamped=files.reduce((s,f)=>s+f.clampedToZero,0);
   const emptySources=files.filter(f=>f.cueCount===0).length;
+  const filesWithDrops=files.filter(f=>f.dropped>0).length;
+  const filesWithErrors=files.filter(f=>f.errors>0).length;
+  const offsets=files.filter(f=>f.offsetMs!==null)
+    .map(f=>f.offsetMs);
+  const minOffsetMs=offsets.length?Math.min(...offsets):null;
+  const maxOffsetMs=offsets.length?Math.max(...offsets):null;
+  const keptPctTotal=sourceCues?round(total/sourceCues*100,1):null;
+  const droppedPct=sourceCues?round(dropped/sourceCues*100,1):null;
+  const cuesPerMinute=spanMs?round(total/(spanMs/60000),1):null;
+  const largestGapPctOfSpan=spanMs?round(gapMs/spanMs*100,1):null;
+  const spanSec=spanMs===null?null:round(spanMs/1000,2);
+  const filesShown=Math.min(files.length,1000);
+  const filesTruncatedCount=files.length-filesShown;
+  const warningCount=(dropped>0)+(sourceErrors>0)+(overlaps>0);
+  const warningsListed=Array.isArray(plan.warnings)
+    ?plan.warnings.length:null;
+  if(plan.warnings!==undefined
+      &&(!Array.isArray(plan.warnings)
+        ||plan.warnings.length!==warningCount
+        ||plan.warnings.some(w=>typeof w!=='string'||!w.trim()
+          ||w.length>300
+          ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(w)
+          ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+            .test(w)))){
+    inconsistent=true;callerMismatch=true;}
+  if(sourceCues>1000000)inconsistent=true;
+  const impossibleDensity=overlaps===0&&spanMs!==null
+    &&total>spanMs;
+  if(impossibleDensity)inconsistent=true;
+  const dis=(v,d,tol=0.11)=>v!==undefined&&v!==null
+    &&(d===null||typeof v!=='number'||!Number.isFinite(v)
+      ||Math.abs(v-d)>tol);
+  if(dis(plan.fileCount,files.length,0)
+      ||dis(plan.sourceCues,sourceCues,0)
+      ||dis(plan.keptPct,keptPctTotal)
+      ||dis(plan.droppedPct,droppedPct)
+      ||dis(plan.clampedToZero,clamped,0)
+      ||dis(plan.sourceErrors,sourceErrors,0)
+      ||dis(plan.rangeOverlapPairs,rangeOverlapPairs,0)
+      ||dis(plan.emptySources,emptySources,0)
+      ||dis(plan.filesWithDrops,filesWithDrops,0)
+      ||dis(plan.filesWithErrors,filesWithErrors,0)
+      ||dis(plan.minOffsetMs,minOffsetMs,0)
+      ||dis(plan.maxOffsetMs,maxOffsetMs,0)
+      ||dis(plan.spanMs,spanMs,0)
+      ||dis(plan.cuesPerMinute,cuesPerMinute)
+      ||dis(plan.largestGapPctOfSpan,largestGapPctOfSpan)
+      ||dis(plan.spanSec,spanSec,0.011)
+      ||dis(plan.filesShown,filesShown,0)
+      ||dis(plan.filesTruncatedCount,filesTruncatedCount,0)
+      ||dis(plan.warningCount,warningCount,0)
+      ||(Array.isArray(plan.warnings)
+        &&dis(plan.warningsListed,warningsListed,0))
+      ||(plan.filesTruncated!==undefined
+        &&plan.filesTruncated!==(filesTruncatedCount>0))){
+    inconsistent=true;callerMismatch=true;}
   const reasons=[];
   if(files.length<2)reasons.push('A merge needs at least two source files; this plan has fewer.');
   if(dropped)reasons.push(`${dropped} cue(s) end at or before 0 ms after their offset and are dropped from the merge.`);
@@ -543,39 +616,55 @@ export function subtitleMergeAnalysis(plan={}){
   if(overlaps)reasons.push(`${overlaps} overlapping cue pair(s) in the merged timing — adjust offsets or fix in C09.`);
   if(gapMs>10000)reasons.push(`Largest gap between consecutive cues is ${round(gapMs/1000,1)}s — check the offsets leave no unintended uncaptioned stretch.`);
   if(emptySources)reasons.push(`${emptySources} source file(s) contain no cues and contribute nothing to the merge.`);
+  if(impossibleDensity)
+    reasons.push('Merged cue count exceeds the merged span in milliseconds with no overlaps reported — non-overlapping cues each need at least 1 ms, so the counts or ranges cannot all hold.');
   if(inconsistent)reasons.push('Caller merge totals/ranges disagreed with the per-file rows (or a count was impossible); derived row totals win.');
-  const verdict=!total?'Failed — merge would contain no cues'
+  let verdict=!total?'Failed — merge would contain no cues'
       :inconsistent?'Warning — inconsistent merge plan facts'
       :reasons.length?'Warning — mergeable, with the notes below'
       :'Ready — files merge cleanly at these offsets';
   if(verdict.startsWith('Ready'))
     reasons.push(`Passed: ${files.length} file(s) merge into ${total} cue(s) with nothing dropped or clamped, no source errors and no overlaps; merged span ${spanMs===null?'—':round(spanMs/1000,2)+'s'}.`);
+  const copyMismatch=(plan.verdict!==undefined
+        &&plan.verdict!==null&&plan.verdict!==verdict)
+    ||(plan.reasons!==undefined&&plan.reasons!==null
+      &&(!Array.isArray(plan.reasons)
+        ||plan.reasons.length!==reasons.length
+        ||plan.reasons.some((r,i)=>r!==reasons[i])))
+    ||(plan.inconsistentFacts!==undefined
+      &&plan.inconsistentFacts!==null
+      &&plan.inconsistentFacts!==inconsistent)
+    ||(plan.callerMismatch!==undefined
+      &&plan.callerMismatch!==null
+      &&plan.callerMismatch!==callerMismatch);
+  if(copyMismatch){inconsistent=true;callerMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived merge counts; derived counts replace them.');
+    if(verdict.startsWith('Ready'))
+      verdict='Warning — inconsistent merge plan facts';}
   return {files,fileCount:files.length,totalCues:total,sourceCues,
-    keptPct:sourceCues?round(total/sourceCues*100,1):null,
-    dropped,droppedPct:sourceCues?round(dropped/sourceCues*100,1):null,
+    keptPct:keptPctTotal,dropped,droppedPct,
     clampedToZero:clamped,sourceErrors,overlapsAfter:overlaps,
     rangeOverlapPairs,emptySources,inconsistentFacts:inconsistent,
-    filesWithDrops:files.filter(f=>f.dropped>0).length,
-    filesWithErrors:files.filter(f=>f.errors>0).length,
-    minOffsetMs:files.some(f=>f.offsetMs!==null)
-      ?Math.min(...files.filter(f=>f.offsetMs!==null)
-        .map(f=>f.offsetMs)):null,
-    maxOffsetMs:files.some(f=>f.offsetMs!==null)
-      ?Math.max(...files.filter(f=>f.offsetMs!==null)
-        .map(f=>f.offsetMs)):null,
-    spanMs,
-    cuesPerMinute:spanMs?round(total/(spanMs/60000),1):null,
-    largestGapMs:gapMs,
-    largestGapPctOfSpan:spanMs?round(gapMs/spanMs*100,1):null,
-    firstStartMs,lastEndMs,
-    spanSec:spanMs===null?null:round(spanMs/1000,2),
+    callerMismatch,filesWithDrops,filesWithErrors,
+    minOffsetMs,maxOffsetMs,spanMs,cuesPerMinute,
+    largestGapMs:gapMs,largestGapPctOfSpan,
+    firstStartMs,lastEndMs,spanSec,warningCount,warningsListed,
+    filesShown,filesTruncatedCount,
+    filesTruncated:filesTruncatedCount>0,impossibleDensity,
     verdict,reasons};
 }
 export function subtitleMergeExports(plan,{generatedAt=null}={}){
   const a=subtitleMergeAnalysis(plan);
+  const stamp=typeof generatedAt!=='string'
+    ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(generatedAt)
+    ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i
+      .test(generatedAt)?null
+    :generatedAt.trim().slice(0,80)||null;
   return reportExports({title:'Finalora C11 — Subtitle Merge Plan',
     tool:'Finalora C11 Merge Plan',
-    generatedAt:clean50(generatedAt)||null,analysis:a,
+    generatedAt:stamp,analysis:a,
     csv:toCsv(a.files.map(f=>({file:f.name,offset_ms:f.offsetMs??'',
       cues:f.cueCount,kept:f.kept,dropped:f.dropped,
       clamped_to_zero:f.clampedToZero,source_errors:f.errors,
@@ -595,6 +684,13 @@ export function subtitleMergeExports(plan,{generatedAt=null}={}){
       files_with_errors:a.filesWithErrors,
       min_offset_ms:a.minOffsetMs??'',max_offset_ms:a.maxOffsetMs??'',
       span_ms:a.spanMs??'',
+      caller_mismatch:a.callerMismatch,
+      warning_count:a.warningCount,
+      warnings_listed:a.warningsListed??'',
+      files_shown:a.filesShown,rows_shown:a.filesShown,
+      rows_truncated:a.filesTruncatedCount,
+      files_truncated:a.filesTruncated,
+      impossible_density:a.impossibleDensity,
       inconsistent_facts:a.inconsistentFacts})),
       ['file','offset_ms','cues','kept','dropped','clamped_to_zero',
        'source_errors','first_start_ms','last_end_ms','merged_total_cues',
@@ -604,10 +700,14 @@ export function subtitleMergeExports(plan,{generatedAt=null}={}){
        'dropped_pct_total','clamped_total','source_errors_total',
        'largest_gap_pct_of_span','files_with_drops','files_with_errors',
        'min_offset_ms','max_offset_ms','span_ms',
-       'inconsistent_facts']),
+       'inconsistent_facts','caller_mismatch','warning_count',
+       'warnings_listed','files_shown','rows_shown',
+       'rows_truncated','files_truncated','impossible_density']),
     lines:[`Files: ${a.fileCount} · Merged cues: ${a.totalCues} of ${a.sourceCues} source (${a.keptPct??'—'}% kept) · Dropped: ${a.dropped} · Clamped: ${a.clampedToZero}`,
       `Overlaps: ${a.overlapsAfter} · Largest gap: ${a.largestGapMs} ms (${a.largestGapPctOfSpan??'—'}% of span) · Merged span: ${a.spanSec??'—'}s (${a.firstStartMs??'—'}–${a.lastEndMs??'—'} ms) · Source errors: ${a.sourceErrors}`],
     mdLines:['','| File | Offset (ms) | Kept | Dropped |','|---|---:|---:|---:|',
-      ...a.files.map(f=>`| ${mdSafe(f.name)} | ${f.offsetMs??'—'} | ${f.kept} | ${f.dropped} |`)],
+      ...a.files.slice(0,100).map(f=>`| ${mdSafe(f.name)} | ${f.offsetMs??'—'} | ${f.kept} | ${f.dropped} |`),
+      ...(a.fileCount>100
+        ?[`| … (${a.fileCount-100} more file(s)) | | | |`]:[])],
     limitations:'Offsets are applied exactly as set; sync against the actual video is not measured, and structural errors in sources are reported, not repaired (see C10). This report contains file names and counts only, not cue text.'});
 }

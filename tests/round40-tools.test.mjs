@@ -136,7 +136,7 @@ test('I03: derived discarded/RGBA facts, passed reason, exports',()=>{
   assert.equal(ex.analysis.warningCount,0);
   assert.ok(ex.analysis.reasons.some(r=>/^Passed:/.test(r)));
   assert.match(ex.csv,/absurd_source,false/);
-  assert.ok(oneLine(JSON.parse(ex.json).generatedAt));
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
 });
 
 test('I03 hostile: gigapixel source and lying copies downgrade',()=>{

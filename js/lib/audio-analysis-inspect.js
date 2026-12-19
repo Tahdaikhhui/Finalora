@@ -20,14 +20,19 @@ const oneLine=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 // non-string name/type and missing size/rate/samples downgrade
 // (previously Passed at 3/6 completeness); name/type/stamp
 // string-only, control-free.
+// Round 72 pass 67 (A01): caller verdict/reasons/flag, GiB/hour/
+// PCM-MiB/equivalent/ratio/expected/drift/missing-list copies
+// that disagree downgrade (previously Passed); forged/bidi
+// name/type/stamp drop whole (SECRET previously exported).
 // Round 58 pass 57 (A01): caller completeness/size/duration/
 // bitrate/PCM/layout copies that disagree, zero samples or a
 // sub-10ms duration (previously Passed complete), and bidi/
 // forged/over-long name or type downgrade; name/type/stamp
 // bidi-free, forged labels stripped, capped.
-const cleanA01=v=>typeof v==='string'
-  ?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ')
-    .trim().replace(/^(Passed|Verdict):\s*/i,'').slice(0,300):'';
+const cleanA01=v=>typeof v!=='string'
+  ||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)
+  ||/^\s*-?\s*(passed|verdict|warning|failed|ready)\s*[:\u2014]/i.test(v)
+  ?'':v.trim().slice(0,300);
 export function audioMetadataAnalysis({fileName='',type='',sizeBytes=null,
     durationSec=null,sampleRate=null,channels=null,
     samplesPerChannel=null,completenessPct:callerPct=null,
@@ -36,7 +41,20 @@ export function audioMetadataAnalysis({fileName='',type='',sizeBytes=null,
     nyquistHz:callerNyq=null,totalSamples:callerTotal=null,
     containerAverageKbps:callerAvg=null,
     decodedPcmBytes16Bit:callerPcm=null,layout:callerLayout=null,
-    missingCount:callerMissing=null}={}){
+    missingCount:callerMissing=null,verdict:callerVerdict=null,
+    reasons:callerReasons=null,inconsistentFacts:callerInc=null,
+    callerMismatch:callerMismatchCopy=null,sizeGiB:callerGiB=null,
+    durationHours:callerHours=null,
+    decodedPcmMiB16Bit:callerPcmMiB=null,
+    pcmEquivalentKbps:callerPcmKbps=null,
+    decodedToFileRatio:callerRatio=null,
+    expectedDurationSec:callerExpected=null,
+    durationDriftSec:callerDrift=null,factsTotal:callerFactsTotal=null,
+    implausibleFacts:callerImplausible=null,
+    nonAudioType:callerNonAudio=null,zeroSamples:callerZero=null,
+    tinyDuration:callerTiny=null,nonNumberFacts:callerNonNum=null,
+    controlCharFacts:callerControl=null,
+    missingFacts:callerMissingFacts=null}={}){
   // Whole-unit facts; impossible values (negative channels/rate/
   // samples) become unknown instead of producing negative PCM sizes.
   const whole=v=>{const n=numOrNull(v);return n===null?null:Math.round(n);};
@@ -119,7 +137,30 @@ export function audioMetadataAnalysis({fileName='',type='',sizeBytes=null,
     ||dis(callerPcm,decodedPcmBytes16Bit,0)
     ||(callerLayout!==null&&callerLayout!==undefined
       &&callerLayout!==layout)
-    ||dis(callerMissing,missingFacts.length,0);
+    ||dis(callerMissing,missingFacts.length,0)
+    ||dis(callerGiB,size===null?null:round(size/1073741824,3),0.0011)
+    ||dis(callerHours,dur>0?round(dur/3600,3):null,0.0011)
+    ||dis(callerPcmMiB,decodedPcmBytes16Bit===null?null
+      :round(decodedPcmBytes16Bit/1048576,3),0.0011)
+    ||dis(callerPcmKbps,!implausible&&rate!==null&&ch!==null
+      ?round(rate*ch*16/1000,1):null,0.11)
+    ||dis(callerRatio,decodedPcmBytes16Bit!==null&&size>0
+      ?round(decodedPcmBytes16Bit/size,2):null)
+    ||dis(callerExpected,expectedSec,0.0011)
+    ||dis(callerDrift,durationDriftSec,0.0011)
+    ||dis(callerFactsTotal,6,0)
+    ||(callerImplausible!==null
+      &&callerImplausible!==(implausible||avgImplausible
+        ||inconsistentFacts))
+    ||(callerNonAudio!==null&&callerNonAudio!==nonAudioType)
+    ||(callerZero!==null&&callerZero!==zeroSamples)
+    ||(callerTiny!==null&&callerTiny!==tinyDuration)
+    ||(callerNonNum!==null&&callerNonNum!==nonNumberFacts)
+    ||(callerControl!==null&&callerControl!==controlCharFacts)
+    ||(callerMissingFacts!==null
+      &&(!Array.isArray(callerMissingFacts)
+        ||callerMissingFacts.length!==missingFacts.length
+        ||callerMissingFacts.some((x,i)=>x!==missingFacts[i])));
   if(callerMismatch){inconsistentFacts=true;
     if(!reasons.some(r=>/caller copies/.test(r)))
       reasons.push('Caller completeness/bitrate/PCM copies disagreed with the derived decoded facts; derived values above replace them.');}
@@ -128,8 +169,24 @@ export function audioMetadataAnalysis({fileName='',type='',sizeBytes=null,
     reasons.push(`${round(dur,2)}s decoded, ${ch===1?'mono':ch===2?'stereo':ch+' channels'} at ${rate} Hz (device rate) — every decoded fact was readable. Original codec and tag metadata remain unobservable here.`);
     reasons.push(`Passed: completeness ${factsPresent}/6 decoded fact groups; Nyquist limit ${rate/2} Hz is derived from the device sample rate, not measured from the file.`);
   }
+  let verdict=!(dur>0)||!(ch>=1)?'Failed — no decodable audio facts'
+      :hasWarnings?'Warning':'Passed (decoded facts complete)';
+  const copyMismatch=(callerVerdict!==null
+      &&callerVerdict!==verdict)
+    ||(callerReasons!==null&&(!Array.isArray(callerReasons)
+      ||callerReasons.length!==reasons.length
+      ||callerReasons.some((r,i)=>r!==reasons[i])))
+    ||(callerInc!==null&&callerInc!==inconsistentFacts)
+    ||(callerMismatchCopy!==null
+      &&callerMismatchCopy!==callerMismatch);
+  let finalMismatch=callerMismatch;
+  if(copyMismatch){inconsistentFacts=true;finalMismatch=true;
+    for(let i=reasons.length-1;i>=0;i--)
+      if(/^Passed:/.test(reasons[i]))reasons.splice(i,1);
+    reasons.push('Caller verdict/reasons/flag copies disagreed with the derived decoded facts; derived values above replace them.');
+    if(verdict.startsWith('Passed'))verdict='Warning';}
   return {fileName:cleanA01(fileName),type:cleanA01(type)||null,
-    callerMismatch,zeroSamples,tinyDuration,
+    callerMismatch:finalMismatch,zeroSamples,tinyDuration,
     nonNumberFacts,controlCharFacts,missingFacts,
     missingCount:missingFacts.length,
     sizeBytes:size,sizeMiB:size===null?null:round(size/1048576,3),
@@ -153,8 +210,7 @@ export function audioMetadataAnalysis({fileName='',type='',sizeBytes=null,
     decodedPcmMiB16Bit:decodedPcmBytes16Bit===null?null
       :round(decodedPcmBytes16Bit/1048576,3),
     layout,
-    verdict:!(dur>0)||!(ch>=1)?'Failed — no decodable audio facts'
-      :hasWarnings?'Warning':'Passed (decoded facts complete)',reasons};
+    verdict,reasons};
 }
 
 export function audioMetadataExports(input,{generatedAt=null}={}){
@@ -183,6 +239,8 @@ export function audioMetadataExports(input,{generatedAt=null}={}){
     ['missing_count',a.missingCount],
     ['caller_mismatch',a.callerMismatch],
     ['zero_samples',a.zeroSamples],['tiny_duration',a.tinyDuration],
+    ['non_audio_type',a.nonAudioType],
+    ['missing_facts',a.missingFacts.join('; ')],
     ['verdict',a.verdict]];
   return reportExports({title:'Finalora A01 — Audio Metadata',
     tool:'Finalora A01 Audio Metadata Inspector',fileName:a.fileName,

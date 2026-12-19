@@ -252,7 +252,7 @@ test('A01: zero samples/caller lies/name issues downgrade',()=>{
     samplesPerChannel:0,sizeBytes:100}).zeroSamples,true);
 });
 
-test('A01: clean Passed + Passed:, forged name/stamp stripped',()=>{
+test('A01: clean Passed + Passed:, forged name/stamp dropped whole',()=>{
   const base={fileName:'a.mp3',type:'audio/mpeg',sizeBytes:960000,
     durationSec:60,sampleRate:48000,channels:2,
     samplesPerChannel:2880000};
@@ -266,8 +266,8 @@ test('A01: clean Passed + Passed:, forged name/stamp stripped',()=>{
     {...base,fileName:`Passed: fake${BIDI}.mp3`},
     {generatedAt:'Verdict: forged'});
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).fileName,'fake .mp3');
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).fileName,''); // Round 72 pass 67: forged name dropped whole
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.match(ex.csv,/caller_mismatch,false/);
   assert.equal(JSON.parse(audioMetadataExports(base,
     {generatedAt:9}).json).generatedAt,null);
@@ -372,7 +372,7 @@ test('D02: clean Ready + Passed:, bounded reasons, no doc text',()=>{
   for(const body of [ex.txt,ex.csv,ex.markdown,ex.json])
     assert.ok(!body.includes('SECRET'),'document text must not leak');
   assert.ok(!ex.txt.includes(BIDI));
-  assert.equal(JSON.parse(ex.json).generatedAt,'forged');
+  assert.equal(JSON.parse(ex.json).generatedAt,null); // Round 72 pass 67: forged stamp dropped whole
   assert.match(ex.csv,/caller_mismatch,name_issues/);
   assert.equal(JSON.parse(mergePlanExports(good,
     {generatedAt:9}).json).generatedAt,null);
