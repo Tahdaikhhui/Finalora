@@ -186,14 +186,14 @@ test('real .field usage: label+control+hint wrapper in every studio',()=>{
     /return el\('div',\{class:'field'\},el\('label',\{for:control\.id\},labelText\),control,hintEl\)/);
   // 171 field() call sites across the six tool studios
   // (Round 64: audio 19 -> 21, A07 mode + strength fields).
-  const expected={video:31,image:48,audio:21,caption:14,document:26,delivery:31};
+  const expected={video:31,image:48,audio:22,caption:14,document:26,delivery:31};
   let total=0;
   for(const[s,count]of Object.entries(expected)){
     const calls=(toolJs[s].match(/(?<![\w.])field\(/g)||[]).length;
     assert.equal(calls,count,`${s} field() call sites`);
     total+=calls;
   }
-  assert.equal(total,171,'tool field() call sites');
+  assert.equal(total,172,'tool field() call sites');
   // Fields inherit studio tokens from the tool mount.
   assert.match(appJs,
     /el\('div',\{class:'tool-mount','aria-busy':'true',dataset:\{studio:tool\.studio\}\}/);

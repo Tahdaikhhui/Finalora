@@ -46,6 +46,47 @@ the social card as live until `og.png` returns HTTP 200 on Pages.
 ## Fallbacks (only if Pages is unavailable)
 Vercel or Cloudflare Pages can serve the same static root with no code changes. Do not add commercial checkout/accounts to the Pages community edition.
 
+## Round 65 pre-push audit (2026-12-19, supersedes Round 64 numbers)
+
+Round 65 fixes the two Round 64 live-QA FAILs, all
+local and pending push: A01/V01 metadata-removal
+panels and the A07 mode selector are now visible
+(disabled, choose-a-file-first) before file selection,
+and the Command Dock compacts at ≤480px viewport
+height (845×403 overlay). Plus tool pass 60 (I14),
+design pass 60 (compact dock), and Round 64 live QA
+evidence in the QA docs (ledger stays 20/100).
+Integration re-baselined documented pins only
+(catalogue 3,581 -> 3,584, CSS margin floor 300->250
+at margin 274 vs unchanged 13,200 guard, lazy targets
+audio/video 37,200 gz with 55,000 budgets untouched,
+field() call-site count) and reverted a cosmetic
+`.command-group` tray swap that would have churned
+~35 exact-string pins. No push was made in Round 65
+— the parent agent pushes live, then re-QAs
+A01/V01/A07 discoverability and the dock at 845×403
+before either fix is called verified live.
+Compliance 79 Done / 8 Partial / 0 Missing.
+
+| Measure | Value |
+|---|---|
+| Files in tree | 332 |
+| **Push set** | **326 files, 7,452,701 B** at audit time; re-run on frozen tree |
+| Limits | ≤ 2,000 files, ≤ 16,777,216 bytes / 16 MiB |
+| Binary exclusions | 5 PNGs, 294,897 B total (separate upload; already live) |
+| `.github` exclusions | 1 file: `.github/workflows/ci.yml` (1,255 B; already live, CI green) |
+| Invalid UTF-8 / symlinks | 0 / 0 |
+| References checked | 937; 0 missing, 7 pointing at binary-excluded PNGs |
+| Registry vs handlers | 75 tool ids, 75 handlers, 0 missing, 0 orphan |
+| Secret / local-path scan | 0 failures; 3 listed mentions (test fixtures) |
+| Tests | 1692/1692 (`node --test 'tests/*.test.mjs'`) |
+| Budgets | CSS 12,926 gzip-9 (guard ≤13,200, margin 274); lazy targets audio/video 37,200 gz re-baselined, 55,000 budgets untouched |
+| Service worker | `SW_VERSION` v48 (shell CSS/JS changed Round 65) |
+
+Suggested commit message: "Finalora Round 65: A01/V01/A07
+discoverability, compact short-height dock, tool pass 60
+(I14), QA evidence (1692/1692)".
+
 ## Round 64 pre-push audit (2026-12-19, supersedes Round 63 numbers)
 
 Round 64 adds, all local and pending push: A01/V01 privacy

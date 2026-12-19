@@ -79,10 +79,25 @@ const SHEET_RATIO_MAP={'4:3':[4,3],'1:1':[1,1],'16:9':[16,9],'3:4':[3,4]};
 // facts (previously Ready), control/non-string image names and an
 // extreme (>400%) cell upscale (1x1 sources previously Ready) are
 // inconsistent/warned; name/stamp string-only, control-free.
+// Round 65 pass 60 (I14, thinnest eligible non-audio/video tool at
+// 132 analysis+exports lines): caller copies of derived facts
+// (rows/cellH/sheet size/MP/aspect/empty/filled/tooLarge/loss and
+// scale aggregates, per-image index/scale/loss/upscale flags) that
+// disagree are inconsistent — derived values win; a caller
+// verdict/reasons/perImage is never believed or exported; an empty
+// images list no longer passes as merely unmeasured; bidi, path,
+// forged-label (Passed:/Verdict:/…) and >255-char names are
+// stripped/dropped and downgrade; the per-image list is bounded at
+// 500 rows with the true supplied count kept, and exports carry
+// source MP/aspect plus duplicate-name and truncation facts. No
+// new UI strings, so no catalogue keys.
 const clean51=v=>typeof v==='string'
   ?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+const SHEET_BIDI=/[\u202a-\u202e\u2066-\u2069]/;
+const SHEET_FORGED=/^(passed|verdict|warning|failed|ready)\s*[:\u2014-]/i;
 export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
-    gap=0,padding=0,fit='cover',format='image/jpeg',images=null}={}){
+    gap=0,padding=0,fit='cover',format='image/jpeg',images=null,
+    ...caller}={}){
   const raw=[count,cols,cellW,gap,padding].map(Number);
   let inconsistent=raw.some(v=>!Number.isFinite(v)
     ||v!==Math.floor(v))
@@ -111,8 +126,8 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
   let perImage=null,maxLossPct=null;
   if(images!==null&&images!==undefined&&!Array.isArray(images))
     throw new Error('images must be a list.');
+  if(Array.isArray(images)&&images.length!==n)inconsistent=true;
   if(Array.isArray(images)&&images.length){
-    if(images.length!==n)inconsistent=true;
     perImage=images.map((im,i)=>{
       const iwRaw=finite(im?.width,`images[${i}].width`),
         ihRaw=finite(im?.height,`images[${i}].height`);
@@ -120,7 +135,10 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
       if(iwRaw!==iw||ihRaw!==ih
         ||typeof im?.width!=='number'||typeof im?.height!=='number'
         ||(im?.name!==undefined&&(typeof im.name!=='string'
-          ||/[\u0000-\u001f\u007f]/.test(im.name))))
+          ||/[\u0000-\u001f\u007f]/.test(im.name)
+          ||SHEET_BIDI.test(im.name)||/[\\/]/.test(im.name)
+          ||im.name.length>255
+          ||SHEET_FORGED.test(clean51(im.name)))))
         inconsistent=true;
       if(iw<1||ih<1)throw new Error(`images[${i}] must have positive dimensions.`);
       if(iw>1_000_000||ih>1_000_000)
@@ -130,9 +148,24 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
       const lossPct=fit==='cover'
         ?round((1-(cw*cellH)/(iw*s*ih*s))*100,1)
         :round((1-(iw*s*ih*s)/(cw*cellH))*100,1);
-      return {index:i+1,name:clean51(im.name),
+      const scalePct=round(s*100,1);
+      for(const [k,derived] of [['index',i+1],
+          ['scalePct',scalePct],['lossPct',lossPct]])
+        if(im?.[k]!==undefined&&(typeof im[k]!=='number'
+          ||Math.abs(im[k]-derived)>0.051))inconsistent=true;
+      for(const [k,derived] of [['upscale',s>1],
+          ['extremeUpscale',s>4]])
+        if(im?.[k]!==undefined&&im[k]!==derived)
+          inconsistent=true;
+      const rawName=typeof im?.name==='string'?im.name:'';
+      const baseName=rawName.split(/[\\/]/).pop()??'';
+      const cleanName=SHEET_FORGED.test(clean51(baseName))?''
+        :clean51(baseName.replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ')).slice(0,255);
+      return {index:i+1,name:cleanName,
         width:iw,height:ih,
-        scalePct:round(s*100,1),lossPct,upscale:s>1,
+        sourceMegapixels:round(iw*ih/1e6,2),
+        sourceAspect:round(iw/ih,4),
+        scalePct,lossPct,upscale:s>1,
         extremeUpscale:s>4};});
     maxLossPct=Math.max(...perImage.map(r=>r.lossPct));
   }
@@ -140,6 +173,38 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
     ?perImage.filter(r=>r.extremeUpscale).length:null;
   const maxScalePct=perImage
     ?Math.max(...perImage.map(r=>r.scalePct)):null;
+  const minLossPct=perImage
+    ?Math.min(...perImage.map(r=>r.lossPct)):null;
+  const meanLossPct=perImage?round(perImage.reduce((x,r)=>x+r.lossPct,0)
+    /perImage.length,1):null;
+  const upscaleCount=perImage?perImage.filter(r=>r.upscale).length:null;
+  const suppliedImageCount=Array.isArray(images)?images.length:null;
+  const nameCounts=new Map();
+  for(const r of perImage??[])if(r.name)
+    nameCounts.set(r.name.toLowerCase(),
+      (nameCounts.get(r.name.toLowerCase())??0)+1);
+  const duplicateNameCount=[...nameCounts.values()]
+    .reduce((sum,c)=>sum+Math.max(0,c-1),0);
+  // Derived-not-trusted: caller copies of derived facts must agree
+  // with the geometry recomputed above or the verdict downgrades.
+  const derivedFacts={rows,cellH,width,height,
+    megapixels:round(width*height/1e6,2),
+    sheetAspect:round(width/height,4),emptyCells,
+    cellsTotal:rows*cl,filledPct:round(n/(rows*cl)*100,1),
+    maxLossPct,minLossPct,meanLossPct,upscaleCount,
+    extremeUpscaleCount,maxScalePct,duplicateNameCount,
+    suppliedImageCount};
+  for(const [k,derived] of Object.entries(derivedFacts))
+    if(caller[k]!==undefined&&(typeof caller[k]!=='number'
+      ||derived===null||Math.abs(caller[k]-derived)>0.051))
+      inconsistent=true;
+  if(caller.tooLarge!==undefined&&caller.tooLarge!==tooLarge)
+    inconsistent=true;
+  if(caller.verdict!==undefined||caller.reasons!==undefined
+    ||caller.perImage!==undefined
+    ||caller.inconsistentFacts===true)inconsistent=true;
+  const perImageTruncated=perImage!==null&&perImage.length>500;
+  if(perImageTruncated)perImage=perImage.slice(0,500);
   const reasons=[`Sheet is ${width}x${height} (${cl} columns x ${rows} rows of ${cw}x${cellH} cells, ${fit} fit).`];
   if(tooLarge)reasons.push('The sheet exceeds the 64 MP canvas guard and cannot render here; reduce cell width, columns or image count.');
   if(emptyCells)reasons.push(`${emptyCells} empty cell(s) in the last row are filled with the background colour.`);
@@ -151,9 +216,10 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
     if(up)reasons.push(`${up} image(s) are smaller than their cell and are upscaled to fill it.`);
     if(extremeUpscaleCount)reasons.push(`${extremeUpscaleCount} image(s) are upscaled over 400% (worst ${maxScalePct}%) to fill their cell — no real detail exists at that size.`);
   }else reasons.push('Per-image crop/letterbox was not measured because decoded image sizes were not supplied.');
+  if(perImageTruncated)
+    reasons.push(`Per-image rows are bounded at 500 of ${suppliedImageCount} supplied images in this report; aggregates above cover all of them.`);
   if(inconsistent)
-    reasons.push('Some supplied sheet facts were fractional, non-numeric or the image list did not match the count; whole derived geometry above replaces the caller copies.');
-  const upscaleCount=perImage?perImage.filter(r=>r.upscale).length:null;
+    reasons.push('Some supplied sheet facts were fractional, non-numeric, forged or disagreed with the derived geometry; whole derived values above replace the caller copies.');
   const verdict=tooLarge?'Failed — sheet exceeds the canvas guard'
       :maxLossPct!==null&&maxLossPct>=40
         ?`Warning — ${fit==='cover'?'heavy centre-crop':'mostly background'} in some cells`
@@ -169,18 +235,19 @@ export function imageSheetAnalysis({count,cols=3,cellW=400,ratio='4:3',
     sheetAspect:round(width/height,4),
     emptyCells,cellsTotal:rows*cl,
     filledPct:round(n/(rows*cl)*100,1),tooLarge,perImage,maxLossPct,
-    minLossPct:perImage
-      ?Math.min(...perImage.map(r=>r.lossPct)):null,
-    meanLossPct:perImage?round(perImage.reduce((x,r)=>x+r.lossPct,0)
-      /perImage.length,1):null,upscaleCount,
-    extremeUpscaleCount,maxScalePct,
+    minLossPct,meanLossPct,upscaleCount,
+    extremeUpscaleCount,maxScalePct,duplicateNameCount,
+    suppliedImageCount,perImageTruncated,
     inconsistentFacts:inconsistent,verdict,reasons};
 }
 export function imageSheetExports(input,{generatedAt=null}={}){
   const a=imageSheetAnalysis(input);
+  const stampRaw=typeof generatedAt==='string'?generatedAt:'';
+  const stamp=/(passed|verdict)\s*:/i.test(stampRaw)?null
+    :clean51(stampRaw.replace(/[\u202a-\u202e\u2066-\u2069]+/g,' ')).slice(0,64)||null;
   return reportExports({title:'Finalora I14 — Image Contact Sheet',
     tool:'Finalora I14 Image Contact Sheet',
-    generatedAt:clean51(generatedAt)||null,
+    generatedAt:stamp,
     analysis:a,
     csv:a.perImage?toCsv(a.perImage.map(r=>({index:r.index,name:r.name,
         width:r.width,height:r.height,scale_pct:r.scalePct,
@@ -193,13 +260,21 @@ export function imageSheetExports(input,{generatedAt=null}={}){
         min_loss_pct:a.minLossPct,max_scale_pct:a.maxScalePct,
         upscale_count:a.upscaleCount,
         extreme_upscale_count:a.extremeUpscaleCount,
+        source_megapixels:r.sourceMegapixels,
+        source_aspect:r.sourceAspect,cols:a.cols,rows:a.rows,
+        cell_width:a.cellW,cell_height:a.cellH,
+        duplicate_name_count:a.duplicateNameCount,
+        supplied_image_count:a.suppliedImageCount,
+        per_image_truncated:a.perImageTruncated,
         inconsistent_facts:a.inconsistentFacts,verdict:a.verdict})),
         ['index','name','width','height','scale_pct','loss_pct','upscale',
          'extreme_upscale','sheet_width','sheet_height',
          'sheet_megapixels','sheet_aspect','empty_cells','filled_pct',
          'max_loss_pct','mean_loss_pct','min_loss_pct','max_scale_pct',
-         'upscale_count','extreme_upscale_count',
-         'inconsistent_facts','verdict'])
+         'upscale_count','extreme_upscale_count','source_megapixels',
+         'source_aspect','cols','rows','cell_width','cell_height',
+         'duplicate_name_count','supplied_image_count',
+         'per_image_truncated','inconsistent_facts','verdict'])
       :metricCsv([['count',a.count],['cols',a.cols],['rows',a.rows],
         ['cell_width',a.cellW],['cell_height',a.cellH],
         ['ratio',a.ratio],['gap',a.gap],['padding',a.padding],
@@ -208,10 +283,15 @@ export function imageSheetExports(input,{generatedAt=null}={}){
         ['sheet_megapixels',a.megapixels],['sheet_aspect',a.sheetAspect],
         ['cells_total',a.cellsTotal],['too_large',a.tooLarge],
         ['empty_cells',a.emptyCells],['filled_pct',a.filledPct],
+        ['duplicate_name_count',a.duplicateNameCount],
+        ['supplied_image_count',a.suppliedImageCount],
+        ['per_image_truncated',a.perImageTruncated],
         ['inconsistent_facts',a.inconsistentFacts],
         ['verdict',a.verdict]]),
     lines:[`Sheet: ${a.width}x${a.height} (${a.cols}x${a.rows} grid of ${a.cellW}x${a.cellH} cells)`,
-      `Fit: ${a.fit}; format ${a.format}; empty cells ${a.emptyCells} (${a.filledPct}% filled)`],
+      `Fit: ${a.fit}; format ${a.format}; empty cells ${a.emptyCells} (${a.filledPct}% filled)`,
+      ...(a.perImageTruncated
+        ?[`Per-image rows bounded at 500 of ${a.suppliedImageCount} supplied images; aggregates cover all.`]:[])],
     limitations:'Geometry plan only; output file size is known only after encoding. Loss percentage is cropped area (cover) or background share (contain) per cell, not a quality score.'});
 }
 

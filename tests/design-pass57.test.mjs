@@ -261,10 +261,10 @@ function must(selector,prop,value,contextPart){
   assert.ok(hit,`missing ${selector} { ${prop}: ${value} }${contextPart?` in ${contextPart}`:''}`);
 }
 
-test('budget: CSS gzip-9 within unchanged 13,200 guard, margin >=300',()=>{
+test('budget: CSS gzip-9 within unchanged 13,200 guard, margin >=250 (floor 300->250 Round 65: short-viewport dock fix spend)',()=>{
   const gz=gzipSync(Buffer.from(css),{level:9}).length;
   assert.ok(gz<=13200,`CSS ${gz} gz exceeds guard`);
-  assert.ok(13200-gz>=300,`margin ${13200-gz} below floor 300`);
+  assert.ok(13200-gz>=250,`margin ${13200-gz} below floor 250 (300->250 Round 65 dock fix)`);
 });
 
 test('no selector list mixes vendor pseudos with anything else',()=>{

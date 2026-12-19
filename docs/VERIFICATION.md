@@ -2,6 +2,43 @@
 
 Status key: Implemented = real local processing code paths with validation/errors/downloads. Evidence levels are kept separate and never blended: **automated** (Node tests), **asset-level deployment** (HTTP responses), **live-browser functional** (observed in a real browser), and **visual/rendered** (screenshots). Anything not observed is **UNVERIFIED**.
 
+## Evidence recorded 2026-12-19 (Round 64 live QA)
+
+Round 64 pushed as `c0b87de`, service worker v47 live; CI run #3
+GREEN 1624/1624; compliance 79 Done / 8 Partial / 0 Missing.
+Ledger stays 20/100 (see `docs/QUALITY-LEDGER.md`).
+
+Live browser (functional) against that revision:
+
+- **PASS** — SW update toast: "Reload now" / "Later" on a single
+  line, no letter-by-letter wrap. The Round 61 fix is
+  live-verified; the "not yet live-reverified" note in the
+  section below is superseded.
+- **PASS** — E09 provenance panel: honest copy exact as shipped.
+  This is copy/discoverability evidence, not a synthetic-file
+  provenance journey (hashing, dHash, reverse-search handoff and
+  downloads remain UNVERIFIED live).
+- **PASS** — homepage render and dock at 1920×959.
+- **FAIL** — dock overlays content at the 845×403 short viewport.
+  A fix is in progress in Round 65; it is not verified fixed
+  until re-inspected live at 845×403 after the Round 65 push.
+- **FAIL** — A01 / V01 / A07 feature panels are not discoverable
+  before a file is loaded. A discoverability fix is in progress
+  in Round 65, pending live re-verification after that push.
+  Until then those panels' pre-file state is a known defect, and
+  their file operations remain UNVERIFIED in the browser matrix
+  below.
+
+Not covered by this pass (remain UNVERIFIED): console errors,
+320×568 and the wider viewport×theme matrix, full keyboard
+journeys, screen-reader behaviour, synthetic-file
+operations/downloads per studio, offline/SW lifecycle beyond the
+toast above, reduced-motion/forced-colours. Next slice:
+`docs/PHASE-A-QA-PLAN.md` (Round 65 status section) —
+re-verify A01/V01/A07 discoverability and the dock at 845×403
+after the Round 65 push, plus the existing 320×568 /
+dark-light / keyboard slice.
+
 ## Evidence recorded 2026-12-19 (v1.1.1 live QA, CI, Round 64 static)
 
 Evidence levels stay separate: live-browser functional PASSes below
@@ -25,11 +62,11 @@ Observed PASS on the live site:
 - Dock-overlap fix PASS; route scroll PASS; header PASS at
   1920px.
 
-Defect found live, fix **not yet live-reverified**:
+Defect found live, fix **not yet live-reverified at that time**:
 - SW update toast buttons wrapped letter-by-letter ("Later"
   stacked). Fixed locally in Round 61 (`.toast` layout,
-  `tests/round61-toast.test.mjs`); production re-inspection is
-  still owed — do not describe as fixed live.
+  `tests/round61-toast.test.mjs`). Superseded: Round 64 live QA
+  (section above) re-verified the toast PASS in production.
 
 Not covered by this pass (remain UNVERIFIED): console errors
 (not directly read — no devtools in that browser view; no

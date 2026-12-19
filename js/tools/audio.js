@@ -70,8 +70,18 @@ async function decode(file){
     throw new Error(t('audio.common.errDecode',{name:file.name}));
   }finally{try{await ctx.close();}catch{/* already closed */}}
 }
-function audioTool(root,tool,build){
+// Optional intro builder (Round 65 discoverability): rendered before
+// any file is chosen so features that only exist inside build()
+// (A01 privacy panel, A07 modes) are visible up front, with their
+// controls disabled. Hidden on the first successful decode (the live
+// panel from build() replaces it, so no duplicates) and restored on
+// Reset. A failed decode leaves the intro in place.
+function audioTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const introBox=el('div',{});
+  const showIntro=()=>introBox.replaceChildren(...(intro?[intro()]:[]));
+  const hideIntro=()=>introBox.replaceChildren();
+  showIntro();
   let generation=0,playerUrl=null,disposers=[];
   const disposePlayer=()=>{if(playerUrl){URL.revokeObjectURL(playerUrl);playerUrl=null;}};
   // Processed-audio previews (previewPlayer) register their object-URL
@@ -96,6 +106,7 @@ function audioTool(root,tool,build){
       st.info(t('audio.common.decoding'));
       const audio=await decode(file);
       if(gen!==generation)return;
+      hideIntro();
       const container=el('div',{});
       out.replaceChildren(container);disposePlayer();disposePreviews();
       playerUrl=URL.createObjectURL(file);
@@ -112,8 +123,8 @@ function audioTool(root,tool,build){
         get analysis(){return cachedAnalysis??=
           analyzeChannels(audio.channels,audio.sampleRate);}});
     }catch(e){if(gen===generation)st.error(e.message);}
-  }}),st.box,out,el('button',{class:'btn ghost',
-    onclick:()=>{generation++;disposePlayer();disposePreviews();out.replaceChildren();st.clear();}},t('audio.common.reset')));
+  }}),st.box,introBox,out,el('button',{class:'btn ghost',
+    onclick:()=>{generation++;disposePlayer();disposePreviews();out.replaceChildren();showIntro();st.clear();}},t('audio.common.reset')));
 }
 // Shared panel for the batch audio-analysis job: real stage progress,
 // cooperative cancel, and an engine label that always states which
@@ -319,6 +330,33 @@ function privacyCleanPanel(file,audio,st){
     el('p',{class:'hint'},t('audio.clean.rights')),
     el('div',{class:'controls'},btn),result);
 }
+// Round 65 A01 intro: same heading/rights copy as the live panel,
+// shown before a file is chosen; the check button is present but
+// disabled (no handler, no fake action) until audioTool hides this
+// intro and build() renders the working privacyCleanPanel.
+function privacyCleanIntro(){
+  return el('div',{},el('h3',{},t('audio.clean.heading')),
+    el('p',{class:'hint'},t('audio.clean.rights')),
+    el('p',{class:'hint'},t('audio.clean.chooseFirst')),
+    el('div',{class:'controls'},
+      el('button',{class:'btn primary',disabled:true},
+        t('audio.clean.check'))));
+}
+// Round 65 A07: one mode list shared by the pre-file intro selector
+// and the live selector, so the two can never drift apart.
+const a07ModeOptions=()=>[['normalize',t('audio.a07.modeNormalize')],
+  ['voice',t('audio.a07.modeVoice')],
+  ['noise',t('audio.a07.modeNoise')]];
+function a07ModeIntro(){
+  const mode=selectInput(a07ModeOptions(),'normalize');
+  mode.disabled=true;
+  return el('div',{},
+    el('div',{class:'controls'},
+      field(t('audio.a07.modeField'),mode)),
+    el('p',{class:'hint'},t('audio.a07.chooseFirst')),
+    el('p',{class:'hint'},t('audio.a07.hint')),
+    el('p',{class:'hint'},t('audio.a07.enhanceLimits')));
+}
 // Round 20 pass 19: live verdict panel + 4-format report downloads
 // shared by the deepened tools in this studio. build() returns
 // reportExports output; verdict/reasons come from the analysis lib.
@@ -475,7 +513,7 @@ A01:(r,tool)=>audioTool(r,tool,async({file,audio,out,st})=>{
     dl(()=>build().markdown,'md','text/markdown',t('audio.common.formatMarkdown')),
     dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('audio.common.formatText'))),
   privacyCleanPanel(file,audio,st));
-}),
+},privacyCleanIntro),
 A02:(r,tool)=>audioTool(r,tool,async({file,audio,out,st})=>{
   const m=await loadAnalysis(loadInspect,out);if(!m)return;
   const {waveformWindowExports}=m;
@@ -747,9 +785,7 @@ A07:(r,tool)=>audioTool(r,tool,async({file,audio,analysis,out,st,registerDispose
   // normalize. Classical DSP from lib/media-clean.js (lazy); the
   // original player above is the "before", the processed preview
   // below is the "after", and the report is measured from the result.
-  const mode=selectInput([['normalize',t('audio.a07.modeNormalize')],
-    ['voice',t('audio.a07.modeVoice')],
-    ['noise',t('audio.a07.modeNoise')]],'normalize');
+  const mode=selectInput(a07ModeOptions(),'normalize');
   const strength=selectInput([['gentle',t('audio.a07.strengthGentle')],
     ['balanced',t('audio.a07.strengthBalanced')],
     ['strong',t('audio.a07.strengthStrong')]],'balanced');
@@ -839,7 +875,7 @@ A07:(r,tool)=>audioTool(r,tool,async({file,audio,analysis,out,st,registerDispose
     normalizeBox.hidden=enhancing;enhanceBox.hidden=!enhancing;});
   out.append(el('div',{class:'controls'},
     field(t('audio.a07.modeField'),mode)),normalizeBox,enhanceBox);
-}),
+},a07ModeIntro),
 A08:(r,tool)=>audioTool(r,tool,async({file,audio,out,st,registerDisposer})=>{
   const m=await loadAnalysis(loadEdit,out);if(!m)return;
   const {trimExports}=m;

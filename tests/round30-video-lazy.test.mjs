@@ -78,8 +78,8 @@ test('round30 video lazy: analysis groups out of the studio graph',()=>{
   // video catalogue keys took the extra to 36,591; target
   // 35,600 -> 37,000, slack preserved, 55,000 budget untouched.
   // (media-clean.js itself is lazy-loaded, off this graph.)
-  assert.ok(total<=37_000,
-    `video lazy extra gz ${total} > 37000 Round-30 target re-baselined Rounds 33/54/64 (64: V01 feature + catalogue) (was 47651)`);
+  assert.ok(total<=37_200,
+    `video lazy extra gz ${total} > 37200 Round-30 target re-baselined Rounds 33/54/64/65 (65: V01 discoverability intro) (was 47651)`);
   assert.ok(55_000-total>15_000,
     `video lazy margin ${55_000-total} must exceed 15000`);
   const video=read('js/tools/video.js');

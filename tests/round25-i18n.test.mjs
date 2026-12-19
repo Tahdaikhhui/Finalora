@@ -116,10 +116,10 @@ test('round25 bn: catalogue inventory (exact, measured Round 25)',()=>{
   // Round 64: +40 audio (A01 metadata strip + A07 voice/noise),
   // +15 video (V01 metadata strip), +28 delivery (E09 provenance
   // checker); bn inventory 3,498 -> 3,581.
-  assert.deepEqual(counts,{shell:549,caption:378,audio:365,delivery:407,
-    video:392,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
+  assert.deepEqual(counts,{shell:549,caption:378,audio:367,delivery:407,
+    video:393,image:377,document:353,passport:518,longform:242}); // Round 64: audio/video/delivery feature keys (above)
   const all=Object.values(cats).flatMap(c=>Object.entries(c));
-  assert.equal(all.length,3581,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
+  assert.equal(all.length,3584,'total keys a bn locale must translate'); // Round 64: +83 feature keys (above)
   assert.equal(all.filter(([,v])=>typeof v==='object').length,8,
     'plural objects today (all in the shell)');
   assert.equal(all.filter(([,v])=>JSON.stringify(v).includes('{')).length,

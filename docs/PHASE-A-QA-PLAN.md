@@ -37,13 +37,16 @@ with evidence that feeds the 20-check quality ledger
 
 Browser QA of the live v1.1.0 found five defects. Round 60 fixes
 each locally with regression tests (`tests/round60-live-qa.test.mjs`).
-Re-inspection status as of the 2026-12-19 v1.1.1 live QA (Round 64
-status section below): items 1, 2 and 4 re-verified PASS live;
-item 3's Escape behaviour re-verified PASS, its narrow-viewport
-footer half not yet; item 5 verified at 1920px only, 845px/320px
-still owed. A sixth defect (SW update toast button wrap) was
-found in that pass, fixed locally in Round 61, and is **not yet
-live-reverified**.
+Re-inspection status as of the 2026-12-19 Round 64 live QA
+(Round 65 status section below; Round 64 pushed `c0b87de`, SW v47
+live, CI run #3 GREEN 1624/1624, compliance 79/8/0, ledger
+20/100): items 1, 2 and 4 re-verified PASS live; item 3's Escape
+behaviour re-verified PASS, its narrow-viewport footer half not
+yet; item 5 verified at 1920px only, 845px/320px still owed.
+Item 6 (SW update toast button wrap, fixed Round 61) is now
+live-verified PASS. Items 7 and 8 were found in the Round 64
+pass; their Round 65 fixes are pending live re-verification
+after the Round 65 push.
 
 1. Passport Publishing checklist rendered literal
    `[object HTMLDivElement],...` — `append(array)` stringification;
@@ -60,8 +63,30 @@ live-reverified**.
    dock tap scrolls top. Re-check: deep-scroll homepage, tap studio.
 5. Header wrapped to two rows ~845px — slogan/Ctrl-K hide
    ≤1120px, chrome tightens ≤860px. Re-check: 845px and 320px.
+6. SW update toast buttons wrapped letter-by-letter — fixed
+   Round 61 (`.toast` layout). **Closed:** Round 64 live QA PASS,
+   "Reload now" / "Later" single line, no letter wrap.
+7. Dock overlays content at the 845×403 short viewport (Round 64
+   live FAIL; homepage/dock PASS at 1920×959 in the same pass).
+   Fix in progress Round 65. Re-check after the Round 65 push:
+   845×403, scrolled to bottom, footer/last control fully visible
+   and clickable above the dock.
+8. A01 / V01 / A07 feature panels not discoverable before a file
+   is loaded (Round 64 live FAIL; E09 provenance honest copy PASS
+   exact in the same pass). Discoverability fix in progress
+   Round 65. Re-check after the Round 65 push: open each tool
+   with no file loaded and confirm the feature panel/copy is
+   visible and understandable pre-file.
 
-## Status as of 2026-12-19 (Round 64) + next slice
+## Status as of 2026-12-19 (Round 65) + next slice
+
+Round 64 live QA (deployed `c0b87de`, SW v47): toast PASS
+(Reload now/Later single line — item 6 closed), E09 provenance
+honest copy PASS exact, homepage render/dock PASS at 1920×959,
+dock overlay FAIL at 845×403 (item 7), A01/V01/A07 feature
+panels FAIL pre-file discoverability (item 8). CI run #3 GREEN
+1624/1624; compliance 79/8/0; ledger stays 20/100 — the two
+FAILs and the incomplete sessions below move no check.
 
 Completed / partially completed slices, against the sessions in
 §1. "Partial" means functional spot-checks PASSed live on v1.1.1;
@@ -70,24 +95,36 @@ check moved (ledger stays 20/100 — see `docs/QUALITY-LEDGER.md`).
 
 | Session | State | Evidence in hand | Still owed |
 |---|---|---|---|
-| 1 Deployment | **Done (asset level)** | Live v1.1.1; icon/OG PNGs HTTP 200 at exact sizes; CI run #3 GREEN 1624/1624; compliance 79/8/0 | Record deployed SHA in the evidence folder (§9) |
-| 2 Visual matrix | Partial | Hero/CTAs/header/dock PASS; header PASS at 1920px; dock-overlap fix PASS; route scroll PASS | Viewport×theme matrix incl. 320px, both themes, full route set, screenshots |
+| 1 Deployment | **Done (asset level)** | Round 64 pushed `c0b87de`, SW v47 live; icon/OG PNGs HTTP 200 at exact sizes; CI run #3 GREEN 1624/1624; compliance 79/8/0 | Record deployed SHA in the evidence folder (§9); repeat for the Round 65 push before its re-verification slice |
+| 2 Visual matrix | Partial | Hero/CTAs/header/dock PASS; header PASS at 1920px; homepage/dock PASS at 1920×959 (Round 64); dock overlay FAIL at 845×403 (item 7) | Re-verify dock at 845×403 after Round 65 push; viewport×theme matrix incl. 320×568, both themes, full route set, screenshots |
 | 3 Keyboard + command | Partial | Ctrl+K open/filter PASS; first-Escape fix re-verified PASS | Full keyboard walkthrough (§5 steps 1–7), focus screenshots, a11y-tree snapshots |
-| 4 Per-studio synthetic | Not started | V11 estimator recalculation PASS (no file involved) | Fixtures (§3), one operation + download per studio, error sweep |
+| 4 Per-studio synthetic | Not started | V11 estimator recalculation PASS (no file involved); E09 provenance honest copy PASS exact (Round 64); A01/V01/A07 panels FAIL pre-file discoverability (item 8) | Re-verify A01/V01/A07 discoverability after Round 65 push; fixtures (§3), one operation + download per studio, error sweep |
 | 5 Passport journey | Partial | Heading + create PASS; checklist bug fixed, re-verified PASS after SW update | Full §6 journey: assets, checks, exports, backup/import |
-| 6 SW/console/network | Partial | SW update delivered the checklist fix live | Console log (not yet read — no devtools), offline, network/local-only proof, install check |
+| 6 SW/console/network | Partial | SW update delivered the checklist fix live; update toast live-verified PASS (Round 64, item 6 closed) | Console log (not yet read — no devtools), offline, network/local-only proof, install check |
 | 7 Browser matrix | Not started | — | Edge/Firefox/Safari smoke, reduced-motion/forced-colours/RTL/zoom |
 | 8 Closure | Not started | Static guards: `tests/round64-qa-static.test.mjs` (12 tests) | Rendered contrast spot checks, throttled timing, ledger re-score |
 
-Open defect carried into the next slice: SW update toast button
-wrap — fixed locally Round 61, **not yet live-reverified**.
+Open defects carried into the next slice: item 7 (dock overlay
+at 845×403) and item 8 (A01/V01/A07 pre-file discoverability) —
+Round 65 fixes in progress, **not yet live-reverified**. The
+toast defect (item 6) is closed by the Round 64 PASS.
 
-### Next slice (precise): mobile 320 × dark/light × keyboard journeys
+### Next slice (precise): Round 65 re-verification, then mobile 320 × dark/light × keyboard journeys
 
 One sitting, live site, deployed SHA + browser/version recorded
-first (§9 filing). Static hooks for everything below are guarded
-by `tests/round64-qa-static.test.mjs`; this slice produces the
-rendered evidence those tests cannot.
+first (§9 filing). Static hooks for the 320/dark-light/keyboard
+parts are guarded by `tests/round64-qa-static.test.mjs`; this
+slice produces the rendered evidence those tests cannot.
+
+**0. Round 65 defect re-verification (run first, after the
+Round 65 push lands and SW updates)** — (a) dock at 845×403:
+homepage and one tool page, scrolled to bottom; footer and last
+control fully visible and clickable above the dock, screenshot
+both; closes item 7 only on PASS. (b) A01, V01 and A07 with no
+file loaded: feature panel/copy visible and understandable
+pre-file, screenshot each; closes item 8 only on PASS for all
+three. Any FAIL is filed per §10 against the Round 65 SHA and
+the item stays open — a local/static pass does not close it.
 
 **A. 320×568 layout (light, then dark)** — routes `#/`, `#/tools`,
 one studio (`#/studio/video`), one tool (V11), `#/passport`,
@@ -96,9 +133,10 @@ scrollbar; header on one row (theme label hidden, icon + name
 intact); dock shows all seven items, labels ellipsized not
 clipped mid-glyph, dock clear of footer/last control when scrolled
 to bottom; hero six studios represented, no label overlap; dialog
-fits with footer (hint + Close) visible. Include the toast
-re-verification here: trigger/observe the SW update toast (or
-offline banner) at 320px — buttons must not wrap letter-by-letter.
+fits with footer (hint + Close) visible. The toast is already
+live-verified PASS at desktop widths (Round 64); still
+trigger/observe the SW update toast (or offline banner) at
+320px — buttons must not wrap letter-by-letter there either.
 Closes defect-log items 3 (footer half) and 5 (320px half).
 
 **B. Dark/light matrix** — desktop 1440×900 and 320×568, routes
@@ -124,9 +162,11 @@ focus state class (header, CTA, dock, command item). Capture
 accessibility-tree snapshots for home/tool/Passport. Screen-reader
 pass remains out of scope and unverified — say so in the notes.
 
-**Pass/fail:** any horizontal scroll, covered footer/control,
-invisible focus, lost focus (to body outside a dialog), or
-toast wrap recurrence is a slice failure filed per §10 with
+**Pass/fail:** any horizontal scroll, covered footer/control
+(including the dock at 845×403), A01/V01/A07 panels still not
+discoverable pre-file, invisible focus, lost focus (to body
+outside a dialog), or toast wrap recurrence is a slice failure
+filed per §10 with
 screenshot + SHA; ledger IDs it can move when complete and
 reviewed: 02, 05, 09 (partial), 13 (SR caveat noted), 14
 (partial). Nothing in this slice alone raises the score unless

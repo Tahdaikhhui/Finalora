@@ -461,6 +461,8 @@ export const VIDEO_MESSAGES_EN=Object.freeze({
   'video.clean.downloaded':'Cleaned copy downloaded ({size}). Removed: {removed}.',
   'video.clean.removedNone':'nothing — the file was already clean',
   'video.clean.findingValue':'{detail} ({size})',
+  // Round 65 discoverability: pre-file intro hint (V01).
+  'video.clean.chooseFirst':'Choose a video file above first — then this check and the cleaned-copy download become available here.',
 });
 
 export const registerVideoMessages=()=>

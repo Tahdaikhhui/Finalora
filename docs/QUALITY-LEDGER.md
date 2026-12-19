@@ -5,6 +5,38 @@ Self-assessed, not independent review. Points are awarded only for evidence
 actually produced; partial evidence is recorded in the Evidence column
 without awarding the check.
 
+## Evidence added 2026-12-19 (Round 64 live QA; score unchanged)
+
+Round 64 pushed as `c0b87de`, service worker v47 live; CI run #3
+GREEN 1624/1624; compliance 79 Done / 8 Partial / 0 Missing.
+Live QA against that deployed revision (2026-12-19):
+
+- **PASS:** SW update toast — "Reload now" / "Later" on a single
+  line, no letter-by-letter wrap; the Round 61 fix is now
+  live-verified (04 partial evidence; the earlier "not yet
+  live-reverified" note below is superseded).
+- **PASS:** E09 provenance panel — honest copy exact as shipped
+  (03 partial; copy/discoverability evidence, not a synthetic-file
+  journey).
+- **PASS:** homepage render and dock at 1920×959 (01/02/05/08
+  partial).
+- **FAIL:** dock overlays content at the 845×403 short viewport
+  (02/05). Fix is in progress in Round 65 and is **not** counted
+  as fixed until re-verified live at 845×403 after the Round 65
+  push.
+- **FAIL:** A01 / V01 / A07 feature panels are not discoverable
+  before a file is loaded (02/03). Discoverability fix is in
+  progress in Round 65, pending live re-verification after the
+  Round 65 push.
+
+**Score stays 20/100.** No check moves: two live FAILs are open,
+and the remaining criteria still need the Session 2
+viewport×theme screenshot matrix, Session 3 keyboard walkthrough,
+Session 4–5 synthetic journeys, Session 6 console/network proof
+and Session 8 contrast/timing measurements at one deployed
+revision. Next slice: `docs/PHASE-A-QA-PLAN.md` (Round 65 status
+section).
+
 ## Evidence added 2026-12-19 (v1.1.1 live QA + CI; score unchanged)
 
 Actual evidence only, mapped to ledger IDs. **Score stays 20/100.**
@@ -29,10 +61,11 @@ Evidence column at 0 points, per the rule at the top of this file.
   re-verified PASS (02/13 partial); dock-overlap fix PASS and
   route-scroll PASS (02/05 partial, desktop); header PASS at
   1920px (01/05 partial).
-- **Defect found, fix not yet live-reverified:** SW update toast
-  buttons wrapped letter-by-letter; fixed locally in Round 61
-  (`.toast` layout + regression tests) — not counted as fixed in
-  production until re-inspected live (04).
+- **Defect found, fix not yet live-reverified at that time:** SW
+  update toast buttons wrapped letter-by-letter; fixed locally in
+  Round 61 (`.toast` layout + regression tests). Superseded: the
+  Round 64 live QA above re-verified the toast PASS in
+  production (04).
 - **Deployment (asset level):** icon/OG PNGs (`og.png` etc.)
   HTTP 200 at exact expected sizes on the live origin (18/20
   partial — serving proof, not rendered proof).
@@ -45,7 +78,7 @@ Evidence column at 0 points, per the rule at the top of this file.
   screen-reader behaviour, synthetic-file journeys/downloads,
   reduced-motion/forced-colours/RTL/zoom, throttled-load and
   interaction timings. Next slice is defined in
-  `docs/PHASE-A-QA-PLAN.md` (Round 64 status section);
+  `docs/PHASE-A-QA-PLAN.md` (Round 65 status section);
   `tests/round64-qa-static.test.mjs` adds static guards for that
   slice (viewport/320px CSS, dark/light token pairs + numeric
   contrast, focus-visible, dock roving tabindex, skip link,
@@ -110,10 +143,10 @@ unchanged until re-inspection at one revision.
 | ID | Dimension | Criterion | Status | Evidence | Points |
 |---|---|---|---|---|---|
 | 01 | Task clarity | Purpose & first action | NOT VERIFIED | 2026-12-19 live v1.1.1: hero/CTAs/header/dock PASS, header PASS at 1920px. No Session 2 screenshot critique across viewports/themes yet | 0 |
-| 02 | Task clarity | Navigation & IA | NOT VERIFIED | 2026-12-19 live: six studios 12/15/12/12/12/12, All Tools 75 cards search/filter, Ctrl+K open/filter + Escape fix re-verified, dock-overlap fix and route scroll PASS. Sessions 2–3 matrix/walkthrough not complete | 0 |
-| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | 2026-12-19 live: Passport heading/create PASS, checklist bug fixed + re-verified after SW update, V11 recalculation PASS. No synthetic-file journeys or downloads verified | 0 |
-| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Toast button-wrap defect found live, fixed Round 61 locally, not yet live-reverified; error/empty states not exercised live | 0 |
-| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Header PASS at 1920px and dock-overlap fix PASS (desktop) 2026-12-19; no 320px/tablet/mobile matrix yet — next Phase A slice | 0 |
+| 02 | Task clarity | Navigation & IA | NOT VERIFIED | 2026-12-19 live: six studios 12/15/12/12/12/12, All Tools 75 cards search/filter, Ctrl+K open/filter + Escape fix re-verified, dock-overlap fix and route scroll PASS; Round 64 (`c0b87de`, SW v47): homepage/dock PASS at 1920×959 but dock overlay FAIL at 845×403 and A01/V01/A07 panels FAIL pre-file discoverability — Round 65 fixes pending live re-verification. Sessions 2–3 matrix/walkthrough not complete | 0 |
+| 03 | Task clarity | Critical journeys E2E | NOT VERIFIED | 2026-12-19 live: Passport heading/create PASS, checklist bug fixed + re-verified after SW update, V11 recalculation PASS; Round 64: E09 provenance honest copy PASS exact, A01/V01/A07 feature panels FAIL pre-file discoverability (fix pending re-verification). No synthetic-file journeys or downloads verified | 0 |
+| 04 | Task clarity | Recovery & feedback states | NOT VERIFIED | Toast button-wrap defect found live, fixed Round 61, live-reverified PASS in Round 64 QA (Reload now/Later single line, no letter wrap); other error/empty states not exercised live | 0 |
+| 05 | Task clarity | Responsive interaction | NOT VERIFIED | Header PASS at 1920px and dock-overlap fix PASS (desktop) 2026-12-19; Round 64: homepage/dock PASS at 1920×959, dock overlay FAIL at 845×403 short viewport (Round 65 fix pending live re-verification); no 320px/tablet/mobile matrix yet — next Phase A slice | 0 |
 | 06 | Originality | Concept divergence (3 concepts) | PASS (documentary) | docs/DESIGN.md three evaluated concepts + RESEARCH-NEXT-PHASE.md | 5 |
 | 07 | Originality | Design DNA | PASS (documentary) | docs/DESIGN.md DNA + per-studio material identities; tokens in css/styles.css | 5 |
 | 08 | Originality | Signature experience | NOT VERIFIED | Dock/Passport function live (2026-12-19 PASS items above); rendered-quality critique pending Session 2/5 captures | 0 |
@@ -131,9 +164,10 @@ unchanged until re-inspection at one revision.
 | 20 | Maintainability | Regression & reproducibility | PASS (documentary) | Reproducible commands in TESTING.md; limitations documented; CI run #3 GREEN 1624/1624 (2026-12-19), compliance 79/8/0 | 5 |
 
 **Verified points: 20/100 · Failed: 0 · Not verified: 16**
-(Re-scored 2026-12-19 after the v1.1.1 live QA + CI evidence
-above: unchanged, for the reasons stated there — functional
-spot-checks do not meet any remaining check's full criterion.)
+(Re-scored 2026-12-19 after the v1.1.1 live QA, CI evidence and
+Round 64 live QA above: unchanged — functional spot-checks, with
+two open live FAILs, do not meet any remaining check's full
+criterion.)
 Release gates (functionality, security, privacy, accessibility, deployment)
 remain separate. Deployment is evidenced at asset level and functionally in
 a real browser for the journeys listed; visual excellence, accessibility

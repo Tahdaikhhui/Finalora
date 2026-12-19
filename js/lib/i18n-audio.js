@@ -384,6 +384,9 @@ export const AUDIO_MESSAGES_EN=Object.freeze({
   'audio.clean.removedNone':'nothing — the file was already clean',
   'audio.clean.findingValue':'{detail} ({size})',
   'audio.clean.wavDownloaded':'Metadata-free WAV downloaded.',
+  // Round 65 discoverability: pre-file intro hints (A01/A07).
+  'audio.clean.chooseFirst':'Choose an audio file above first — then this check and the cleaned-copy download become available here.',
+  'audio.a07.chooseFirst':'Choose an audio file above first — then this mode selector becomes available.',
   'audio.a07.modeField':'Mode',
   'audio.a07.modeNormalize':'Peak normalize',
   'audio.a07.modeVoice':'Voice enhance (noise reduction + EQ + compression)',

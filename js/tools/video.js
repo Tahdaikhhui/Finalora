@@ -256,8 +256,18 @@ export function requiredBitrateMbps({targetBytes,durationSec,audioKbps=0}={}){
     audioExceedsTarget:audioMbps>totalMbps};
 }
 // Single-video scaffold: generation token vs stale loads; cleanup frees URL.
-function videoTool(root,tool,build){
+// Optional intro builder (Round 65 discoverability): rendered before
+// any file is chosen so features that only exist inside build()
+// (V01 privacy panel) are visible up front, with their controls
+// disabled. Hidden on the first successful load (the live panel from
+// build() replaces it, so no duplicates) and restored on Reset. A
+// failed load leaves the intro (or the previous build) in place.
+function videoTool(root,tool,build,intro){
   const st=statusBox(),out=el('div',{class:'tool-out'});
+  const introBox=el('div',{});
+  const showIntro=()=>introBox.replaceChildren(...(intro?[intro()]:[]));
+  const hideIntro=()=>introBox.replaceChildren();
+  showIntro();
   let cleanup=null,generation=0;
   const dispose=()=>{if(cleanup){cleanup();cleanup=null;}};
   const picker=filePicker({label:t('video.common.chooseVideo'),accept:'video/*',limitMB:tool.limitMB,onFiles:async files=>{
@@ -265,6 +275,7 @@ function videoTool(root,tool,build){
     try{const [file]=validateFiles(files,{limitMB:tool.limitMB});st.info(t('video.common.readingVideo'));
       const {video,url}=await loadVideo(file);
       if(gen!==generation){video.pause();URL.revokeObjectURL(url);return;}
+      hideIntro();
       // Stop the previous build's recorder/interval (V10 listens for
       // this) before disposing its video; a failed load above leaves
       // the previous build untouched.
@@ -277,12 +288,12 @@ function videoTool(root,tool,build){
       await build({file,video,out:container,st});
     }catch(e){if(gen===generation)st.error(e.message);}
   }});
-  root.append(picker,st.box,out,
+  root.append(picker,st.box,introBox,out,
     el('button',{class:'btn ghost',onclick:()=>{
       // Stop any in-flight recording/playback (V10 listens for this, as on
       // route change) before releasing the video element.
       window.dispatchEvent(new CustomEvent('finalora:cleanup'));
-      generation++;dispose();out.replaceChildren();st.clear();}},t('video.common.reset')));
+      generation++;dispose();out.replaceChildren();showIntro();st.clear();}},t('video.common.reset')));
 }
 // V10 engine panel: WebCodecs is probed only — MP4 export is NOT enabled
 // (engine not vendored, Roadmap Phase B); MediaRecorder is the only
@@ -452,6 +463,18 @@ function privacyCleanPanel(file,st){
     el('p',{class:'hint'},t('video.clean.rights')),
     el('div',{class:'controls'},btn),result);
 }
+// Round 65 V01 intro: same heading/rights copy as the live panel,
+// shown before a file is chosen; the check button is present but
+// disabled (no handler, no fake action) until videoTool hides this
+// intro and build() renders the working privacyCleanPanel.
+function privacyCleanIntro(){
+  return el('div',{},el('h3',{},t('video.clean.heading')),
+    el('p',{class:'hint'},t('video.clean.rights')),
+    el('p',{class:'hint'},t('video.clean.chooseFirst')),
+    el('div',{class:'controls'},
+      el('button',{class:'btn primary',disabled:true},
+        t('video.clean.check'))));
+}
 export const videoTools={
 V01:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
   const analysis=await loadAnalysis(loadInspectMath,out);
@@ -477,7 +500,7 @@ V01:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
       dl(()=>build().markdown,'md','text/markdown',t('video.v01.metadataMarkdownDownloaded')),
       dl(()=>build().txt,'txt','text/plain;charset=utf-8',t('video.v01.metadataTextDownloaded'))),
     privacyCleanPanel(file,st));
-}),
+},privacyCleanIntro),
 V02:(r,tool)=>videoTool(r,tool,async({file,video,out,st})=>{
   const analysis=await loadAnalysis(loadGeometryMath,out);
   if(!analysis)return;

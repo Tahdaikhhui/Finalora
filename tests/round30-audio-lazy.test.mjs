@@ -72,8 +72,8 @@ test('round30 audio lazy: analysis groups out of the studio graph',()=>{
   // to 36,470; target 34,100 -> 37,000, slack preserved, the
   // 55,000 budget above is untouched. (media-clean.js itself is
   // lazy-loaded, off this static graph.)
-  assert.ok(total<=37_000,
-    `audio lazy extra gz ${total} > 37000 Round-30 target re-baselined Rounds 33/54/64 (64: A01/A07 features + catalogue) (was 45171)`);
+  assert.ok(total<=37_200,
+    `audio lazy extra gz ${total} > 37200 Round-30 target re-baselined Rounds 33/54/64/65 (65: A01/A07 discoverability intros) (was 45171)`);
   const audio=read('js/tools/audio.js');
   for(const mod of ['audio-analysis-inspect','audio-analysis-levels',
       'audio-analysis-edit','audio-analysis-report'])
